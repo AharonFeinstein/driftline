@@ -83,6 +83,11 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   Mission engine additions: conds `near`, `nearShip`, `did` (player acts since the last stage), `slow`,
   `flag`, `not`; actions `nav` (HUD nav marker), `flag`, `stage`. Mission text uses `{dodge}`-style
   control names filled per device (`src/ui/prompts.ts`). Hit events now carry `by`.
+- **Enemies toughened** (owner, after the controls rework: "way better now, just a bit too easy"):
+  raider hull 70->82, shield 30->34, dmg 6->7, fire 0.2->0.18 s, turn 3.0->3.3 (angAcc 12->14), a little
+  faster; bomber hull 200->230, shield 80->92, dmg 12->14, fire 0.32->0.30 s, turn 1.7->1.85. Ore Lane with
+  an idle invulnerable player (8 seeds): still all wins, but a hauler is lost in 7/8 (was 3/8). Training
+  aggressors are raiders too, so they're a bit tougher (you still can't die in training).
 - **Mission scripting** (`src/game/mission.ts`): a mission is data: spawn groups, objectives, triggers
   (`time`, `dead`, `subDown`, `arrived`, `lost`, `groupGone`, `all`/`any` -> `say`, `spawn`, `objective`,
   `win`, `lose`). State is JSON in `Game.mission`.
@@ -164,6 +169,12 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   camera 0.78x zoom (`CAMERA.touchZoom`). Edge arrows to convoy, gate, and the carrier when hull < 50%.
   Vibration on hits/kills (Android only).
 - **Look and sound**: glow sprites, smoke, flashes, vignette; filtered-noise synth sound.
+
+- **Installable web app** (owner: Install did nothing on Chrome mobile; the artifact runs in a frame
+  on claude.ai, so Chrome only sees claude.ai): public repo `AharonFeinstein/driftline`, GitHub Pages at
+  https://aharonfeinstein.github.io/driftline/ via `.github/workflows/pages.yml` on push to `main`.
+  Manifest (fullscreen, landscape), `sw.js` (page network-first, assets cache-first), icons drawn by a
+  script (Heron on a teal ring). The artifact is still published too.
 
 ## Owner feedback
 

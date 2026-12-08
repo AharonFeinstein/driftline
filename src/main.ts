@@ -382,3 +382,9 @@ function boot(d: unknown): void {
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
 else boot(window.claude?.hot?.data ?? null);
+
+// Installable app (GitHub Pages): register the offline service worker. Skipped inside a frame (the claude.ai
+// artifact), where there is no manifest or worker file to load.
+if ('serviceWorker' in navigator && window.top === window && location.protocol !== 'file:' && !import.meta.env.DEV) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}

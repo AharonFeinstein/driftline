@@ -26,6 +26,10 @@ Everything must stay original: names, ships, factions, story, art, sound.
   in normal play. `--place x,y,a` moves the player first (e.g. next to the destroyer); `--skirmish 1` for waves;
   `--sound 1` runs 4 s of combat with Web Audio on first (catches audio runtime errors; nobody listens).
 - `prototype/index.html`: the original single-file prototype, kept for reference only.
+- **Web app**: pushing to `main` on GitHub (`AharonFeinstein/driftline`, public) runs
+  `.github/workflows/pages.yml` (verify, build, deploy `dist/` to Pages):
+  https://aharonfeinstein.github.io/driftline/ . `public/` holds the install files (manifest, `sw.js`
+  offline cache, icons); `src/main.ts` registers the worker except inside a frame (the claude.ai artifact).
 
 ## Layout
 
