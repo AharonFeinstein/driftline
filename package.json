@@ -1,0 +1,21 @@
+{
+  "name": "driftline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Driftline: a top-down Newtonian space sim with wingmen and capital ships (web)",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "verify": "tsc --noEmit && vitest run",
+    "build": "tsc --noEmit && vite build && node scripts/inline.mjs",
+    "preview": "vite preview",
+    "shot": "node scripts/shot.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

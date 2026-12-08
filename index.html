@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Driftline Flight Prototype</title>
+<meta name="claude:search" content="A playable top-down space combat prototype in the browser. Fly a fighter with Newtonian physics, a flight-assist computer and a predicted-path line, route energy between shields, weapons and engines, lock missiles, drop flares and command two AI wingmen against waves of raiders near a planet's gravity well. Plays with keyboard, mouse aim or a PS5-style gamepad; dark starfield, nebula and glowing ships under a cockpit HUD.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+<canvas id="c" aria-label="Space combat battlefield"></canvas>
+<div id="ov"><div class="card" id="ovb"><h1>Driftline</h1><p>Loading…</p></div></div>
+<div id="pad">
+  <div class="g"><button data-k="KeyA">Left</button><button data-k="KeyW">Thrust</button><button data-k="KeyD">Right</button><button data-k="ShiftLeft">Burn</button></div>
+  <div class="g r"><button data-t="Dodge">Dodge</button><button data-t="KeyT">Target</button><button data-t="KeyX">Flare</button><button data-k="KeyF">Missile</button><button data-t="KeyZ">Assist</button><button data-t="KeyC">Wing</button><button data-k="Space" class="fire">Fire</button></div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

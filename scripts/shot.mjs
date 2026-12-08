@@ -1,0 +1,50 @@
+// DEV ONLY. Screenshot of the built game (dist-single/index.html) in macOS WebKit, so changes can be
+// checked visually without a person. Run `npm run build` first.
+//   node scripts/shot.mjs [--name N] [--seconds S] [--cmd '{"thrust":1}'] [--phone] [--start]
+// --start leaves the start card up. Prints the PNG path (shots/<name>.png) and a game summary.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2), opt = {};
+for (let i = 0; i < args.length; i++) {
+  const k = args[i].replace(/^--/, '');
+  if (['phone', 'start'].includes(k)) opt[k] = true;
+  else { opt[k] = args[i + 1]; i++; }
+}
+const name = (opt.name || 'shot').replace(/[^\w-]/g, '_');
+const page = path.join(ROOT, 'dist-single', 'index.html');
+if (!fs.existsSync(page)) { console.error('Run npm run build first'); process.exit(2); }
+
+const server = http.createServer((req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
+  fs.createReadStream(page).pipe(res);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+
+const bin = path.join(ROOT, 'scripts', '.bin', 'wkshot'), src = path.join(ROOT, 'scripts', 'wkshot.swift');
+if (!fs.existsSync(bin) || fs.statSync(bin).mtimeMs < fs.statSync(src).mtimeMs) {
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
+  if (spawnSync('swiftc', ['-O', src, '-o', bin], { stdio: 'inherit' }).status !== 0) { console.error('swiftc failed'); process.exit(2); }
+}
+const out = path.join(ROOT, 'shots');
+fs.mkdirSync(out, { recursive: true });
+const tmp = fs.mkdtempSync(path.join(out, '.tmp-'));
+const setup = opt.start ? '__driftline.draw(); document.fonts.ready.then(() => __driftline.draw());'
+  : `__driftline.run(${Number(opt.seconds ?? 3)}, ${opt.cmd || '{}'}); document.fonts.ready.then(() => __driftline.draw());`;
+fs.writeFileSync(path.join(tmp, 'setup.js'), setup);
+fs.writeFileSync(path.join(tmp, 'info.js'), '__driftline.info()');
+const [w, h] = opt.phone ? [844, 390] : [1280, 760];
+const file = path.join(out, `${name}.png`);
+const child = spawn(bin, [`http://127.0.0.1:${server.address().port}/?shot`, file, String(w), String(h), path.join(tmp, 'setup.js'), path.join(tmp, 'info.js')]);
+let text = '';
+child.stdout.on('data', (d) => { text += d; });
+child.stderr.on('data', (d) => { text += d; });
+const status = await new Promise((r) => child.on('exit', r));
+fs.rmSync(tmp, { recursive: true, force: true });
+server.close();
+process.stdout.write(text);
+process.exit(status === 0 && !/PAGE ERROR/.test(text) ? 0 : 1);

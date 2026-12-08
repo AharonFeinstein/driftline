@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest';
+import { commandForVelocity, fly, predictPath, turnToward } from '../src/sim/flight';
+import { wrapA } from '../src/sim/math';
+import { FLIGHT, SHIPS } from '../src/sim/tuning';
+import type { Command, Ship } from '../src/sim/types';
+import { createWorld, spawnShip } from '../src/sim/world';
+
+const DT = 1 / 60;
+const NO_GRAVITY = { x: 0, y: 0, r: 1, gm: 0, name: 'none' };
+const speed = (s: Ship) => Math.hypot(s.vx, s.vy);
+
+function ship(assist = true): Ship {
+  const w = createWorld();
+  const s = spawnShip(w, 'fighter', 0, 5000, 0, 0, 'test');
+  s.assist = assist;
+  return s;
+}
+function run(s: Ship, c: Command, seconds: number, planet = NO_GRAVITY) {
+  for (let t = 0; t < seconds; t += DT) fly(s, c, planet, DT);
+}
+
+describe('flight assist', () => {
+  it('accelerates to cruise speed and holds it', () => {
+    const s = ship();
+    run(s, { thrust: 1 }, 5);
+    expect(speed(s)).toBeCloseTo(SHIPS.fighter.cruise, 0);
+    run(s, { thrust: 1 }, 3);
+    expect(speed(s)).toBeCloseTo(SHIPS.fighter.cruise, 0);
+  });
+
+  it('brakes to a stop at a steady rate when the stick is released', () => {
+    const s = ship();
+    run(s, { thrust: 1 }, 5);
+    run(s, {}, 1);
+    const after1 = speed(s);
+    expect(after1).toBeLessThan(SHIPS.fighter.cruise - 150);
+    run(s, {}, 3);
+    expect(speed(s)).toBeLessThan(2);
+  });
+
+  it('stops within about 120 m from cruise (owner asked for half the old 237 m slide)', () => {
+    const s = ship();
+    run(s, { thrust: 1 }, 4);
+    const x0 = s.x;
+    run(s, {}, 3);
+    expect(s.x - x0).toBeGreaterThan(90);
+    expect(s.x - x0).toBeLessThan(125);
+  });
+
+  it('holds position against gravity', () => {
+    const w = createWorld();
+    const s = spawnShip(w, 'fighter', 0, 900, 0, 0, 'test');
+    run(s, {}, 6, w.planet);
+    expect(speed(s)).toBeLessThan(10);
+    expect(Math.hypot(s.x - 900, s.y)).toBeLessThan(40);
+  });
+
+  it('kills sideways drift after a turn', () => {
+    const s = ship();
+    run(s, { thrust: 1 }, 4);
+    s.a = Math.PI / 2; // nose now points 90 degrees off the velocity
+    run(s, { thrust: 1 }, 3);
+    expect(Math.abs(s.vx)).toBeLessThan(5);
+    expect(s.vy).toBeCloseTo(SHIPS.fighter.cruise, 0);
+  });
+});
+
+describe('Newtonian mode', () => {
+  it('coasts forever with no input', () => {
+    const s = ship(false);
+    run(s, { thrust: 1 }, 1);
+    const v = speed(s);
+    run(s, {}, 5);
+    expect(speed(s)).toBeCloseTo(v, 6);
+  });
+
+  it('only stops at the structural limit', () => {
+    const s = ship(false);
+    run(s, { thrust: 1 }, 20);
+    expect(speed(s)).toBeCloseTo(SHIPS.fighter.cruise * FLIGHT.structural, 0);
+  });
+});
+
+describe('rotation', () => {
+  it('has angular inertia: it ramps up instead of snapping', () => {
+    const s = ship();
+    fly(s, { turn: 1 }, NO_GRAVITY, DT);
+    expect(s.va).toBeLessThan(SHIPS.fighter.maxTurn * 0.5);
+    run(s, { turn: 1 }, 1);
+    expect(s.va).toBeGreaterThan(SHIPS.fighter.maxTurn * 0.8);
+  });
+
+  it('turnToward settles on the heading without overshooting', () => {
+    const s = ship();
+    const goal = 2.5;
+    let maxPast = 0;
+    for (let t = 0; t < 3; t += DT) {
+      fly(s, { turn: turnToward(s, goal) }, NO_GRAVITY, DT);
+      maxPast = Math.max(maxPast, wrapA(s.a - goal));
+    }
+    expect(Math.abs(wrapA(s.a - goal))).toBeLessThan(0.01);
+    expect(maxPast).toBeLessThan(0.05);
+  });
+});
+
+describe('helpers', () => {
+  it('commandForVelocity asks for a velocity the assist then reaches', () => {
+    const s = ship();
+    s.a = 0.7;
+    const want = { x: -120, y: 90 };
+    for (let t = 0; t < 4; t += DT) fly(s, commandForVelocity(s, want.x, want.y), NO_GRAVITY, DT);
+    expect(s.vx).toBeCloseTo(want.x, 0);
+    expect(s.vy).toBeCloseTo(want.y, 0);
+  });
+
+  it('predictPath does not change the real ship and matches flying it', () => {
+    const s = ship(false);
+    s.vx = 100;
+    const before = JSON.stringify(s);
+    const path = predictPath(s, { thrust: 1, turn: 0.3 }, NO_GRAVITY, 1);
+    expect(JSON.stringify(s)).toBe(before);
+    run(s, { thrust: 1, turn: 0.3 }, 1 - 1e-9, NO_GRAVITY);
+    const end = path[path.length - 1];
+    expect(Math.hypot(end.x - s.x, end.y - s.y)).toBeLessThan(1e-6);
+  });
+});
+
+describe('dodge and agility', () => {
+  it('bursts sideways, then assist brings the ship back to the asked speed', async () => {
+    const { step } = await import('../src/sim/step');
+    const { DODGE } = await import('../src/sim/tuning');
+    const w = createWorld();
+    w.planet.gm = 0;
+    const s = spawnShip(w, 'fighter', 0, 5000, 0, 0, 'p');
+    step(w, { [s.id]: { dodge: Math.PI / 2 } }, DT);
+    expect(s.vy).toBeGreaterThan(DODGE.speed * 0.8);
+    expect(s.ab).toBeCloseTo(100 - DODGE.cost, 0);
+    // cooldown: a second dodge right away does nothing
+    const vy = s.vy;
+    step(w, { [s.id]: { dodge: Math.PI / 2 } }, DT);
+    expect(s.vy).toBeLessThanOrEqual(vy);
+    for (let i = 0; i < 90; i++) step(w, { [s.id]: {} }, DT);
+    expect(Math.hypot(s.vx, s.vy)).toBeLessThan(10);
+    // it moved a useful distance sideways
+    expect(s.y).toBeGreaterThan(80);
+  });
+
+  it('the player out-turns enemy raiders, so flanking works', () => {
+    expect(SHIPS.fighter.maxTurn).toBeGreaterThan(SHIPS.raider.maxTurn * 1.3);
+    expect(SHIPS.fighter.angAcc).toBeGreaterThan(SHIPS.raider.angAcc * 2);
+  });
+});

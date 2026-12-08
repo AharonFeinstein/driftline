@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Driftline Flight Prototype</title>
+<meta name="claude:search" content="A playable top-down space combat prototype in the browser. Fly a fighter with Newtonian physics and a flight-assist toggle, route energy between shields, weapons and engines, lock missiles, drop flares and command two AI wingmen against waves of raiders near a planet's gravity well. Plays with keyboard, mouse aim or a PS5-style gamepad. Dark starfield, nebula and glowing vector ships with a cockpit-style HUD and radar, like a classic space sim crossed with a squadron dogfighter.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a moody, tactile space sim at night
+   IDEA a fighter's tactical plot: top-down battlefield under a cockpit HUD
+   PICTURE the live battle filling the screen: ice giant, nebula, wing of fighters, bolts and missile trails
+   COLOUR void #04060c, steel ink #d8e6f0, friendly teal #3fe0c0, hostile #ff5a46, lock magenta #ff4fa3
+   TYPE Chakra Petch for HUD and titles, Inter for body
+   LAYOUT full-bleed canvas; comms top-left, target top-right, status bottom-left, radar bottom-right; phone adds touch pads at the bottom */
+:root{color-scheme:dark;--bg:#04060c;--ink:#d8e6f0;--ink2:#9fb3c4;--fr:#3fe0c0;--ho:#ff5a46;--mg:#ff4fa3}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ov{position:fixed;inset:0;display:grid;place-items:center;background:rgba(4,6,12,.5);backdrop-filter:blur(2px);padding:16px}
+#ov[hidden]{display:none}
+.card{width:min(580px,100%);max-height:calc(100% - 8px);overflow:auto;background:rgba(9,13,24,.93);border:1px solid rgba(130,170,210,.25);border-radius:14px;padding:clamp(18px,4vw,28px)}
+h1{font:700 clamp(34px,6vw,48px)/1.05 "Chakra Petch",system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.card p{margin:0 0 16px;color:var(--ink2);max-width:60ch}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:6px 18px;margin:0 0 20px;font-size:14px}
+.keys div{display:flex;gap:10px;align-items:baseline}
+.keys h2{grid-column:1/-1;font:600 15px "Chakra Petch",sans-serif;color:var(--fr);margin:10px 0 2px}
+.keys h2:first-child{margin-top:0}
+canvas.aim{cursor:none}
+kbd{font:600 13px "Chakra Petch",monospace;background:rgba(216,230,240,.1);border:1px solid rgba(216,230,240,.22);border-radius:5px;padding:1px 6px;white-space:nowrap;flex:none}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+button.go{min-height:46px;padding:0 24px;border:0;border-radius:8px;background:var(--fr);color:#03201a;font:600 17px "Chakra Petch",system-ui,sans-serif;cursor:pointer}
+button.go:hover{filter:brightness(1.1)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.note{font-size:13px;color:var(--ink2)}
+.big{font:600 40px/1 "Chakra Petch",sans-serif;color:var(--ink)}
+#pad{display:none;position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));justify-content:space-between;align-items:flex-end;gap:10px;pointer-events:none}
+#pad .g{display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto;max-width:50%}
+#pad button{width:58px;height:58px;border-radius:50%;border:1px solid rgba(216,230,240,.3);background:rgba(20,30,48,.55);color:var(--ink);font:600 13px "Chakra Petch",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad button.fire{width:76px;height:76px;background:rgba(63,224,192,.25);border-color:var(--fr)}
+#pad button.on{background:rgba(216,230,240,.3)}
+@media (pointer:coarse){#pad{display:flex}}
+</style></head><body>
+<canvas id="c" aria-label="Space combat battlefield"></canvas>
+<div id="ov"><div class="card" id="ovb">
+<h1>Driftline</h1>
+<p>You're Kestrel, a fighter pilot for Halcyon Control. Ashen Reach raiders are hitting the ore lanes over Thessaly. Fly with real inertia, route power where it's needed, and keep your wing alive.</p>
+<div class="keys" id="keys"></div>
+<div class="row"><button class="go" id="go">Launch</button><span class="note">Prototype: placeholder ships, story and sound.</span></div>
+</div></div>
+<div id="pad">
+<div class="g"><button data-k="KeyA">Left</button><button data-k="KeyW">Thrust</button><button data-k="KeyD">Right</button><button data-k="ShiftLeft">Burn</button></div>
+<div class="g" style="justify-content:flex-end"><button data-t="KeyT">Target</button><button data-t="KeyX">Flare</button><button data-k="KeyF">Missile</button><button data-t="KeyZ">Assist</button><button data-t="KeyC">Wing</button><button data-k="Space" class="fire">Fire</button></div>
+</div>
+<script>
+{
+/* ================= SIMULATION (pure state + commands; no DOM) =================
+   Every ship is driven by a command {turn,thrust,strafe,fire,missile,ab,cm,tgt,ta,ets,order}.
+   Player input, AI and (later) network clients all produce the same commands. */
+const TAU=Math.PI*2,STEP=1/60;
+const K={
+ fighter:{r:15,hull:120,shield:80,acc:320,turn:3.6,max:400,gunCd:.12,dmg:9,mis:8,cms:6,pts:0,cls:'Kite fighter',path:'M18 0L4-5-8-15-14-14-10-4-12 0-10 4-14 14-8 15 4 5Z'},
+ wing:{r:15,hull:110,shield:70,acc:320,turn:3.4,max:400,gunCd:.14,dmg:8,mis:4,cms:3,pts:0,cls:'Kite fighter',path:'M18 0L4-5-8-15-14-14-10-4-12 0-10 4-14 14-8 15 4 5Z'},
+ raider:{r:14,hull:70,shield:30,acc:300,turn:3.2,max:380,gunCd:.2,dmg:6,mis:0,cms:1,pts:100,cls:'Ashen raider',path:'M16 0L2-4-4-14-12-12-8 0-12 12-4 14 2 4Z'},
+ bomber:{r:22,hull:200,shield:80,acc:180,turn:1.9,max:270,gunCd:.32,dmg:12,mis:4,cms:2,pts:300,cls:'Ashen bomber',path:'M22 0L10-9-12-19-22-12-18 0-22 12-12 19 10 9Z'}};
+const cl=(v,a,b)=>v<a?a:v>b?b:v;
+const wrapA=a=>{while(a>Math.PI)a-=TAU;while(a<-Math.PI)a+=TAU;return a};
+const rnd=w=>(w.seed=w.seed*16807%2147483647)/2147483647;
+const byId=(w,id)=>w.ships.find(s=>s.id===id&&!s.dead);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function mk(w,kind,team,x,y,a,name){const k=K[kind];const s={id:w.nid++,kind,team,name,x,y,vx:0,vy:0,a,hull:k.hull,shield:k.shield,wep:100,ab:100,cd:0,mcd:0,cmcd:0,gi:0,mis:k.mis,cms:k.cms,lock:0,tgt:-1,ets:[4,4,4],assist:true,hitT:9,ai:team?1:0,mode:'attack',ev:0,evA:0,jit:0,thr:0,abOn:false,slot:0};w.ships.push(s);return s}
+function lead(s,t,sp){const rx=t.x-s.x,ry=t.y-s.y,vx=t.vx-s.vx,vy=t.vy-s.vy;const a=vx*vx+vy*vy-sp*sp,b=2*(rx*vx+ry*vy),c=rx*rx+ry*ry,D=b*b-4*a*c;let tt=0;if(D>=0&&Math.abs(a)>1e-6){const r1=(-b-Math.sqrt(D))/(2*a),r2=(-b+Math.sqrt(D))/(2*a);tt=Math.min(r1>0?r1:1e9,r2>0?r2:1e9);if(tt>1e8)tt=0}return{x:t.x+vx*tt,y:t.y+vy*tt}}
+function shiftEts(s,i){if(i===3){s.ets=[4,4,4];return}if(s.ets[i]>=12)return;const o=[0,1,2].filter(j=>j!==i).sort((a,b)=>s.ets[b]-s.ets[a]);s.ets[o[0]]--;s.ets[i]++}
+function hurt(w,s,d,src,ev){if(s.dead)return;s.hitT=0;const a=Math.min(s.shield,d);s.shield-=a;d-=a;s.hull-=d;ev.push({t:d>0?'hit':'shd',x:s.x,y:s.y,id:s.id});
+ if(s.hull<=0){s.dead=1;ev.push({t:'boom',x:s.x,y:s.y,vx:s.vx,vy:s.vy,id:s.id,kind:s.kind,team:s.team,name:s.name,by:src})}}
+function step(w,cmds,dt){const ev=[],P=w.planet;w.t+=dt;
+ for(const s of w.ships){if(s.dead)continue;const k=K[s.kind],c=cmds[s.id]||{};
+  if(c.tgt!==undefined)s.tgt=c.tgt;
+  if(c.ta)s.assist=!s.assist;
+  if(c.ets!==undefined)shiftEts(s,c.ets);
+  const fs=s.ets[0]/4,fw=s.ets[1]/4,fe=s.ets[2]/4;
+  s.a=wrapA(s.a+cl(c.turn||0,-1,1)*k.turn*(.85+.15*fe)*dt);
+  const fx=Math.cos(s.a),fy=Math.sin(s.a),th=cl(c.thrust||0,-1,1),st=cl(c.strafe||0,-1,1);
+  let acc=k.acc*(.7+.3*fe),max=k.max*(.8+.2*fe);
+  const ab=!!c.ab&&s.ab>1&&th>0;
+  if(ab){acc*=2.2;max*=1.7;s.ab-=28*dt}else s.ab=Math.min(100,s.ab+7*dt);
+  let ax=(fx*th-fy*st*.6)*acc,ay=(fy*th+fx*st*.6)*acc;
+  if(s.assist){const fwd=s.vx*fx+s.vy*fy,lat=-s.vx*fy+s.vy*fx;
+   if(!st){const d=cl(-lat/dt,-acc*.8,acc*.8);ax-=fy*d;ay+=fx*d}
+   if(!th){const d=cl(-fwd/dt,-acc*.45,acc*.45);ax+=fx*d;ay+=fy*d}}
+  const gx=P.x-s.x,gy=P.y-s.y,g2=gx*gx+gy*gy,gd=Math.sqrt(g2),g=P.gm/g2;ax+=gx/gd*g;ay+=gy/gd*g;
+  s.vx+=ax*dt;s.vy+=ay*dt;
+  const sp=Math.hypot(s.vx,s.vy);if(sp>max){const n=max+(sp-max)*Math.exp(-2.5*dt);s.vx*=n/sp;s.vy*=n/sp}
+  s.x+=s.vx*dt;s.y+=s.vy*dt;
+  const pd=Math.hypot(s.x-P.x,s.y-P.y),R=P.r+k.r;
+  if(pd<R){const nx=(s.x-P.x)/pd,ny=(s.y-P.y)/pd,vn=s.vx*nx+s.vy*ny;s.x=P.x+nx*R;s.y=P.y+ny*R;if(vn<0){s.vx-=1.6*vn*nx;s.vy-=1.6*vn*ny;hurt(w,s,-vn*.25+3,-1,ev)}}
+  s.thr=th;s.abOn=ab;s.hitT+=dt;
+  if(s.hitT>1.5)s.shield=Math.min(k.shield,s.shield+9*fs*dt);
+  s.wep=Math.min(100,s.wep+16*fw*dt);s.cd-=dt;s.mcd-=dt;s.cmcd-=dt;
+  if(c.fire&&s.cd<=0&&s.wep>=3){const sc=k.r/15,oy=(s.gi++%2?5:-5)*sc,ox=10*sc,x=s.x+fx*ox-fy*oy,y=s.y+fy*ox+fx*oy;
+   w.shots.push({k:'b',x,y,vx:s.vx+fx*950,vy:s.vy+fy*950,team:s.team,o:s.id,dmg:k.dmg,life:.9});s.wep-=3;s.cd=k.gunCd;ev.push({t:'fire',x,y,id:s.id,team:s.team})}
+  const t=byId(w,s.tgt);let ok=false;
+  if(t&&t.team!==s.team&&s.mis>0){const rx=t.x-s.x,ry=t.y-s.y;ok=Math.hypot(rx,ry)<1500&&Math.abs(wrapA(Math.atan2(ry,rx)-s.a))<.35}
+  const was=s.lock>=1.2;s.lock=ok?Math.min(1.2,s.lock+dt):Math.max(0,s.lock-dt*2);if(!was&&s.lock>=1.2)ev.push({t:'lock',id:s.id});
+  if(c.missile&&s.mcd<=0&&s.mis>0&&s.lock>=1.2&&t){w.shots.push({k:'m',x:s.x+fx*k.r,y:s.y+fy*k.r,vx:s.vx+fx*160,vy:s.vy+fy*160,team:s.team,o:s.id,tg:t.id,dmg:55,life:6});s.mis--;s.mcd=.8;ev.push({t:'mis',id:s.id,tg:t.id})}
+  if(c.cm&&s.cmcd<=0&&s.cms>0){s.cms--;s.cmcd=1;for(const m of w.shots)if(m.k==='m'&&m.tg===s.id&&rnd(w)<.75)m.tg=-1;ev.push({t:'cm',x:s.x,y:s.y,id:s.id})}
+  if(c.order){for(const o of w.ships)if(o.team===s.team&&o.ai&&!o.dead){o.mode=c.order;if(c.order==='attack'&&t&&t.team!==s.team)o.tgt=t.id}ev.push({t:'order',o:c.order,id:s.id})}
+ }
+ for(const m of w.shots){m.life-=dt;
+  if(m.k==='m'){const t=m.tg>=0?byId(w,m.tg):null;let h=Math.atan2(m.vy,m.vx),sp=Math.hypot(m.vx,m.vy);
+   if(t){h+=cl(wrapA(Math.atan2(t.y-m.y,t.x-m.x)-h),-3.4*dt,3.4*dt)}else m.tg=-1;
+   sp=Math.min(640,sp+520*dt);m.vx=Math.cos(h)*sp;m.vy=Math.sin(h)*sp}
+  m.x+=m.vx*dt;m.y+=m.vy*dt;
+  if(Math.hypot(m.x-P.x,m.y-P.y)<P.r){m.life=0}
+  else for(const s of w.ships){if(s.dead||s.team===m.team)continue;const rr=K[s.kind].r+(m.k==='m'?6:2);
+   if((s.x-m.x)**2+(s.y-m.y)**2<rr*rr){hurt(w,s,m.dmg,m.o,ev);m.life=0;break}}
+  if(m.life<=0&&m.k==='m')ev.push({t:'pop',x:m.x,y:m.y})}
+ w.shots=w.shots.filter(m=>m.life>0);w.ships=w.ships.filter(s=>!s.dead);
+ return ev}
+
+/* ================= AI (produces the same commands a player would) ================= */
+function nearest(w,s){let b=null,bd=1e9;for(const o of w.ships)if(o.team!==s.team){const d=dist(o,s);if(d<bd){bd=d;b=o}}return b}
+function formUp(s,p,c){const ox=-70,oy=70*(s.slot||1),fx=Math.cos(p.a),fy=Math.sin(p.a);
+ const tx=p.x+fx*ox-fy*oy+p.vx*.4,ty=p.y+fy*ox+fx*oy+p.vy*.4,dx=tx-s.x,dy=ty-s.y,e=Math.hypot(dx,dy);
+ if(e>90){const da=wrapA(Math.atan2(dy,dx)-s.a);c.turn=cl(da*4,-1,1);c.thrust=Math.abs(da)<1?Math.min(1,e/250):0;c.ab=e>600}
+ else{c.turn=cl(wrapA(p.a-s.a)*3,-1,1);const pv=Math.hypot(p.vx,p.vy),sv=Math.hypot(s.vx,s.vy);c.thrust=pv>20?cl((pv-sv)/60+(dx*fx+dy*fy)/80,0,1):0}
+ return c}
+function think(w,s,p,dt){const c={turn:0,thrust:0};
+ for(const m of w.shots)if(m.k==='m'&&m.tg===s.id&&(m.x-s.x)**2+(m.y-s.y)**2<62500&&rnd(w)<.05)c.cm=true;
+ if(p&&s.team===p.team&&s.mode==='form')return formUp(s,p,c);
+ let t=byId(w,s.tgt);if(!t||t.team===s.team){t=nearest(w,s);s.tgt=t?t.id:-1}
+ if(!t)return p&&s.team===p.team?formUp(s,p,c):c;
+ const d=dist(s,t);
+ if(s.ev>0){s.ev-=dt;c.turn=cl(wrapA(s.evA-s.a)*3,-1,1);c.thrust=1;c.ab=s.ev>.6;return c}
+ if(d<160&&rnd(w)<.04){s.ev=1+rnd(w);s.evA=s.a+(rnd(w)<.5?1.7:-1.7)}
+ if(s.hitT<.02&&rnd(w)<.12){s.ev=.8;s.evA=s.a+(rnd(w)<.5?2:-2)}
+ if(rnd(w)<.02)s.jit=(rnd(w)-.5)*.12;
+ const L=lead(s,t,950),da=wrapA(Math.atan2(L.y-s.y,L.x-s.x)+s.jit-s.a);
+ c.turn=cl(da*4,-1,1);c.thrust=Math.abs(da)<1.3?(d<260?.2:1):.35;c.ab=d>1100&&Math.abs(da)<.4;
+ c.fire=Math.abs(da)<.08&&d<820;c.missile=s.lock>=1.2&&rnd(w)<.006;
+ return c}
+
+/* ================= GAME LAYER (waves, story, scoring) ================= */
+const G={w:null,pid:0,run:false,started:false,over:false,pending:{},msgs:[],fx:[],best:0};
+try{G.best=+localStorage.getItem('driftline-best')||0}catch(e){}
+const me=()=>G.w&&byId(G.w,G.pid);
+const CTRL='Halcyon Control';
+const say=(who,text)=>{G.msgs.push({who,text,t:performance.now()});if(G.msgs.length>8)G.msgs.shift()};
+const WAVE_LINES=['Kestrel, Ashen Reach raiders are hitting the ore lanes over Thessaly. Clear them out.','More raiders dropping in from the outer belt. Vectoring them to you.','Heavy signature. That is a bomber, Kestrel. Lock it up and use your missiles.','They are committing everything they have left. Hold the lane.'];
+function spawnWave(w,n,base,d0){const p=me();const cx=p?p.x:0,cy=p?p.y:0;const ra=Math.min(2+n,7),bo=n>=3?Math.floor((n-1)/2):0;
+ if(base===undefined)base=rnd(w)*TAU;
+ for(let i=0;i<ra+bo;i++){const a=base+(rnd(w)-.5)*.9,d=(d0||1600)+rnd(w)*300;let x=cx+Math.cos(a)*d,y=cy+Math.sin(a)*d;
+  const pd=Math.hypot(x,y),R=w.planet.r+200;if(pd<R){x*=R/pd;y*=R/pd}
+  mk(w,i<ra?'raider':'bomber',1,x,y,Math.atan2(cy-y,cx-x),i<ra?`Raider ${i+1}`:`Bomber ${i-ra+1}`)}
+ say(CTRL,WAVE_LINES[n-1]||`Wave ${n} inbound. ${ra+bo} contacts.`)}
+function newWorld(){const w={t:0,seed:982451653,nid:1,ships:[],shots:[],wave:1,waveT:0,score:0,planet:{x:0,y:0,r:300,gm:2.2e7}};
+ const a=-.35,p=mk(w,'fighter',0,-950,450,a,'Kestrel');G.w=w;G.pid=p.id;
+ const l=mk(w,'wing',0,-1030,380,a,'Lark'),v=mk(w,'wing',0,-1010,540,a,'Vane');l.ai=v.ai=1;l.slot=-1;v.slot=1;
+ G.msgs=[];G.fx=[];spawnWave(w,1,a,780);return w}
+function resupply(w){const p=me();if(!p)return;p.mis=Math.min(8,p.mis+4);p.cms=Math.min(6,p.cms+3);p.hull=Math.min(K.fighter.hull,p.hull+30);
+ const missing=['Lark','Vane'].filter(n=>!w.ships.some(s=>s.name===n));
+ missing.forEach((n,i)=>{const s=mk(w,'wing',0,p.x-Math.cos(p.a)*200,p.y-Math.sin(p.a)*200+(i?60:-60),p.a,n);s.ai=1;s.slot=n==='Lark'?-1:1;s.mode='form'});
+ say(CTRL,`Wave ${w.wave} clear. Rearming you: +4 missiles, +3 flares, hull patched.${missing.length?' Replacement wingmen launching.':''} Next contacts in five seconds.`)}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function handle(ev){const w=G.w,p=me();
+ for(const e of ev){
+  if(e.t==='fire'){if(p&&Math.hypot(e.x-p.x,e.y-p.y)<900&&Math.random()<(e.id===G.pid?1:.35))sfx(e.team?320:620,.08,'square',e.id===G.pid?.035:.015,e.team?160:300);burst(e.x,e.y,2,e.team?'#ff9b7a':'#aaffee',60,.12)}
+  else if(e.t==='hit'){burst(e.x,e.y,7,'#ffb36b',160,.4);if(e.id===G.pid)sfx(110,.15,'sawtooth',.05,60)}
+  else if(e.t==='shd'){G.fx.push({ring:1,x:e.x,y:e.y,r:8,gr:60,life:.25,max:.25,c:'#8fd8ff'})}
+  else if(e.t==='boom'){const r=K[e.kind].r;burst(e.x,e.y,30+r,'#ffcf8a',260,1.1,e.vx,e.vy);burst(e.x,e.y,14,'#ffffff',120,.5,e.vx,e.vy);G.fx.push({ring:1,x:e.x,y:e.y,r:r,gr:240,life:.6,max:.6,c:e.team?'#ff7a5c':'#3fe0c0'});noise(.6,.12);
+   if(e.team===1){w.score+=K[e.kind].pts;const k=w.ships.find(s=>s.id===e.by);
+    if(e.by===G.pid){if(Math.random()<.45)say(CTRL,pick(['Good kill, Kestrel.','Confirmed kill. Keep it up.','Splash one for Kestrel.']))}
+    else if(k&&k.team===0&&Math.random()<.6)say(k.name,pick(['Splash one.','Got him.','That one is mine, Kestrel.','Scratch one raider.']))}
+   else if(e.id===G.pid)gameOver();
+   else say(CTRL,`${e.name} is down. Ejection confirmed, SAR is on the way.`)}
+  else if(e.t==='lock'&&e.id===G.pid)sfx(1400,.12,'sine',.05)
+  else if(e.t==='mis'){if(e.id===G.pid)sfx(200,.4,'sawtooth',.04,900);if(e.tg===G.pid){sfx(900,.3,'square',.04,1200);say('Warning','Missile launch detected. Flares on X.')}}
+  else if(e.t==='cm'){burst(e.x,e.y,18,'#fff2b0',220,.9);if(e.id===G.pid)sfx(500,.2,'triangle',.04,1500)}
+  else if(e.t==='pop')burst(e.x,e.y,10,'#ff8fc6',140,.5)
+  else if(e.t==='order'&&e.id===G.pid){const ws=w.ships.filter(s=>s.team===0&&s.ai);ws.forEach((s,i)=>setTimeout(()=>say(s.name,e.o==='attack'?pick(['Copy, engaging your target.','On it.','Moving to attack.']):pick(['Forming on your wing.','Copy, coming back.','On your wing, Kestrel.'])),300+i*700))}
+ }}
+function tick(){const w=G.w,p=me(),cmds={};
+ if(p&&!byId(w,p.tgt)&&G.pending.tgt===undefined){const n=nearest(w,p);if(n)G.pending.tgt=n.id}
+ for(const s of w.ships)cmds[s.id]=s.id===G.pid?readInput():think(w,s,p,STEP);
+ handle(step(w,cmds,STEP));
+ if(G.over)return;
+ if(!w.ships.some(s=>s.team===1)){if(w.waveT<=0){w.waveT=5;resupply(w)}else{w.waveT-=STEP;if(w.waveT<=0){w.wave++;spawnWave(w,w.wave)}}}}
+function gameOver(){G.over=true;const w=G.w;G.best=Math.max(G.best,w.score);try{localStorage.setItem('driftline-best',G.best)}catch(e){}
+ setTimeout(()=>{G.run=false;show('over')},1600)}
+
+/* ================= INPUT ================= */
+const keys={};
+const ptr={x:0,y:0,on:false,b:[false,false,false]};
+const pad={active:false,prev:[],aim:false,aimA:0,mx:0,my:0,fire:false,mis:false,ab:false};
+G.mouseAim=!matchMedia('(pointer:coarse)').matches;
+const steerTo=(p,a)=>cl(wrapA(a-p.a)*5,-1,1);
+function readInput(){const k=keys,p=me(),mouse=G.mouseAim&&ptr.on;
+ const c={turn:(k.ArrowRight?1:0)-(k.ArrowLeft?1:0),thrust:(k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?.6:0),strafe:(k.KeyE?1:0)-(k.KeyQ?1:0),fire:!!k.Space||ptr.b[0],missile:!!k.KeyF||ptr.b[2],ab:!!(k.ShiftLeft||k.ShiftRight)};
+ if(mouse&&p){const [sx,sy]=ws(p.x,p.y);c.turn=steerTo(p,Math.atan2(ptr.y-sy,ptr.x-sx));c.strafe+=(k.KeyD?1:0)-(k.KeyA?1:0)}
+ else c.turn+=(k.KeyD?1:0)-(k.KeyA?1:0);
+ if(pad.active&&p){const m=Math.min(1,Math.hypot(pad.mx,pad.my));
+  if(pad.aim)c.turn=steerTo(p,pad.aimA);else if(m>.35)c.turn=steerTo(p,Math.atan2(pad.my,pad.mx));
+  if(m>0){const fx=Math.cos(p.a),fy=Math.sin(p.a),dx=pad.mx,dy=pad.my;
+   c.thrust=cl(c.thrust+dx*fx+dy*fy,-1,1);c.strafe=cl(c.strafe+(-dx*fy+dy*fx)/.6,-1,1)}
+  c.fire||=pad.fire;c.missile||=pad.mis;c.ab||=pad.ab}
+ Object.assign(c,G.pending);G.pending={};return c}
+/* PS5 DualSense / any standard-mapping controller */
+const PADMAP={3:'KeyT',2:'KeyX',4:'KeyZ',12:'Digit1',14:'Digit2',15:'Digit3',13:'Digit4',10:'KeyC',11:'KeyV',9:'KeyP'};
+function pollPad(){let gs=[];try{gs=navigator.getGamepads?[...navigator.getGamepads()]:[]}catch(e){return}
+ const g=gs.find(x=>x&&x.connected);
+ if(!g){if(pad.active){pad.active=false;say('System','Controller disconnected.')}return}
+ const b=i=>!!g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>.5),bv=i=>g.buttons[i]?g.buttons[i].value:0;
+ if(!pad.active){pad.active=true;say('System','Controller connected. Left stick moves, right stick aims, R2 guns.')}
+ const dz=(x,y)=>{const m=Math.hypot(x,y);if(m<.18)return[0,0];const k=Math.min(1,(m-.18)/.82)/m;return[x*k,y*k]};
+ [pad.mx,pad.my]=dz(g.axes[0]||0,g.axes[1]||0);
+ const rx=g.axes[2]||0,ry=g.axes[3]||0;pad.aim=Math.hypot(rx,ry)>.4;if(pad.aim)pad.aimA=Math.atan2(ry,rx);
+ pad.fire=b(7);pad.ab=b(0)||bv(6)>.5;pad.mis=b(5);
+ const edge=i=>b(i)&&!pad.prev[i];
+ if(!G.run&&(edge(0)||edge(9))&&!ov.hidden)$go()?.click();
+ else for(const i in PADMAP)if(edge(+i))action(PADMAP[i]);
+ pad.prev=g.buttons.map((_,i)=>b(i))}
+function action(code){
+ if(code==='KeyP'||code==='Escape'){if(G.started&&!G.over){if(G.run){G.run=false;show('pause')}else resume()}return}
+ if(code==='KeyM'){muted=!muted;say('System',muted?'Sound off.':'Sound on.');return}
+ if(code==='KeyN'){G.mouseAim=!G.mouseAim;say('System',G.mouseAim?'Mouse aim on. A and D strafe.':'Mouse aim off. A and D turn.');return}
+ if(!G.run)return;const p=me();if(!p)return;const P=G.pending;
+ if(code==='KeyT'){const hs=G.w.ships.filter(s=>s.team!==p.team).sort((a,b)=>dist(a,p)-dist(b,p));if(hs.length){const i=hs.findIndex(s=>s.id===p.tgt);P.tgt=hs[(i+1)%hs.length].id}}
+ else if(code==='KeyZ'){P.ta=true;say('System',p.assist?'Flight assist off. Full Newtonian.':'Flight assist on.')}
+ else if(code==='Digit1')P.ets=0;else if(code==='Digit2')P.ets=1;else if(code==='Digit3')P.ets=2;else if(code==='Digit4')P.ets=3;
+ else if(code==='KeyC')P.order='attack';else if(code==='KeyV')P.order='form';else if(code==='KeyX')P.cm=true}
+const GAME=new Set(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab']);
+addEventListener('keydown',e=>{if(e.code==='Enter'&&!G.run){e.preventDefault();$go()?.click();return}if(GAME.has(e.code))e.preventDefault();keys[e.code]=true;if(!e.repeat)action(e.code)});
+addEventListener('keyup',e=>{keys[e.code]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.run){G.run=false;show('pause')}});
+for(const b of document.querySelectorAll('#pad button')){
+ const k=b.dataset.k,t=b.dataset.t;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');if(k)keys[k]=true;if(t)action(t)});
+ for(const ev of ['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>{b.classList.remove('on');if(k)keys[k]=false})}
+
+/* ================= AUDIO (synth, starts on Launch) ================= */
+let AC=null,muted=false;
+function sfx(f,d,type,v,slide){if(!AC||muted)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(1e-4,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}
+function noise(d,v){if(!AC||muted)return;const n=AC.sampleRate*d,b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n)**2;const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();f.type='lowpass';f.frequency.value=700;g.gain.value=v;s.buffer=b;s.connect(f).connect(g).connect(AC.destination);s.start()}
+
+/* ================= OVERLAY ================= */
+const ov=document.getElementById('ov'),ovb=document.getElementById('ovb');
+const KEYS=[['Keyboard'],['W S','Thrust, reverse'],['A D','Turn (strafe with mouse aim)'],['Q E','Strafe'],['Shift','Afterburner'],['Space','Guns'],['T','Cycle target'],['F','Missile (hold nose on target to lock)'],['X','Flares'],['Z','Flight assist on/off'],['1 2 3','Power to shields, weapons, engines'],['4','Balance power'],['C','Wing: attack my target'],['V','Wing: form on me'],['N','Mouse aim on/off'],['P M','Pause, sound'],
+ ['Mouse'],['Move','Ship turns to face the cursor'],['Left click','Guns'],['Right click','Missile'],['Wheel','Cycle target'],
+ ['PS5 controller'],['Left stick','Move that way; push further for more throttle'],['Right stick','Aim (ship faces your movement if released)'],['R2','Guns'],['L2 or Cross','Afterburner'],['R1','Missile'],['Square','Flares'],['Triangle','Cycle target'],['L1','Flight assist'],['D-pad','Power: up shields, left weapons, right engines, down balance'],['L3 / R3','Wing: attack / form on me'],['Options','Pause']];
+const keyHTML=()=>KEYS.map(([k,d])=>d?`<div><kbd>${k}</kbd><span>${d}</span></div>`:`<h2>${k}</h2>`).join('');
+document.getElementById('keys').innerHTML=keyHTML();
+const $go=()=>document.getElementById('go');
+function show(kind){const w=G.w;
+ if(kind==='pause')ovb.innerHTML=`<h1>Paused</h1><p>Wave ${w.wave}, score ${w.score}.</p><div class="keys">${keyHTML()}</div><div class="row"><button class="go" id="go">Resume</button><span class="note">Enter also resumes.</span></div>`;
+ if(kind==='over')ovb.innerHTML=`<h1>Kestrel is down</h1><p>Halcyon recovered your pod. The raiders reached wave ${w.wave}.</p><div class="row" style="margin-bottom:20px;gap:32px"><div><div class="big">${w.score}</div><span class="note">Score</span></div><div><div class="big">${G.best}</div><span class="note">Best on this device</span></div></div><div class="row"><button class="go" id="go">Relaunch</button></div>`;
+ ov.hidden=false;$go().onclick=kind==='over'?()=>{newWorld();G.over=false;resume()}:resume;$go().focus()}
+function resume(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}
+ ov.hidden=true;G.started=true;G.run=true;document.activeElement?.blur?.()}
+$go().onclick=resume;
+
+/* ================= RENDER ================= */
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const FR='#3fe0c0',HO='#ff5a46',MG='#ff4fa3',INK='#d8e6f0',INK2='#9fb3c4';
+const PATHS={};for(const k in K)PATHS[k]=new Path2D(K[k].path);
+let W=0,H=0,DPR=1;const touch=matchMedia('(pointer:coarse)').matches;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=true});
+cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=true;if(e.button===0||e.button===2)ptr.b[e.button]=true});
+addEventListener('pointerup',e=>{if(e.button===0||e.button===2)ptr.b[e.button]=false});
+cv.addEventListener('pointerleave',()=>{ptr.b=[false,false,false]});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+let wheelT=0;cv.addEventListener('wheel',e=>{e.preventDefault();const n=performance.now();if(n-wheelT>180){wheelT=n;action('KeyT')}},{passive:false});
+const cam={x:0,y:0,z:1,init:false};
+let seed=7;const sr=()=>(seed=seed*16807%2147483647)/2147483647;
+const STARS=[.04,.1,.22].map((p,i)=>Array.from({length:110-i*30},()=>({x:sr(),y:sr(),b:.3+sr()*.7,s:.6+i*.5+sr()*.4,p})));
+const ws=(x,y)=>[(x-cam.x)*cam.z+W/2,(y-cam.y)*cam.z+H/2];
+function burst(x,y,n,c,sp,life,vx=0,vy=0){for(let i=0;i<n;i++){const a=Math.random()*TAU,v=Math.random()*sp;G.fx.push({x,y,vx:vx*.5+Math.cos(a)*v,vy:vy*.5+Math.sin(a)*v,life:life*(.5+Math.random()*.5),max:life,c,s:1+Math.random()*2})}if(G.fx.length>1200)G.fx.splice(0,G.fx.length-1200)}
+function txt(s,x,y,col,size=14,al='left',wt=600){ctx.font=`${wt} ${size}px "Chakra Petch",system-ui,sans-serif`;ctx.fillStyle=col;ctx.textAlign=al;ctx.fillText(s,x,y)}
+function panel(x,y,w,h){ctx.fillStyle='rgba(6,10,20,.62)';ctx.strokeStyle='rgba(130,170,210,.18)';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.fill();ctx.stroke()}
+function bar(x,y,bw,f,col,label,val){txt(label,x,y,INK2,13);ctx.fillStyle='rgba(216,230,240,.12)';ctx.fillRect(x+58,y-9,bw,8);ctx.fillStyle=col;ctx.fillRect(x+58,y-9,bw*cl(f,0,1),8);if(val!==undefined)txt(val,x+64+bw,y,INK,13)}
+function wrapText(s,maxW,size){ctx.font=`500 ${size}px Inter,system-ui,sans-serif`;const out=[];let line='';for(const word of s.split(' ')){const t=line?line+' '+word:word;if(ctx.measureText(t).width>maxW&&line){out.push(line);line=word}else line=t}if(line)out.push(line);return out}
+
+function drawBg(){ctx.fillStyle='#04060c';ctx.fillRect(0,0,W,H);
+ for(const [nx,ny,r,c] of [[2600,-1900,900,'rgba(150,60,190,.20)'],[-2300,1600,1000,'rgba(30,130,150,.16)'],[600,2600,700,'rgba(200,70,110,.10)']]){
+  const x=W/2+(nx-cam.x)*.25*cam.z,y=H/2+(ny-cam.y)*.25*cam.z,R=r*Math.max(.6,cam.z);const g=ctx.createRadialGradient(x,y,0,x,y,R);g.addColorStop(0,c);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+ for(const layer of STARS)for(const s of layer){const x=((s.x*W*1.0-cam.x*s.p*cam.z)%W+W)%W,y=((s.y*H-cam.y*s.p*cam.z)%H+H)%H;ctx.fillStyle=`rgba(220,232,255,${s.b})`;ctx.fillRect(x,y,s.s,s.s)}}
+function drawPlanet(P){const [x,y]=ws(P.x,P.y),r=P.r*cam.z;if(x+r*3<0||x-r*3>W||y+r*3<0||y-r*3>H)return;
+ ctx.setLineDash([4,10]);ctx.strokeStyle='rgba(143,180,255,.14)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,r*2.4,0,TAU);ctx.stroke();ctx.setLineDash([]);
+ let g=ctx.createRadialGradient(x,y,r*.92,x,y,r*1.22);g.addColorStop(0,'rgba(120,170,255,.35)');g.addColorStop(1,'rgba(120,170,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r*1.22,0,TAU);ctx.fill();
+ ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.clip();
+ g=ctx.createRadialGradient(x-r*.45,y-r*.45,r*.05,x,y,r*1.05);g.addColorStop(0,'#a9b8f2');g.addColorStop(.45,'#4a5bb0');g.addColorStop(1,'#141a46');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);
+ ctx.translate(x,y);ctx.rotate(-.35);for(let i=-5;i<=5;i++){ctx.fillStyle=i%2?'rgba(255,255,255,.06)':'rgba(20,10,60,.12)';ctx.fillRect(-r,i*r*.17,2*r,r*(.05+.04*((i*7+11)%3)))}
+ ctx.rotate(.35);g=ctx.createRadialGradient(r*.55,r*.55,r*.2,r*.3,r*.3,r*1.5);g.addColorStop(0,'rgba(4,6,12,.85)');g.addColorStop(.6,'rgba(4,6,12,.35)');g.addColorStop(1,'rgba(4,6,12,0)');ctx.fillStyle=g;ctx.fillRect(-r,-r,2*r,2*r);ctx.restore();
+ txt('Thessaly',x,y+r+26,'rgba(169,184,242,.7)',13,'center')}
+function drawShip(s){const k=K[s.kind],[x,y]=ws(s.x,s.y),z=cam.z;if(x<-80||y<-80||x>W+80||y>H+80)return;
+ ctx.save();ctx.translate(x,y);ctx.rotate(s.a);ctx.scale(z,z);const sc=k.r/15;
+ if(s.thr>0){const L=(s.abOn?40:18)*(.75+Math.random()*.5)*s.thr*sc,bx=-k.r*.72;ctx.globalCompositeOperation='lighter';const g=ctx.createLinearGradient(bx,0,bx-L,0);g.addColorStop(0,s.abOn?'rgba(255,240,220,.95)':'rgba(170,255,240,.9)');g.addColorStop(1,'rgba(60,140,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(bx,-4*sc);ctx.lineTo(bx-L,0);ctx.lineTo(bx,4*sc);ctx.fill();ctx.globalCompositeOperation='source-over'}
+ const g=ctx.createLinearGradient(0,-k.r,0,k.r);g.addColorStop(0,s.team?'#7a4f4f':'#9fb3c8');g.addColorStop(1,s.team?'#22121a':'#1a2433');ctx.fillStyle=g;ctx.fill(PATHS[s.kind]);
+ ctx.lineWidth=1.4/z;ctx.strokeStyle=s.team?HO:FR;ctx.stroke(PATHS[s.kind]);
+ ctx.fillStyle=s.team?'#ffb09f':'#c8f7ff';ctx.beginPath();ctx.ellipse(k.r*.28,0,k.r*.22,k.r*.1,0,0,TAU);ctx.fill();ctx.restore();
+ if(s.hitT<.3&&s.shield>0){ctx.strokeStyle=`rgba(143,216,255,${(1-s.hitT/.3)*.7})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,(k.r+8)*z,0,TAU);ctx.stroke()}
+ if(s.team===0&&s.id!==G.pid)txt(s.name+(s.mode==='form'?' (on wing)':''),x,y-(k.r+14)*z,FR,13,'center')}
+function drawShots(){ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+ for(const m of G.w.shots){const [x,y]=ws(m.x,m.y);if(x<-20||y<-20||x>W+20||y>H+20)continue;
+  if(m.k==='b'){const sp=Math.hypot(m.vx,m.vy),l=20*cam.z;ctx.strokeStyle=m.team?'#ff7a5c':'#8ffff0';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-m.vx/sp*l,y-m.vy/sp*l);ctx.stroke()}
+  else{ctx.fillStyle=MG;ctx.beginPath();ctx.arc(x,y,4,0,TAU);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,1.8,0,TAU);ctx.fill()}}
+ ctx.globalCompositeOperation='source-over'}
+function drawFx(dt){ctx.globalCompositeOperation='lighter';
+ for(const f of G.fx){f.life-=dt;if(f.life<=0)continue;const a=f.life/f.max,[x,y]=ws(f.x,f.y);
+  if(f.ring){f.r+=f.gr*dt;ctx.strokeStyle=f.c;ctx.globalAlpha=a;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,f.r*cam.z,0,TAU);ctx.stroke()}
+  else{f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx*=.98;f.vy*=.98;ctx.globalAlpha=a;ctx.fillStyle=f.c;ctx.fillRect(x-f.s/2,y-f.s/2,f.s,f.s)}}
+ ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';G.fx=G.fx.filter(f=>f.life>0)}
+function bracket(x,y,r,col){const c=Math.max(5,r*.4);ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();
+ for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ctx.moveTo(x+sx*r,y+sy*(r-c));ctx.lineTo(x+sx*r,y+sy*r);ctx.lineTo(x+sx*(r-c),y+sy*r)}ctx.stroke()}
+function drawMarkers(p){const w=G.w,z=cam.z,[px,py]=ws(p.x,p.y);
+ const [rx,ry]=ws(p.x+Math.cos(p.a)*260,p.y+Math.sin(p.a)*260);ctx.strokeStyle='rgba(216,230,240,.45)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(rx-7,ry);ctx.lineTo(rx-2,ry);ctx.moveTo(rx+2,ry);ctx.lineTo(rx+7,ry);ctx.moveTo(rx,ry-7);ctx.lineTo(rx,ry-2);ctx.moveTo(rx,ry+2);ctx.lineTo(rx,ry+7);ctx.stroke();
+ const sp=Math.hypot(p.vx,p.vy);if(sp>15){const [vx,vy]=ws(p.x+p.vx*.6,p.y+p.vy*.6);ctx.strokeStyle='rgba(143,180,255,.7)';ctx.beginPath();ctx.arc(vx,vy,5,0,TAU);ctx.moveTo(vx+5,vy);ctx.lineTo(vx+10,vy);ctx.moveTo(vx-5,vy);ctx.lineTo(vx-10,vy);ctx.moveTo(vx,vy-5);ctx.lineTo(vx,vy-10);ctx.stroke()}
+ const t=byId(w,p.tgt);if(!t)return;const [tx,ty]=ws(t.x,t.y),r=(K[t.kind].r+10)*z+4,col=t.team?HO:FR;
+ if(tx>-r&&tx<W+r&&ty>-r&&ty<H+r){bracket(tx,ty,r,col);
+  const d=dist(p,t);if(d<1100){const L=lead(p,t,950),[lx,ly]=ws(L.x,L.y);ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(lx,ly,6,0,TAU);ctx.stroke();ctx.setLineDash([2,4]);ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(lx,ly);ctx.stroke();ctx.setLineDash([])}
+  if(p.lock>0){ctx.strokeStyle=MG;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(tx,ty,r+8,-Math.PI/2,-Math.PI/2+TAU*p.lock/1.2);ctx.stroke();if(p.lock>=1.2)txt('Locked',tx,ty+r+24,MG,13,'center')}}
+ else{const a=Math.atan2(ty-py,tx-px),m=40,ex=cl(px+Math.cos(a)*2000,m,W-m),ey=cl(py+Math.sin(a)*2000,m+60,H-m-(touch?150:0));
+  const k=Math.min((ex-px)/Math.cos(a)||1e9,(ey-py)/Math.sin(a)||1e9);const ax=px+Math.cos(a)*Math.abs(k),ay=py+Math.sin(a)*Math.abs(k);
+  const qx=cl(ax,m,W-m),qy=cl(ay,m,H-m-(touch?150:0));ctx.save();ctx.translate(qx,qy);ctx.rotate(a);ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-6,-8);ctx.lineTo(-6,8);ctx.fill();ctx.restore();txt(`${Math.round(dist(p,t))} m`,qx,qy+24,col,13,'center')}}
+function drawHUD(p){const w=G.w,narrow=W<700,bp=touch?150:0,now=performance.now();
+ // comms, top left
+ const cw=narrow?W-32:Math.min(440,W*.4),msgs=G.msgs.filter(m=>now-m.t<14000).slice(narrow?-3:-5);let cy=16;
+ if(msgs.length){const lines=msgs.map(m=>({m,l:wrapText(m.text,cw-24,14)}));const h=lines.reduce((a,o)=>a+20+o.l.length*19,0)+10;panel(16,16,cw,h);cy=30;
+  for(const {m,l} of lines){const col=m.who===CTRL?'#8fb4ff':m.who==='Warning'?MG:m.who==='System'?INK2:FR;txt(m.who,28,cy+8,col,13);cy+=20;for(const s of l){txt(s,28,cy+8,INK,14,'left',500);ctx.font='500 14px Inter';cy+=19}}cy=16+h}
+ // score + target, top right
+ const tw=210,tx=W-16-tw;let ty=narrow?cy+10:16;
+ if(!narrow||!msgs.length||true){panel(tx,ty,tw,40);txt(`Wave ${w.wave}`,tx+14,ty+26,INK,15);txt(`${w.score}`,tx+tw-14,ty+26,INK,15,'right');ty+=48}
+ const t=byId(w,p.tgt);if(t){const k=K[t.kind];panel(tx,ty,tw,104);const col=t.team?HO:FR;txt(t.name,tx+14,ty+24,col,15);txt(k.cls,tx+14,ty+42,INK2,13,'left',500);txt(`${Math.round(dist(p,t))} m`,tx+tw-14,ty+24,INK,13,'right');
+  bar(tx+14,ty+66,90,t.hull/k.hull,col,'Hull',Math.ceil(t.hull));bar(tx+14,ty+88,90,t.shield/k.shield,'#8fd8ff','Shield',Math.ceil(t.shield))}
+ // status, bottom left
+ const bw=narrow?64:110,sx=16,sh=168,sy=H-bp-sh-16,ex=sx+Math.max(58+bw+44,180),sw=ex-sx+76;panel(sx,sy,sw,sh);const k=K[p.kind];
+ bar(sx+12,sy+26,bw,p.hull/k.hull,p.hull<40?HO:FR,'Hull',Math.ceil(p.hull));bar(sx+12,sy+46,bw,p.shield/k.shield,'#8fd8ff','Shield',Math.ceil(p.shield));bar(sx+12,sy+66,bw,p.wep/100,'#ffd27a','Guns',Math.round(p.wep));bar(sx+12,sy+86,bw,p.ab/100,'#ff9b6a','Burner',Math.round(p.ab));
+ txt(`Missiles ${p.mis}   Flares ${p.cms}`,sx+12,sy+112,INK,13);txt(p.assist?'Assist on':'Newtonian',sx+12,sy+132,p.assist?FR:MG,13);txt(`${Math.round(Math.hypot(p.vx,p.vy))} m/s`,sx+12,sy+152,INK2,13);
+ txt(pad.active?'Controller':G.mouseAim&&ptr.on?'Mouse aim':'Keyboard',sx+90,sy+152,INK2,13);
+ ['Shd','Wpn','Eng'].forEach((l,i)=>{const x=ex+i*24;for(let j=0;j<12;j++){ctx.fillStyle=j<p.ets[i]?['#8fd8ff','#ffd27a','#ff9b6a'][i]:'rgba(216,230,240,.1)';ctx.fillRect(x,sy+122-j*9,16,6)}txt(l,x+8,sy+146,INK2,13,'center')});
+ // radar, bottom right
+ const R=narrow?52:78,rx=W-16-R,ry=H-bp-16-R,RG=3000;ctx.fillStyle='rgba(6,10,20,.62)';ctx.strokeStyle='rgba(130,170,210,.25)';ctx.beginPath();ctx.arc(rx,ry,R,0,TAU);ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(rx,ry,R/2,0,TAU);ctx.stroke();
+ const rp=(x,y)=>{let dx=(x-p.x)/RG*R,dy=(y-p.y)/RG*R;const d=Math.hypot(dx,dy);if(d>R-3){dx*=(R-3)/d;dy*=(R-3)/d}return[rx+dx,ry+dy]};
+ {const P=w.planet,[x,y]=rp(P.x,P.y);ctx.fillStyle='rgba(100,120,220,.45)';ctx.beginPath();ctx.arc(x,y,Math.max(3,P.r/RG*R),0,TAU);ctx.fill()}
+ for(const s of w.ships){if(s.id===G.pid)continue;const [x,y]=rp(s.x,s.y);ctx.fillStyle=s.team?HO:FR;ctx.fillRect(x-2,y-2,4,4);if(s.id===p.tgt){ctx.strokeStyle=INK;ctx.strokeRect(x-4,y-4,8,8)}}
+ for(const m of w.shots)if(m.k==='m'){const [x,y]=rp(m.x,m.y);ctx.fillStyle=MG;ctx.fillRect(x-1,y-1,2,2)}
+ ctx.save();ctx.translate(rx,ry);ctx.rotate(p.a);ctx.fillStyle=INK;ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(-4,-4);ctx.lineTo(-4,4);ctx.fill();ctx.restore();
+ // warnings
+ if(w.shots.some(m=>m.k==='m'&&m.tg===G.pid)&&Math.floor(now/250)%2)txt('Missile inbound. Flares on X',W/2,narrow?H-bp-200:80,MG,16,'center');
+ if(w.waveT>0)txt(`Next wave in ${Math.ceil(w.waveT)}`,W/2,H/2-90,INK,16,'center')}
+let last=performance.now(),accT=0;
+function frame(now){const rdt=Math.min(.1,(now-last)/1000);last=now;
+ pollPad();
+ if(G.run){accT+=rdt;while(accT>=STEP){tick();accT-=STEP}}
+ const p=me(),z0=cl(Math.min(W,H)/900,.5,1.25);
+ if(p){const tx=p.x+p.vx*.35,ty=p.y+p.vy*.35,zt=z0*cl(1.1-Math.hypot(p.vx,p.vy)/1100,.6,1.1);
+  if(!cam.init){cam.x=tx;cam.y=ty;cam.z=zt;cam.init=true}const f=Math.min(1,rdt*4);cam.x+=(tx-cam.x)*f;cam.y+=(ty-cam.y)*f;cam.z+=(zt-cam.z)*Math.min(1,rdt*1.5)}
+ if(G.run)for(const m of G.w.shots)if(m.k==='m')G.fx.push({x:m.x,y:m.y,vx:0,vy:0,life:.6,max:.6,c:'rgba(255,170,210,.5)',s:2});
+ drawBg();drawPlanet(G.w.planet);drawShots();for(const s of G.w.ships)drawShip(s);drawFx(G.run?rdt:0);
+ if(p){drawMarkers(p);drawHUD(p)}
+ const aimOn=G.run&&G.mouseAim&&ptr.on&&!pad.active;cv.classList.toggle('aim',aimOn);
+ if(aimOn){const {x,y}=ptr;ctx.strokeStyle=FR;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,9,0,TAU);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){ctx.moveTo(x+a*13,y+b*13);ctx.lineTo(x+a*19,y+b*19)}ctx.stroke();ctx.fillStyle=FR;ctx.fillRect(x-1,y-1,2,2)}
+ requestAnimationFrame(frame)}
+window.claude?.hot?.snapshot?.(()=>({w:G.w,pid:G.pid,best:G.best}));
+const boot=d=>{if(d&&d.w){G.w=d.w;G.pid=d.pid;G.started=true;show('pause')}else newWorld();requestAnimationFrame(frame)};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body></html>
