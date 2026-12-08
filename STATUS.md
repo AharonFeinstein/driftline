@@ -218,6 +218,8 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   is not big enough"): `CAMERA.touchZoom` 0.78 -> 0.95. `CAPITAL_SCALE.destroyer` 1.9 -> 2.6 (1118 m; Old
   Ember and Cinderfall are both Pyre-class). `HULL_PEN.bolt` 110 -> 160 so a bolt still reaches the
   shield generator mid-deck. Ore Lane idle (invulnerable player, 12 seeds): 10/12 wins.
+- **Flight School legs longer** (owner: "distances not far enough in 1st tutorial"): ~1.4 km, ~1.9 km,
+  ~5 km boost leg, ~4 km back to marker 4, ~2.6 km to the bay. Scripted pilot: ~67 s (was ~54 s).
 - **Enemies fight back harder** (owner: kill time is fine, "they should be better at fighting back"):
   `ENEMY_AI` in tuning.ts. Steadier aim (jitter 0.12 -> 0.05), open fire at 880 m (was 820) from a wider
   cone, raiders carry 2 missiles (~one per 4 s of lock). Scripted 1v2 duel: their damage per second +~50%,

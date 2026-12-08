@@ -17,10 +17,11 @@ const wing = (x: number, y: number, a: number): SpawnSpec[] => [
 // the bow stays where it was when the carrier grew; the bay is BAY.ox behind the centre (carrier faces +x)
 const CARRIER: [number, number] = [-3723 - SHIPS.carrier.len! / 2, 2600];
 const BAY_AT: [number, number] = [CARRIER[0] + BAY_SPEC.ox, CARRIER[1]];
-const A: [number, number] = [-2700, 2600];
-const B: [number, number] = [-3500, 1850];
-const C: [number, number] = [-700, 950];
-const D: [number, number] = [-1650, 1550];
+// marker legs about doubled (owner: "distances not far enough"): ~1.4 km, ~1.9 km, ~5 km (boost), ~4 km back, then ~2.6 km to the bay
+const A: [number, number] = [-1950, 2600];
+const B: [number, number] = [-3600, 1150];
+const C: [number, number] = [1100, 200];
+const D: [number, number] = [-3000, 1300];
 
 export const FLIGHT_SCHOOL: MissionDef = {
   id: 'tut-flight',
