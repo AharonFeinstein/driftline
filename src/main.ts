@@ -1,18 +1,24 @@
 // Boot and the fixed-step loop. Wires devices -> command -> game -> renderer/audio.
 import './style.css';
-import { type Game, newGame, player, say, tickGame } from './game/campaign';
+import { type Game, type Mode, missionDef, newGame, player, say, tickGame } from './game/campaign';
+import { hostileTargets, isCapital, targetOf } from './sim/targets';
 import { aimSteered, buildCommand, inputMode, type Scheme } from './input/command';
-import { attachKeyboard, attachPointer, attachTouch, pad, pollGamepad, ptr } from './input/devices';
-import { dist } from './sim/math';
+import { ASSIST, assist, newAssist } from './input/assist';
+import { attachKeyboard, attachPointer, attachSticks, attachTouch, keys, pad, pollGamepad, ptr, STICK_R, touch } from './input/devices';
+import { lead } from './sim/math';
 import { predictPath } from './sim/flight';
 import { STEP } from './sim/step';
-import type { Command } from './sim/types';
+import { hitCapital } from './sim/capital';
+import type { Command, Ship, SimEvent } from './sim/types';
 import { Fx } from './render/fx';
-import { drawCrosshair, drawHUD, drawMarkers } from './render/hud';
-import { drawDust, drawPlanet, drawPrediction, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
-import { createView, toScreen, updateCamera } from './render/view';
+import { beamThreat, drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
+import { clearScars, drawBays, drawBeams, drawGate, drawDust, drawPlanet, drawPrediction, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
+import { CAPITAL_FRAME, createView, toScreen, updateCamera } from './render/view';
+import { GUN, SHIPS } from './sim/tuning';
 import { Sound } from './audio/sound';
-import { Overlay } from './ui/overlay';
+import { type Brief, Overlay, type TrainingReport } from './ui/overlay';
+import { MISSION_LIST } from './game/missions';
+import { deviceOf, prompt } from './ui/prompts';
 
 declare global {
   interface Window {
@@ -21,6 +27,8 @@ declare global {
 }
 
 const BEST_KEY = 'driftline-best';
+const DONE_KEY = 'driftline-done';
+const RUNS_KEY = 'driftline-training-runs';
 const PREDICT_SECONDS = 2.5;
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -29,16 +37,32 @@ const overlay = new Overlay(el('ov'), el('ovb'));
 const fx = new Fx();
 const sound = new Sound();
 
-let game: Game = newGame();
+let missionId = MISSION_LIST[0].id;
+let game: Game = newGame('mission', undefined, missionId);
 let running = false, started = false, overShown = false;
-let scheme: Scheme = view.touch ? 'classic' : 'simple';
+let scheme: Scheme = 'simple';
+const helper = newAssist();
+if (view.touch) document.body.classList.add('touch');
 let pending: Command = {};
 let dodgeReq = false;
 let lastCmd: Command = {};
 let best = 0;
 try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch { /* storage blocked */ }
 
-const info = () => ({ wave: game.wave, score: game.score, best });
+const info = () => ({ mode: game.mode, wave: game.wave, score: game.score, best });
+
+/** Which device the player is using, for control names in mission text. */
+const device = () => deviceOf(inputMode(scheme), view.touch);
+
+function doneSet(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(DONE_KEY) ?? '[]') as string[]); } catch { return new Set(); }
+}
+
+function brief(): Brief | undefined {
+  const def = missionDef(game), m = game.mission;
+  if (!def || !m) return undefined;
+  return { title: def.title, training: def.training, paragraphs: def.briefing.map((p) => prompt(p, device())), objectives: def.objectives.map((o) => ({ text: o.text, kind: o.kind, state: m.objectives[o.id] })) };
+}
 
 function resume(): void {
   sound.start();
@@ -50,15 +74,47 @@ function resume(): void {
 
 function pause(): void {
   running = false;
-  overlay.show('pause', info(), resume);
+  overlay.pause(info(), brief(), resume, menu);
 }
 
-function relaunch(): void {
-  game = newGame((Date.now() % 2147483646) + 1);
-  fx.list = [];
+function launch(mode: Mode, id = missionId): void {
+  missionId = id;
+  game = newGame(mode, (Date.now() % 2147483646) + 1, id);
+  fx.reset();
+  clearScars();
   overShown = false;
   view.cam.init = false;
   resume();
+}
+
+function menu(): void {
+  running = false;
+  started = false;
+  overlay.start(MISSION_LIST.map((m) => ({ id: m.id, title: m.title, blurb: m.menu.blurb, group: m.menu.group })), doneSet(), openBriefing, () => launch('skirmish'));
+}
+
+function openBriefing(id: string): void {
+  running = false;
+  started = false;
+  missionId = id;
+  game = newGame('mission', undefined, id);
+  view.cam.init = false;
+  overlay.briefing(brief()!, () => launch('mission', id), menu);
+}
+
+/** Training: step times, accuracy and damage, kept on this device (last 30 runs) to compare while tuning. */
+function trainingReport(): TrainingReport | undefined {
+  const def = missionDef(game), m = game.mission;
+  if (!def?.training || !m) return undefined;
+  const end = game.world.t;
+  const steps = m.log.map((s, i) => ({ name: s.name, secs: (m.log[i + 1]?.t ?? end) - s.t }));
+  const r: TrainingReport = { device: inputMode(scheme), steps, accuracy: m.stats.shots ? m.stats.hits / m.stats.shots : undefined, taken: m.stats.taken, total: end };
+  try {
+    const runs = JSON.parse(localStorage.getItem(RUNS_KEY) ?? '[]') as unknown[];
+    runs.push({ id: def.id, at: new Date().toISOString(), won: m.status === 'won', ...r });
+    localStorage.setItem(RUNS_KEY, JSON.stringify(runs.slice(-30)));
+  } catch { /* storage blocked */ }
+  return r;
 }
 
 function action(code: string): void {
@@ -69,25 +125,27 @@ function action(code: string): void {
   if (code === 'KeyM') { sound.muted = !sound.muted; say(game, 'System', sound.muted ? 'Sound off.' : 'Sound on.'); return; }
   if (code === 'KeyN') {
     scheme = scheme === 'simple' ? 'classic' : 'simple';
-    say(game, 'System', scheme === 'simple' ? 'Simple controls: W A S D move on screen, mouse aims.' : 'Classic controls: W thrust, A and D turn, Q and E strafe.');
+    say(game, 'System', scheme === 'simple' ? 'Simple controls: mouse aims, W forward, A and D strafe.' : 'Classic controls: W thrust, A and D turn, Q and E strafe.');
     return;
   }
   const p = player(game);
   if (!running || !p) return;
+  if (code === 'MissileTap') { helper.armed = helper.armed > 0 ? 0 : ASSIST.armFor; return; }
   if (code === 'Dodge' || (code === 'KeyQ' && scheme === 'simple') || code === 'ControlLeft' || code === 'ControlRight') { dodgeReq = true; return; }
   switch (code) {
     case 'KeyT': {
-      const hostiles = game.world.ships.filter((s) => s.team !== p.team).sort((a, b) => dist(a, p) - dist(b, p));
-      if (hostiles.length) pending.tgt = hostiles[(hostiles.findIndex((s) => s.id === p.tgt) + 1) % hostiles.length].id;
+      const ids = hostileTargets(game.world, p);
+      if (ids.length) pending.tgt = ids[(ids.indexOf(p.tgt) + 1) % ids.length];
       break;
     }
-    case 'KeyZ': pending.ta = true; say(game, 'System', p.assist ? 'Flight assist off. Pure Newtonian: only your thrusters move you.' : 'Flight assist on.'); break;
     case 'Digit1': pending.ets = 0; break;
     case 'Digit2': pending.ets = 1; break;
     case 'Digit3': pending.ets = 2; break;
     case 'Digit4': pending.ets = 3; break;
     case 'KeyC': pending.order = 'attack'; break;
     case 'KeyV': pending.order = 'form'; break;
+    case 'KeyB': pending.order = 'disable'; break;
+    case 'KeyG': pending.order = 'turrets'; break;
     case 'KeyX': pending.cm = true; break;
   }
 }
@@ -95,22 +153,107 @@ function action(code: string): void {
 attachKeyboard(action, () => { if (overlay.open) { overlay.confirm(); return true; } return false; });
 attachPointer(view.cv, action);
 attachTouch(el('pad'), action);
+// touch: a quick tap on the right half targets the enemy (or capital part) nearest the tap
+attachSticks(view.cv, (x, y) => {
+  const p = player(game);
+  if (!running || !p) return;
+  let best: number | undefined, bd = 70;
+  for (const id of hostileTargets(game.world, p)) {
+    const t = targetOf(game.world, id);
+    if (!t) continue;
+    const [sx, sy] = toScreen(view, t.x, t.y), d = Math.hypot(sx - x, sy - y);
+    if (d < bd) { bd = d; best = id; }
+  }
+  if (best !== undefined) pending.tgt = best;
+});
+
+/** Phone vibration on hits and kills (Android; iOS ignores it). */
+let lastBuzz = 0;
+function buzz(ev: SimEvent[]): void {
+  if (!navigator.vibrate) return;
+  const now = performance.now();
+  for (const e of ev) {
+    let ms = 0;
+    if (e.t === 'boom' && e.id === game.pid) ms = 220;
+    else if (e.t === 'boom' && e.by === game.pid) ms = 45;
+    else if ((e.t === 'hit' || e.t === 'shd') && e.id === game.pid && e.dmg >= 4) ms = 22;
+    if (ms && (ms > 40 || now - lastBuzz > 140)) { lastBuzz = now; try { navigator.vibrate(ms); } catch { /* not allowed here */ } return; }
+  }
+}
+
+/** Show/hide and pulse the context buttons. */
+function contextButtons(): void {
+  if (!view.touch) return;
+  const p = player(game), w = game.world;
+  const inbound = !!p && w.shots.some((m) => m.k === 'm' && m.tg === game.pid);
+  el('bFlare').classList.toggle('hide', !inbound);
+  el('bDodge').classList.toggle('pulse', !!p && beamThreat(game, p) > 0);
+  document.querySelector('#pad .mis')?.classList.toggle('armed', helper.armed > 0);
+}
+
+/** The thumbsticks: where each thumb landed and how far it has pushed; faint hints when not held. */
+function drawSticks(): void {
+  if (!view.touch || !started || game.over) return;
+  const ctx = view.ctx;
+  const one = (st: typeof touch.mv, hx: number, hy: number, label: string) => {
+    const ox = st ? st.ox : hx, oy = st ? st.oy : hy;
+    ctx.strokeStyle = st ? 'rgba(216,230,240,.35)' : 'rgba(216,230,240,.12)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ox, oy, STICK_R, 0, Math.PI * 2); ctx.stroke();
+    let kx = ox, ky = oy;
+    if (st) {
+      const dx = st.x - st.ox, dy = st.y - st.oy, d = Math.hypot(dx, dy), m = Math.min(d, STICK_R);
+      if (d > 0) { kx = ox + (dx / d) * m; ky = oy + (dy / d) * m; }
+    }
+    ctx.fillStyle = st ? 'rgba(216,230,240,.35)' : 'rgba(216,230,240,.08)';
+    ctx.beginPath(); ctx.arc(kx, ky, 22, 0, Math.PI * 2); ctx.fill();
+    if (!st) { ctx.fillStyle = 'rgba(216,230,240,.3)'; ctx.font = '600 11px "Chakra Petch", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, ox, oy + STICK_R + 16); }
+  };
+  one(touch.mv, view.W * 0.15, view.H * 0.68, 'Move');
+}
 document.addEventListener('visibilitychange', () => { if (document.hidden && running) pause(); });
+
+/** Phones: while Guns is held the nose stays on the target (or where it pointed), and the stick strafes. */
+const STRAFE_LOCK = { range: 1800 };
+let gunsHeading: number | undefined;
+function strafeAim(p: Ship): number | undefined {
+  if (!touch.active || pad.active || !keys.Space) { gunsHeading = undefined; return undefined; }
+  const t = targetOf(game.world, p.tgt);
+  if (t && Math.hypot(t.x - p.x, t.y - p.y) < STRAFE_LOCK.range) {
+    const L = lead(p, t, GUN.speed);
+    return (gunsHeading = Math.atan2(L.y - p.y, L.x - p.x));
+  }
+  return (gunsHeading ??= p.a);
+}
 
 function tick(): void {
   const p = player(game);
-  const cmd: Command = p ? { ...buildCommand(p, toScreen(view, p.x, p.y), scheme, dodgeReq), ...pending } : {};
+  const cmd: Command = p ? { ...buildCommand(p, toScreen(view, p.x, p.y), scheme, dodgeReq, strafeAim(p)), ...pending } : {};
+  if (pending.tgt !== undefined) helper.manual = pending.tgt; // tapped or "Next target": keep it
+  if (p && touch.active && !pad.active) {
+    const heading = Math.hypot(touch.mx, touch.my) > 0.35 ? Math.atan2(touch.my, touch.mx) : p.a;
+    assist(helper, game.world, p, cmd, heading, STEP);
+  }
   pending = {};
   dodgeReq = false;
   lastCmd = { ...cmd, dodge: undefined };
   const ev = tickGame(game, cmd, STEP);
-  fx.fromEvents(ev, game.pid, view);
+  fx.fromEvents(ev, game.pid, view, game.world);
   sound.fromEvents(ev, game.world, game.pid);
+  if (touch.active) {
+    for (const e of ev) if (e.t === 'mis' && e.id === game.pid) helper.armed = 0;
+    buzz(ev);
+  }
   if (game.over && !overShown) {
     overShown = true;
     best = Math.max(best, game.score);
     try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* storage blocked */ }
-    setTimeout(() => { running = false; overlay.show('over', info(), relaunch); }, 1600);
+    const m = game.mission, b = brief();
+    if (m?.status === 'won') { const d = doneSet(); d.add(m.id); try { localStorage.setItem(DONE_KEY, JSON.stringify([...d])); } catch { /* storage blocked */ } }
+    const i = MISSION_LIST.findIndex((x) => x.id === m?.id), nextDef = i >= 0 ? MISSION_LIST[i + 1] : undefined;
+    const debrief = m && b ? { ...b, won: m.status === 'won', text: m.endText, report: trainingReport(), next: nextDef?.title } : undefined;
+    const mode = game.mode, id = missionId;
+    setTimeout(() => { running = false; overlay.over(info(), debrief, () => launch(mode, id), menu, nextDef ? () => openBriefing(nextDef.id) : undefined); }, 1600);
   }
 }
 
@@ -123,15 +266,31 @@ function frame(now: number): void {
   if (running) {
     acc += dt;
     while (acc >= STEP) { tick(); acc -= STEP; }
-    fx.emit(game.world);
+    fx.emit(game.world, game.pid);
   }
   render(now, dt);
+  sound.update(game.world, game.pid, running);
   requestAnimationFrame(frame);
+}
+
+/** Nearest hostile warship (not haulers) within framing range, for the camera to keep in view. */
+function capitalFocus(p: Ship): { x: number; y: number; r: number } | undefined {
+  let best: { x: number; y: number; r: number } | undefined, bd: number = CAPITAL_FRAME.range;
+  for (const s of game.world.ships) {
+    if (s.team === p.team || !isCapital(s) || s.kind === 'freighter') continue;
+    // frame the stretch of hull nearest the player, not the whole ship (big capitals would zoom far out)
+    const k = SHIPS[s.kind], ca = Math.cos(s.a), sa = Math.sin(s.a);
+    const along = Math.max(-k.len! * 0.3, Math.min(k.len! * 0.3, (p.x - s.x) * ca + (p.y - s.y) * sa));
+    const fx = s.x + ca * along, fy = s.y + sa * along, r = k.wid! / 2 + k.len! * 0.2;
+    const d = Math.hypot(fx - p.x, fy - p.y) - r;
+    if (d < bd) { bd = d; best = { x: fx, y: fy, r }; }
+  }
+  return best;
 }
 
 function render(now: number, dt: number): void {
   const p = player(game), w = game.world;
-  updateCamera(view, p, dt);
+  updateCamera(view, p, dt, p ? capitalFocus(p) : undefined);
   drawSpace(view, now / 1000);
   drawPlanet(view, w.planet);
   drawDust(view, p ?? { vx: 0, vy: 0 });
@@ -140,11 +299,18 @@ function render(now: number, dt: number): void {
     const aimed = aimSteered(scheme);
     drawPrediction(view, predictPath(p, aimed ? { ...lastCmd, turn: 0 } : lastCmd, w.planet, PREDICT_SECONDS), p.assist);
   }
+  drawGate(view, jumpGate(game));
+  drawBays(view, w, game.pid);
+  // capitals under fighters
+  for (const s of w.ships) if (isCapital(s)) drawShip(view, s, false);
   drawShots(view, w);
-  for (const s of w.ships) drawShip(view, s, s.id === game.pid);
+  for (const s of w.ships) if (!isCapital(s)) drawShip(view, s, s.id === game.pid);
+  drawBeams(view, w);
   fx.draw(view, running ? dt : 0);
   drawVignette(view);
   if (p) { drawMarkers(view, game, p); drawHUD(view, game, p, inputMode(scheme)); }
+  drawSticks();
+  contextButtons();
   const aimOn = running && scheme === 'simple' && ptr.on && !pad.active;
   view.cv.classList.toggle('aim', aimOn);
   if (aimOn) drawCrosshair(view.ctx, ptr.x, ptr.y);
@@ -159,27 +325,59 @@ if (new URLSearchParams(location.search).has('shot')) {
     /** launch without sound and run the sim for `seconds` with a fixed player command */
     run(seconds: number, cmd: Command = {}) {
       overlay.hide();
+      if (view.touch) touch.active = true;
       started = true;
       for (let t = 0; t < seconds; t += STEP) {
         lastCmd = cmd;
         const ev = tickGame(game, cmd, STEP);
-        fx.fromEvents(ev, game.pid, view);
-        fx.emit(game.world);
+        fx.fromEvents(ev, game.pid, view, game.world);
+        fx.emit(game.world, game.pid);
         fx.draw(view, STEP);
       }
       view.cam.init = false;
       render(performance.now(), 0);
     },
     draw: () => render(performance.now(), 0),
-    info: () => JSON.stringify({ t: +game.world.t.toFixed(2), wave: game.wave, score: game.score, over: game.over, ships: game.world.ships.map((s) => `${s.name}:${Math.round(s.hull)}`) }),
+    /** move the player (screenshots of a specific spot) */
+    place(x: number, y: number, a = 0) { const p = player(game); if (p) { p.x = x; p.y = y; p.a = a; p.vx = p.vy = 0; } },
+    skirmish() { game = newGame('skirmish', 42); },
+    /** batter a ship for damage screenshots: drop its hull to `frac` in steps, wreck `parts` subsystems */
+    batter(name: string, frac: number, parts = 0) {
+      const s = game.world.ships.find((o) => o.name === name);
+      if (!s) return;
+      for (let f = s.hull / SHIPS[s.kind].hull; f > frac; f -= 0.02) { s.hull = SHIPS[s.kind].hull * Math.max(frac, f - 0.02); fx.emit(game.world, game.pid); }
+      const ev: SimEvent[] = [];
+      for (const sub of (s.subs ?? []).filter((x) => x.kind === 'turret').slice(0, parts)) {
+        const c = Math.cos(s.a), n = Math.sin(s.a);
+        hitCapital(s, s.x + sub.ox * c - sub.oy * n, s.y + sub.ox * n + sub.oy * c, sub.hp + 1, game.pid, ev);
+      }
+      fx.fromEvents(ev, game.pid, view, game.world);
+    },
+    /** audio smoke test: run the sim with sound on (no ears needed, it catches Web Audio errors) */
+    soundTest(seconds = 4) {
+      sound.start();
+      sound.muted = false;
+      for (let t = 0; t < seconds; t += STEP) {
+        const p = player(game);
+        const cmd: Command = { fire: true, missile: true, thrust: 0.3 };
+        if (p) { const ids = hostileTargets(game.world, p); if (ids.length) cmd.tgt = ids[0]; }
+        const ev = tickGame(game, cmd, STEP);
+        sound.fromEvents(ev, game.world, game.pid);
+        sound.update(game.world, game.pid, true);
+      }
+      return JSON.stringify({ audio: sound.ac?.state ?? 'none', missiles: game.world.shots.filter((m) => m.k === 'm').length });
+    },
+    info: () => JSON.stringify({ t: +game.world.t.toFixed(2), mode: game.mode, mission: game.mission?.status, wave: game.wave, score: game.score, over: game.over, ships: game.world.ships.map((s) => `${s.name}:${Math.round(s.hull)}`) }),
   };
 }
 
-window.claude?.hot?.snapshot?.(() => ({ game, best }));
+window.claude?.hot?.snapshot?.(() => ({ game, best, build: __BUILD_ID__ }));
 function boot(d: unknown): void {
-  const saved = (d as { game?: Game } | null)?.game;
-  if (saved?.world) { game = saved; started = true; overlay.show('pause', info(), resume); }
-  else overlay.show('start', info(), resume);
+  // only resume a save from this same build: an older save has older ships and rules baked into it
+  const snap = d as { game?: Game; build?: string } | null;
+  const saved = snap?.build === __BUILD_ID__ ? snap.game : undefined;
+  if (saved?.world && saved.mode) { game = saved; if (saved.mission) missionId = saved.mission.id; started = true; overlay.pause(info(), brief(), resume, menu); }
+  else menu();
   requestAnimationFrame(frame);
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot);

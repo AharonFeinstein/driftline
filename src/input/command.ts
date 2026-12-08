@@ -1,38 +1,45 @@
 // Turn device state into the player's Command. The sim never sees devices.
 //
 // Schemes:
-// - simple (default with a mouse): move and aim are separate, like a third-person shooter.
-//   W A S D move up/left/down/right on screen whatever way the ship faces; the mouse aims
-//   (no mouse: the ship faces where it is moving). Same model as the gamepad's twin sticks.
+// - simple (default with a mouse): the mouse aims, the keys move relative to the ship:
+//   W forward along the nose, S back, A/D strafe left/right. Without a mouse, A/D turn instead.
+//   (Owner: "W should mean forward in the direction the ship is facing.")
+//   The gamepad stays twin-stick: left stick moves on screen, right stick aims.
 // - classic (phones, or N): ship-relative. W/S thrust, A/D turn, Q/E strafe.
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl } from '../sim/math';
 import { SHIPS } from '../sim/tuning';
 import type { Command, Ship } from '../sim/types';
-import { keys, pad, ptr } from './devices';
+import { keys, pad, ptr, touch } from './devices';
 
 export type Scheme = 'simple' | 'classic';
 
 /** Below this stick/key strength the ship doesn't turn to face its movement. */
 const FACE_MOVE = 0.35;
 
+/** Touch: below this stick throw the nose holds its heading (above it, the nose follows the stick). */
+export const TOUCH_FACE = 0.12;
+
 export function inputMode(scheme: Scheme): string {
   if (pad.active) return 'Controller';
+  if (touch.active) return 'Touch';
   if (scheme === 'classic') return 'Classic keys';
   return ptr.on ? 'Mouse + keys' : 'Keys';
 }
 
 /** True when the nose is steered toward an angle (mouse/stick), not by a held turn key. */
 export function aimSteered(scheme: Scheme): boolean {
-  return pad.active || scheme === 'simple';
+  return pad.active || touch.active || (scheme === 'simple' && ptr.on);
 }
 
 /**
  * Held controls -> command. `shipScreen` is the ship's position on screen, for mouse aim.
  * `dodge`: a dodge was pressed since the last step; it bursts the way you're moving
  * (or to the right of the nose if you're not moving).
+ * `holdAim` (phones, while Guns is held): keep the nose on this angle, so the stick only moves the ship
+ * and you can strafe and circle while shooting with one stick.
  */
-export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Scheme, dodge = false): Command {
+export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Scheme, dodge = false, holdAim?: number): Command {
   const k = keys;
   const c: Command = {
     fire: !!k.Space || ptr.b[0],
@@ -42,12 +49,20 @@ export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Sche
   let mx = 0, my = 0;
   let aim: number | undefined;
 
-  if (scheme === 'simple') {
-    mx = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
-    my = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0);
-    const m = Math.hypot(mx, my);
-    if (m > 1) { mx /= m; my /= m; }
-    if (ptr.on) aim = Math.atan2(ptr.y - shipScreen[1], ptr.x - shipScreen[0]);
+  if (scheme === 'simple' && ptr.on) {
+    // ship-relative keys -> a wanted direction in the world
+    let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
+    let sd = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
+    const m = Math.hypot(f, sd);
+    if (m > 1) { f /= m; sd /= m; }
+    const ca = Math.cos(p.a), sa = Math.sin(p.a);
+    mx = f * ca - sd * sa;
+    my = f * sa + sd * ca;
+    aim = Math.atan2(ptr.y - shipScreen[1], ptr.x - shipScreen[0]);
+  } else if (scheme === 'simple') {
+    // no mouse: W/S thrust, A/D turn
+    c.turn = cl((k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), -1, 1);
+    c.thrust = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
   } else {
     c.turn = cl((k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), -1, 1);
     c.thrust = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
@@ -60,6 +75,15 @@ export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Sche
     c.fire ||= pad.fire;
     c.missile ||= pad.mis;
     c.ab ||= pad.ab;
+  }
+
+  if (touch.active) {
+    if (touch.mx || touch.my) { mx = touch.mx; my = touch.my; }
+    // the nose always points where the stick points (phone handling makes it come round fast);
+    // gimballed guns and auto-fire (assist.ts) do the fine aiming
+    if (holdAim !== undefined) aim = holdAim;
+    else if (Math.hypot(mx, my) > TOUCH_FACE) aim = Math.atan2(my, mx);
+    c.agile = true;
   }
 
   if (aimSteered(scheme)) {

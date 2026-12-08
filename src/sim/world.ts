@@ -1,3 +1,4 @@
+import { makeSubs } from './capital';
 import { dist } from './math';
 import { SHIPS } from './tuning';
 import type { Ship, ShipKind, Team, World } from './types';
@@ -14,6 +15,8 @@ export function spawnShip(w: World, kind: ShipKind, team: Team, x: number, y: nu
     mis: k.mis, cms: k.cms, lock: 0, tgt: -1, ets: [4, 4, 4], assist: true, hitT: 9,
     tf: 0, ts: 0, abOn: false, ai: team === 1, mode: 'attack', ev: 0, evA: 0, jit: 0, slot: 0,
   };
+  const subs = makeSubs(w, k.subs, a);
+  if (subs) s.subs = subs;
   w.ships.push(s);
   return s;
 }

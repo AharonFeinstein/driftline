@@ -1,9 +1,11 @@
+import { collideHulls, hasLive, hitCapital, hurt, runBay, runSystems } from './capital';
 import { fly } from './flight';
-import { cl, rnd, wrapA } from './math';
-import { DODGE, FLARE, FLIGHT, GUN, MISSILE, SHIELD, SHIPS, WEAPON_REGEN } from './tuning';
+import { cl, lead, rnd, wrapA } from './math';
+import { hullValue, isCapital, subAlive, targetOf } from './targets';
+import { DODGE, FLARE, GIMBAL, GUN, HULL_PEN, MISSILE, SHIELD, SHIPS, WEAPON_REGEN } from './tuning';
 import type { Command, Ship, SimEvent, World } from './types';
-import { byId } from './world';
 
+export { hurt } from './capital';
 export const STEP = 1 / 60;
 
 export function shiftEts(s: Ship, i: 0 | 1 | 2 | 3): void {
@@ -14,20 +16,6 @@ export function shiftEts(s: Ship, i: 0 | 1 | 2 | 3): void {
   s.ets[i]++;
 }
 
-export function hurt(s: Ship, dmg: number, src: number, ev: SimEvent[]): void {
-  if (s.dead) return;
-  s.hitT = 0;
-  const absorbed = Math.min(s.shield, dmg);
-  s.shield -= absorbed;
-  const through = dmg - absorbed;
-  s.hull -= through;
-  ev.push({ t: through > 0 ? 'hit' : 'shd', x: s.x, y: s.y, id: s.id, dmg });
-  if (s.hull <= 0) {
-    s.dead = true;
-    ev.push({ t: 'boom', x: s.x, y: s.y, vx: s.vx, vy: s.vy, id: s.id, kind: s.kind, team: s.team, name: s.name, by: src });
-  }
-}
-
 /** Advance the whole world by dt. `cmds` maps ship id to that ship's command for this step. */
 export function step(w: World, cmds: Record<number, Command>, dt: number): SimEvent[] {
   const ev: SimEvent[] = [];
@@ -36,9 +24,9 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
 
   for (const s of w.ships) {
     if (s.dead) continue;
-    const k = SHIPS[s.kind], c = cmds[s.id] ?? {};
+    const k = SHIPS[s.kind];
+    let c = cmds[s.id] ?? {};
     if (c.tgt !== undefined) s.tgt = c.tgt;
-    if (c.ta) s.assist = !s.assist;
     if (c.ets !== undefined) shiftEts(s, c.ets);
     if (c.dodge !== undefined && (s.dcd ?? 0) <= 0 && s.ab >= DODGE.cost) {
       s.vx += Math.cos(c.dodge) * DODGE.speed;
@@ -49,11 +37,14 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     }
     s.dcd = (s.dcd ?? 0) - dt;
 
-    const impact = fly(s, c, P, dt);
-    if (impact > 0) {
-      ev.push({ t: 'bump', x: s.x, y: s.y, id: s.id, v: impact });
-      hurt(s, impact * FLIGHT.planetDamage + 3, -1, ev);
-      if (s.dead) continue;
+    // a capital with its engines shot out is dead in space: no thrust, no turning, it just drifts
+    if (s.subs?.some((x) => x.kind === 'engine') && !hasLive(s, 'engine')) { c = {}; s.assist = false; }
+
+    fly(s, c, P, dt);
+
+    if (s.subs) {
+      runSystems(w, s, dt, ev);
+      if (s.kind === 'carrier') runBay(w, s, dt, ev);
     }
 
     const fs = s.ets[0] / 4, fw = s.ets[1] / 4;
@@ -66,13 +57,21 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     if (c.fire && s.cd <= 0 && s.wep >= GUN.cost) {
       const sc = k.r / 15, oy = (s.gi++ % 2 ? 5 : -5) * sc, ox = 10 * sc;
       const x = s.x + fx * ox - fy * oy, y = s.y + fy * ox + fx * oy;
-      w.shots.push({ k: 'b', x, y, vx: s.vx + fx * GUN.speed, vy: s.vy + fy * GUN.speed, team: s.team, o: s.id, dmg: k.dmg, life: GUN.life, tg: -1 });
+      let bx = fx, by = fy;
+      if (c.gimbal) {
+        const gt = targetOf(w, s.tgt);
+        if (gt && gt.team !== s.team) {
+          const L = lead(s, gt, GUN.speed), ga = Math.atan2(L.y - s.y, L.x - s.x);
+          if (Math.abs(wrapA(ga - s.a)) < GIMBAL.cone) { bx = Math.cos(ga); by = Math.sin(ga); }
+        }
+      }
+      w.shots.push({ k: 'b', x, y, vx: s.vx + bx * GUN.speed, vy: s.vy + by * GUN.speed, team: s.team, o: s.id, dmg: k.dmg, life: GUN.life, tg: -1 });
       s.wep -= GUN.cost;
       s.cd = k.gunCd;
       ev.push({ t: 'fire', x, y, id: s.id, team: s.team });
     }
 
-    const t = byId(w, s.tgt);
+    const t = targetOf(w, s.tgt);
     let inCone = false;
     if (t && t.team !== s.team && s.mis > 0) {
       const rx = t.x - s.x, ry = t.y - s.y;
@@ -98,18 +97,21 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
 
     if (c.order) {
       for (const o of w.ships) {
-        if (o.team !== s.team || !o.ai || o.dead) continue;
+        if (o.team !== s.team || !o.ai || o.dead || isCapital(o) || o.route) continue;
         o.mode = c.order;
         if (c.order === 'attack' && t && t.team !== s.team) o.tgt = t.id;
+        if (c.order === 'disable' || c.order === 'turrets') o.tgt = -1; // the pilot picks the right part
       }
       ev.push({ t: 'order', o: c.order, id: s.id });
     }
   }
 
+  collideHulls(w, ev);
+
   for (const m of w.shots) {
     m.life -= dt;
     if (m.k === 'm') {
-      const t = m.tg >= 0 ? byId(w, m.tg) : undefined;
+      const t = m.tg >= 0 ? targetOf(w, m.tg) : undefined;
       let h = Math.atan2(m.vy, m.vx), sp = Math.hypot(m.vx, m.vy);
       if (t) h += cl(wrapA(Math.atan2(t.y - m.y, t.x - m.x) - h), -MISSILE.turn * dt, MISSILE.turn * dt);
       else m.tg = -1;
@@ -119,15 +121,39 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     }
     m.x += m.vx * dt;
     m.y += m.vy * dt;
-    if (Math.hypot(m.x - P.x, m.y - P.y) < P.r) m.life = 0;
-    else {
+    {
       for (const s of w.ships) {
         if (s.dead || s.team === m.team) continue;
-        const rr = SHIPS[s.kind].r + (m.k === 'm' ? 6 : 2);
-        if ((s.x - m.x) ** 2 + (s.y - m.y) ** 2 < rr * rr) {
-          hurt(s, m.dmg, m.o, ev);
-          m.life = 0;
+        const k = SHIPS[s.kind], pad = m.k === 'm' ? 6 : 2;
+        if (k.len !== undefined) {
+          if (Math.abs(s.x - m.x) > k.r + pad || Math.abs(s.y - m.y) > k.r + pad) continue;
+          // a missile homing on a subsystem bursts on it even if it clips the hull edge first
+          const sub = m.k === 'm' ? s.subs?.find((x) => x.id === m.tg && subAlive(x)) : undefined;
+          const inside = hullValue(s, m.x, m.y, pad) < 1;
+          if (sub) {
+            const c = Math.cos(s.a), n = Math.sin(s.a), sx = s.x + c * sub.ox - n * sub.oy, sy = s.y + n * sub.ox + c * sub.oy;
+            if ((sx - m.x) ** 2 + (sy - m.y) ** 2 > (sub.r + 12) ** 2 && !inside) continue;
+            hitCapital(s, sx, sy, m.dmg, m.o, ev);
+            m.life = 0;
+            break;
+          }
+          if (!inside && !m.pen) continue;
+          // over the deck: strike any live part under the shot, else fly on until the plating takes it
+          const c = Math.cos(s.a), n = Math.sin(s.a);
+          const under = s.subs?.some((x) => subAlive(x) && (s.x + c * x.ox - n * x.oy - m.x) ** 2 + (s.y + n * x.ox + c * x.oy - m.y) ** 2 < (x.r + 4) ** 2);
+          m.pen = (m.pen ?? 0) + Math.hypot(m.vx - s.vx, m.vy - s.vy) * dt;
+          if (under || !inside || m.pen >= (m.k === 'm' ? HULL_PEN.missile : HULL_PEN.bolt)) {
+            hitCapital(s, m.x, m.y, m.dmg, m.o, ev);
+            m.life = 0;
+          }
           break;
+        } else {
+          const rr = k.r + pad;
+          if ((s.x - m.x) ** 2 + (s.y - m.y) ** 2 < rr * rr) {
+            hurt(s, m.dmg, m.o, ev);
+            m.life = 0;
+            break;
+          }
         }
       }
     }

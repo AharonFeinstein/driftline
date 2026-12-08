@@ -1,6 +1,6 @@
 // DEV ONLY. Screenshot of the built game (dist-single/index.html) in macOS WebKit, so changes can be
 // checked visually without a person. Run `npm run build` first.
-//   node scripts/shot.mjs [--name N] [--seconds S] [--cmd '{"thrust":1}'] [--phone] [--start]
+//   node scripts/shot.mjs [--name N] [--seconds S] [--cmd '{"thrust":1}'] [--phone] [--start] [--place x,y,a] [--skirmish 1]
 // --start leaves the start card up. Prints the PNG path (shots/<name>.png) and a game summary.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -34,12 +34,12 @@ const out = path.join(ROOT, 'shots');
 fs.mkdirSync(out, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(out, '.tmp-'));
 const setup = opt.start ? '__driftline.draw(); document.fonts.ready.then(() => __driftline.draw());'
-  : `__driftline.run(${Number(opt.seconds ?? 3)}, ${opt.cmd || '{}'}); document.fonts.ready.then(() => __driftline.draw());`;
+  : `${opt.place ? `__driftline.place(${opt.place});` : ''}${opt.skirmish ? '__driftline.skirmish();' : ''}${opt.batter ? `__driftline.batter(${JSON.stringify(String(opt.batter).split(',')[0])}, ${String(opt.batter).split(',')[1] ?? 0.5}, ${String(opt.batter).split(',')[2] ?? 0});` : ''}${opt.sound ? 'console.log("SOUND " + __driftline.soundTest());' : ''}__driftline.run(${Number(opt.seconds ?? 3)}, ${opt.cmd || '{}'}); document.fonts.ready.then(() => __driftline.draw());`;
 fs.writeFileSync(path.join(tmp, 'setup.js'), setup);
 fs.writeFileSync(path.join(tmp, 'info.js'), '__driftline.info()');
 const [w, h] = opt.phone ? [844, 390] : [1280, 760];
 const file = path.join(out, `${name}.png`);
-const child = spawn(bin, [`http://127.0.0.1:${server.address().port}/?shot`, file, String(w), String(h), path.join(tmp, 'setup.js'), path.join(tmp, 'info.js')]);
+const child = spawn(bin, [`http://127.0.0.1:${server.address().port}/?shot${opt.phone ? '&touch' : ''}`, file, String(w), String(h), path.join(tmp, 'setup.js'), path.join(tmp, 'info.js')]);
 let text = '';
 child.stdout.on('data', (d) => { text += d; });
 child.stderr.on('data', (d) => { text += d; });

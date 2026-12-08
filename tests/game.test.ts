@@ -13,14 +13,14 @@ function runGame(g: Game, seconds: number, cmd: (g: Game) => Command = () => ({}
 
 describe('simulation', () => {
   it('is deterministic: same seed and commands give the same world', () => {
-    const a = newGame(42), b = newGame(42);
+    const a = newGame('skirmish', 42), b = newGame('skirmish', 42);
     runGame(a, 20, () => ({ thrust: 1, fire: true, turn: 0.2 }));
     runGame(b, 20, () => ({ thrust: 1, fire: true, turn: 0.2 }));
     expect(JSON.stringify(a.world)).toBe(JSON.stringify(b.world));
   });
 
   it('world state survives a JSON round trip (snapshots, network)', () => {
-    const g = newGame(7);
+    const g = newGame('skirmish', 7);
     runGame(g, 5);
     const copy: Game = JSON.parse(JSON.stringify(g));
     runGame(g, 5);
@@ -44,7 +44,7 @@ describe('simulation', () => {
 
 describe('game', () => {
   it('wingmen fight on their own and waves advance', () => {
-    const g = newGame(3);
+    const g = newGame('skirmish', 3);
     // player just holds station near the start; wingmen should clear wave 1
     runGame(g, 90);
     expect(g.score).toBeGreaterThan(0);
@@ -52,7 +52,7 @@ describe('game', () => {
   });
 
   it('wing orders reach the wingmen', () => {
-    const g = newGame(5);
+    const g = newGame('skirmish', 5);
     runGame(g, 0.1, () => ({ order: 'form' }));
     const wing = g.world.ships.filter((s) => s.team === 0 && s.ai);
     expect(wing.length).toBe(2);
@@ -60,10 +60,11 @@ describe('game', () => {
   });
 
   it('formation flying keeps wingmen close to a moving leader', () => {
-    const g = newGame(9);
+    const g = newGame('skirmish', 9);
     g.world.ships = g.world.ships.filter((s) => s.team === 0); // no enemies
     for (const s of g.world.ships) if (s.ai) s.mode = 'form';
     g.waveT = 1e9; // hold the next wave
+    player(g)!.assist = true; // a steady leader
     runGame(g, 12, () => ({ thrust: 0.6, turn: 0.05 }));
     const p = player(g)!;
     for (const s of g.world.ships) if (s.ai) expect(Math.hypot(s.x - p.x, s.y - p.y)).toBeLessThan(220);

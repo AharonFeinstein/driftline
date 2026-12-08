@@ -1,14 +1,14 @@
 // The world: space, planet, shots, ships with visible thrusters, and the predicted path.
 import { TAU } from '../sim/math';
-import { SHIPS } from '../sim/tuning';
-import type { Planet, Ship, ShipKind, World } from '../sim/types';
+import { BAY, BEAM, SHIPS } from '../sim/tuning';
+import { isCapital, subPos } from '../sim/targets';
+import type { Planet, Ship, World } from '../sim/types';
 import { C, drawGlow, txt } from './draw';
+import { shipSprite, type Livery } from './shipArt';
 import { toScreen, type View } from './view';
 
 /** Ships are drawn larger than their collision radius so heading reads at a glance. */
 export const SHIP_ART_SCALE = 1.35;
-
-const PATHS = Object.fromEntries(Object.entries(SHIPS).map(([k, s]) => [k, new Path2D(s.path)])) as Record<ShipKind, Path2D>;
 
 let seed = 7;
 const sr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -135,13 +135,24 @@ export function drawShots(v: View, w: World): void {
   for (const m of w.shots) {
     const [x, y] = toScreen(v, m.x, m.y);
     if (x < -40 || y < -40 || x > v.W + 40 || y > v.H + 40) continue;
-    if (m.k === 'b') {
-      const sp = Math.hypot(m.vx, m.vy), l = 26 * z, ex = x - (m.vx / sp) * l, ey = y - (m.vy / sp) * l;
-      ctx.strokeStyle = m.team ? 'rgba(255,90,70,.35)' : 'rgba(63,224,192,.35)';
-      ctx.lineWidth = 6;
+    if (m.k === 't') {
+      const sp = Math.hypot(m.vx, m.vy), l = 18 * z, ex = x - (m.vx / sp) * l, ey = y - (m.vy / sp) * l;
+      const col = m.team ? '255,150,60' : '120,220,255';
+      ctx.strokeStyle = `rgba(${col},.4)`;
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.strokeStyle = m.team ? '#ffe0b0' : '#e0f8ff';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+    } else if (m.k === 'b') {
+      // on phones the view is zoomed out: draw hostile bolts bigger so they're easy to see and dodge
+      const big = v.touch && m.team ? 1.6 : 1;
+      const sp = Math.hypot(m.vx, m.vy), l = 26 * z * big, ex = x - (m.vx / sp) * l, ey = y - (m.vy / sp) * l;
+      ctx.strokeStyle = m.team ? `rgba(255,90,70,${big > 1 ? 0.5 : 0.35})` : 'rgba(63,224,192,.35)';
+      ctx.lineWidth = 6 * big;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
       ctx.strokeStyle = m.team ? '#ffd0c4' : '#d8fff6';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.8 * big;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
     } else {
       drawGlow(ctx, C.mg, x, y, 12);
@@ -153,10 +164,11 @@ export function drawShots(v: View, w: World): void {
 }
 
 export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
+  if (isCapital(s)) { drawCapital(v, s); return; }
   const { ctx } = v, k = SHIPS[s.kind], z = v.cam.z;
   const [x, y] = toScreen(v, s.x, s.y);
   if (x < -90 || y < -90 || x > v.W + 90 || y > v.H + 90) return;
-  const sc = k.r / 15, team = s.team ? C.ho : C.fr;
+  const sc = k.r / 15;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(s.a);
@@ -178,31 +190,11 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
   if (s.tf < -0.05) for (const side of [-1, 1]) drawGlow(ctx, '#bfe8ff', k.r * 0.75, side * k.r * 0.4, 5 * sc * (0.5 - s.tf), 0.8);
   if (Math.abs(s.ts) > 0.05) drawGlow(ctx, '#bfe8ff', 0, (s.ts > 0 ? -1 : 1) * k.r * 0.6, 5 * sc * (0.5 + Math.abs(s.ts)), 0.8);
   ctx.globalCompositeOperation = 'source-over';
-  // hull: shaded body, team edge, spine, canopy
-  const path = PATHS[s.kind];
-  // three liveries: player (white hull, amber trim), wingmen (steel, teal), enemies (oxblood, red)
-  const [c0, c1, c2, edge] = isPlayer ? ['#ffffff', '#b9c6d4', '#3b4656', '#ffd27a'] : s.team ? ['#8a5a58', '#3a1f24', '#1a0d12', team] : ['#9fb2c4', '#3e4d60', '#141c28', team];
-  const g = ctx.createLinearGradient(-k.r * 0.3, -k.r, k.r * 0.3, k.r);
-  g.addColorStop(0, c0);
-  g.addColorStop(0.55, c1);
-  g.addColorStop(1, c2);
-  ctx.fillStyle = g;
-  ctx.fill(path);
-  ctx.lineWidth = (isPlayer ? 1.8 : 1.3) / (z * SHIP_ART_SCALE);
-  ctx.strokeStyle = edge;
-  ctx.stroke(path);
-  if (isPlayer) {
-    // amber trim stripes on the wings
-    ctx.strokeStyle = 'rgba(255,190,90,.85)';
-    ctx.lineWidth = 2 / (z * SHIP_ART_SCALE);
-    ctx.beginPath();
-    for (const side of [-1, 1]) { ctx.moveTo(-6, side * 6); ctx.lineTo(-13, side * 13); }
-    ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(255,255,255,.18)';
-  ctx.beginPath(); ctx.moveTo(k.r * 0.9, 0); ctx.lineTo(-k.r * 0.7, 0); ctx.stroke();
-  ctx.fillStyle = isPlayer ? '#ffcf70' : s.team ? '#ffb09f' : '#d4f8ff';
-  ctx.beginPath(); ctx.ellipse(k.r * 0.3, 0, k.r * 0.22, k.r * 0.1, 0, 0, TAU); ctx.fill();
+  // hull: the cached detailed sprite (see shipArt.ts): player, wingman or enemy livery
+  const sp = shipSprite(s.kind, isPlayer ? 'player' : s.team ? 'enemy' : 'wing');
+  ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
+  // damaged fighters trail sparks from a hull breach
+  if (s.hull < k.hull * 0.35 && Math.random() < 0.5) drawGlow(ctx, '#ff9a50', -k.r * 0.2, (Math.random() - 0.5) * k.r, 3 * sc, 0.8);
   ctx.restore();
   if (s.hitT < 0.3 && s.shield > 0) {
     ctx.strokeStyle = `rgba(143,216,255,${(1 - s.hitT / 0.3) * 0.7})`;
@@ -232,4 +224,247 @@ export function drawVignette(v: View): void {
   g.addColorStop(1, 'rgba(0,0,0,.55)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+}
+
+/** Capital ships and haulers: drawn at true scale (their path is in world units), parts on top. */
+function drawCapital(v: View, s: Ship): void {
+  const { ctx } = v, k = SHIPS[s.kind], z = v.cam.z;
+  const [x, y] = toScreen(v, s.x, s.y), R = (k.r + 60) * z;
+  if (x < -R || y < -R || x > v.W + R || y > v.H + R) return;
+  const enemy = s.team === 1, len = k.len!, wid = k.wid!;
+  const enginesUp = !s.subs?.some((p) => p.kind === 'engine') || s.subs.some((p) => p.kind === 'engine' && p.hp > 0);
+  const shieldUp = s.subs?.some((p) => p.kind === 'shieldgen' && p.hp > 0);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(s.a);
+  ctx.scale(z, z);
+  // engine glow at the stern
+  if (enginesUp) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (const side of s.kind === 'freighter' ? [0] : [-0.22, 0.22]) drawGlow(ctx, enemy ? '#ff8a4a' : '#6fd8ff', -len / 2, side * wid, wid * 0.32, 0.55);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // hull: cached detailed sprite, then battle damage that builds up as the hull drops
+  const livery: Livery = enemy ? 'enemy' : s.kind === 'freighter' ? 'hauler' : 'friendlyCapital';
+  const sp = shipSprite(s.kind, livery);
+  ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
+  drawDamage(ctx, s, len, wid);
+  drawScars(ctx, s);
+  // subsystems
+  for (const p of s.subs ?? []) {
+    const alive = p.hp > 0;
+    if (!alive) {
+      ctx.fillStyle = 'rgba(10,6,6,.85)';
+      ctx.beginPath(); ctx.arc(p.ox, p.oy, p.r * 0.9, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      drawGlow(ctx, '#ff7a3a', p.ox, p.oy, p.r * (0.6 + 0.2 * Math.sin(performance.now() / 120 + p.id)), 0.5);
+      ctx.globalCompositeOperation = 'source-over';
+      continue;
+    }
+    if (p.kind === 'turret' || p.kind === 'beam') {
+      // barrel in world angle -> local
+      const la = p.a - s.a;
+      ctx.strokeStyle = enemy ? '#2a1418' : '#1a2430';
+      ctx.lineWidth = p.kind === 'beam' ? 12 : 6;
+      ctx.beginPath(); ctx.moveTo(p.ox, p.oy); ctx.lineTo(p.ox + Math.cos(la) * p.r * 1.7, p.oy + Math.sin(la) * p.r * 1.7); ctx.stroke();
+      ctx.fillStyle = enemy ? '#5a3238' : '#5a6c80';
+      ctx.beginPath(); ctx.arc(p.ox, p.oy, p.r * 0.8, 0, TAU); ctx.fill();
+      ctx.strokeStyle = enemy ? 'rgba(255,120,100,.8)' : 'rgba(120,230,210,.8)';
+      ctx.lineWidth = 1.4 / z;
+      ctx.stroke();
+      if (p.kind === 'beam') {
+        const heat = p.st === 1 ? 1 - p.stT / BEAM.charge : p.st === 2 ? 1 : 0.15;
+        ctx.globalCompositeOperation = 'lighter';
+        drawGlow(ctx, '#ff4040', p.ox, p.oy, p.r * (0.9 + heat * 1.6), 0.4 + heat * 0.6);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    } else if (p.kind === 'shieldgen') {
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
+      ctx.fillStyle = '#26405a';
+      ctx.beginPath(); ctx.arc(p.ox, p.oy, p.r, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      drawGlow(ctx, '#8fd8ff', p.ox, p.oy, p.r * (1 + pulse * 0.4), 0.6);
+      ctx.globalCompositeOperation = 'source-over';
+    } else if (p.kind === 'engine') {
+      ctx.fillStyle = '#20262e';
+      ctx.fillRect(p.ox - p.r * 0.5, p.oy - p.r, p.r, p.r * 2);
+      ctx.strokeStyle = enemy ? 'rgba(255,140,80,.8)' : 'rgba(120,220,255,.8)';
+      ctx.lineWidth = 1.4 / z;
+      ctx.strokeRect(p.ox - p.r * 0.5, p.oy - p.r, p.r, p.r * 2);
+    }
+  }
+  // the hull shield shimmer while a shield generator stands and the ship is being hit
+  if (shieldUp && s.hitT < 0.4) {
+    ctx.strokeStyle = `rgba(143,216,255,${(1 - s.hitT / 0.4) * 0.5})`;
+    ctx.lineWidth = 3 / z;
+    ctx.beginPath(); ctx.ellipse(0, 0, len / 2 + 14, wid / 2 + 14, 0, 0, TAU); ctx.stroke();
+  }
+  ctx.restore();
+  const label = `${s.name}${s.kind === 'freighter' ? '' : ' · ' + k.cls}`;
+  // above the hull whatever its heading: half the projected height plus a gap
+  const halfH = Math.abs(Math.sin(s.a)) * len / 2 + Math.abs(Math.cos(s.a)) * wid / 2;
+  txt(ctx, label, x, y - halfH * z - 14, enemy ? C.ho : C.fr, 13, 'center');
+}
+
+/** Beams: a red warning line while charging, then the beam itself. Drawn above ships. */
+export function drawBeams(v: View, w: World): void {
+  const { ctx } = v, z = v.cam.z, now = performance.now();
+  for (const s of w.ships) for (const p of s.subs ?? []) {
+    if (p.kind !== 'beam' || p.hp <= 0 || p.st === 0) continue;
+    const [wx, wy] = subPos(s, p);
+    const [x0, y0] = toScreen(v, wx, wy);
+    const [x1, y1] = toScreen(v, wx + Math.cos(p.a) * BEAM.range, wy + Math.sin(p.a) * BEAM.range);
+    ctx.lineCap = 'round';
+    if (p.st === 1) {
+      const f = 1 - p.stT / BEAM.charge, blink = 0.55 + 0.45 * Math.sin(now / (110 - f * 70));
+      ctx.setLineDash([14, 10]);
+      ctx.lineDashOffset = -now / 20;
+      ctx.strokeStyle = `rgba(255,60,60,${(0.25 + f * 0.55) * blink})`;
+      ctx.lineWidth = 1.5 + f * 2.5;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.globalCompositeOperation = 'lighter';
+      const flick = 0.85 + Math.random() * 0.15;
+      for (const [wd, col] of [[BEAM.width * 3, 'rgba(255,60,40,.18)'], [BEAM.width * 1.3, 'rgba(255,110,80,.45)'], [BEAM.width * 0.45, 'rgba(255,240,220,.95)']] as const) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = Math.max(1.5, wd * z * flick);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+}
+
+/** The carrier's repair bay: a soft ring behind the stern. */
+export function drawBays(v: View, w: World, pid: number): void {
+  const { ctx } = v, z = v.cam.z;
+  for (const s of w.ships) {
+    if (s.kind !== 'carrier') continue;
+    const [bx, by] = subPos(s, BAY), [x, y] = toScreen(v, bx, by), r = BAY.r * z;
+    const me = w.ships.find((o) => o.id === pid), inside = !!me?.inBay;
+    ctx.setLineDash([8, 8]);
+    ctx.lineDashOffset = -performance.now() / 60;
+    ctx.strokeStyle = inside ? 'rgba(63,224,192,.9)' : 'rgba(63,224,192,.45)';
+    ctx.lineWidth = inside ? 2.5 : 1.5;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    txt(ctx, inside ? 'REPAIRING' : 'REPAIR BAY · slow down inside', x, y + r + 16, C.fr, 12, 'center');
+  }
+}
+
+/** The jump gate the convoy is heading for. */
+export function drawGate(v: View, gate: [number, number] | undefined): void {
+  if (!gate) return;
+  const { ctx } = v, z = v.cam.z, [x, y] = toScreen(v, gate[0], gate[1]), r = 150 * z;
+  if (x < -r * 2 || y < -r * 2 || x > v.W + r * 2 || y > v.H + r * 2) return;
+  const t = performance.now() / 1000;
+  ctx.globalCompositeOperation = 'lighter';
+  drawGlow(ctx, '#7fb0ff', x, y, r * 1.1, 0.35);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = 'rgba(160,200,255,.8)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+  ctx.setLineDash([6, 12]);
+  ctx.lineDashOffset = t * 30;
+  ctx.strokeStyle = 'rgba(160,200,255,.45)';
+  ctx.beginPath(); ctx.arc(x, y, r * 0.75, 0, TAU); ctx.stroke();
+  ctx.setLineDash([]);
+  txt(ctx, 'Jump gate', x, y + r + 18, 'rgba(169,200,255,.85)', 13, 'center');
+}
+
+/** Scorch marks and fires on a capital hull, more of them the more it's hurt. Positions are fixed per ship. */
+function drawDamage(ctx: CanvasRenderingContext2D, s: Ship, len: number, wid: number): void {
+  const k = SHIPS[s.kind], hurt = 1 - s.hull / k.hull;
+  const n = Math.floor(hurt * 14);
+  const now = performance.now();
+  for (let i = 0; i < n; i++) {
+    const hx = (hash(s.id, i, 1) - 0.5) * len * 0.8, hy = (hash(i, s.id, 2) - 0.5) * wid * 0.7, r = wid * (0.08 + hash(s.id, i, 3) * 0.12);
+    const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r);
+    g.addColorStop(0, 'rgba(8,4,2,.85)');
+    g.addColorStop(0.6, 'rgba(20,10,6,.5)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(hx, hy, r, 0, TAU); ctx.fill();
+    // past half damage the worst breaches burn
+    if (hurt > 0.5 && i % 3 === 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      drawGlow(ctx, '#ff7a30', hx, hy, r * (0.5 + 0.25 * Math.sin(now / 90 + i)), 0.7);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+}
+
+// ----- scorch scars on capital hulls: where they were hit, kept in the ship's own frame -----
+interface Scar { x: number; y: number; r: number; t: number; hole?: [number, number][] }
+const scars = new Map<number, Scar[]>();
+const SCARS_PER_SHIP = 60;
+
+/** Record a hit on a capital hull at world (x, y). It glows molten, then cools to a dark burn. */
+export function addScar(s: Ship, x: number, y: number, r: number): void {
+  const c = Math.cos(s.a), n = Math.sin(s.a), dx = x - s.x, dy = y - s.y;
+  let list = scars.get(s.id);
+  if (!list) { list = []; scars.set(s.id, list); }
+  list.push({ x: dx * c + dy * n, y: -dx * n + dy * c, r, t: performance.now() });
+  if (list.length > SCARS_PER_SHIP) list.shift();
+}
+
+/** A hole where a chunk of plating broke away: a dark jagged breach with a hot rim, in ship units. */
+export function addBreach(s: Ship, hole: [number, number][]): void {
+  let list = scars.get(s.id);
+  if (!list) { list = []; scars.set(s.id, list); }
+  let x = 0, y = 0;
+  for (const p of hole) { x += p[0]; y += p[1]; }
+  list.push({ x: x / hole.length, y: y / hole.length, r: 0, t: performance.now(), hole });
+  if (list.length > SCARS_PER_SHIP) {
+    const i = list.findIndex((sc) => !sc.hole); // keep breaches, drop old scorch marks first
+    list.splice(i >= 0 ? i : 0, 1);
+  }
+}
+
+/** Forget scars (new game). */
+export function clearScars(): void { scars.clear(); }
+
+function drawScars(ctx: CanvasRenderingContext2D, s: Ship): void {
+  const list = scars.get(s.id);
+  if (!list) return;
+  const now = performance.now();
+  for (const sc of list) {
+    if (sc.hole) {
+      const heat = Math.max(0, 1 - (now - sc.t) / 6000);
+      ctx.beginPath();
+      sc.hole.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fillStyle = '#07060a';
+      ctx.fill();
+      ctx.strokeStyle = `rgba(255,${90 + heat * 70},40,${0.25 + heat * 0.5})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // exposed decks: a couple of girders across the hole
+      ctx.strokeStyle = 'rgba(80,70,70,.8)';
+      ctx.lineWidth = 2;
+      const [ax, ay] = sc.hole[0], [bx, by] = sc.hole[Math.floor(sc.hole.length / 2)];
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      if (heat > 0) { ctx.globalCompositeOperation = 'lighter'; drawGlow(ctx, '#ff7a30', sc.x, sc.y, 30, heat * 0.7); ctx.globalCompositeOperation = 'source-over'; }
+      continue;
+    }
+    const g = ctx.createRadialGradient(sc.x, sc.y, 0, sc.x, sc.y, sc.r);
+    g.addColorStop(0, 'rgba(10,6,4,.8)');
+    g.addColorStop(0.7, 'rgba(20,12,8,.35)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sc.x, sc.y, sc.r, 0, TAU); ctx.fill();
+    const heat = 1 - (now - sc.t) / 1600;
+    if (heat > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      drawGlow(ctx, heat > 0.6 ? '#ffe0a0' : '#ff7a30', sc.x, sc.y, sc.r * (0.5 + heat * 0.6), heat);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+}
+
+/** The livery a ship is painted in (same rule as drawShip / drawCapital). */
+export function liveryOf(s: { kind: Ship['kind']; team: number; id: number }, pid: number): Livery {
+  if (SHIPS[s.kind].len !== undefined) return s.team === 1 ? 'enemy' : s.kind === 'freighter' ? 'hauler' : 'friendlyCapital';
+  return s.id === pid ? 'player' : s.team ? 'enemy' : 'wing';
 }

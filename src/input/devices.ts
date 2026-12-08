@@ -8,6 +8,23 @@ export const pad = { active: false, mx: 0, my: 0, aim: false, aimA: 0, fire: fal
 
 export type ActionFn = (code: string) => void;
 
+/**
+ * Touch move stick: appears where the left thumb lands (left half of the screen). `ox, oy` is where it
+ * landed, `x, y` where it is now (CSS pixels). Screen-relative, like the controller's left stick.
+ * Right-half touches are only taps (pick a target); `am` tracks one until it lifts.
+ */
+export interface Stick { id: number; ox: number; oy: number; x: number; y: number; t0: number }
+export const touch = {
+  /** a touch screen has been used: drive the ship from the sticks */
+  active: false,
+  mv: undefined as Stick | undefined,
+  am: undefined as Stick | undefined,
+  mx: 0, my: 0,
+};
+/** Stick throw in CSS pixels: dragging this far is full deflection. */
+export const STICK_R = 64;
+const STICK_DEAD = 0.12;
+
 const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
 
 export function attachKeyboard(onAction: ActionFn, onEnter: () => boolean): void {
@@ -42,12 +59,15 @@ export function attachPointer(cv: HTMLCanvasElement, onAction: ActionFn): void {
 
 export function attachTouch(root: HTMLElement, onAction: ActionFn): void {
   for (const b of root.querySelectorAll<HTMLButtonElement>('button')) {
-    const k = b.dataset.k, t = b.dataset.t;
+    const k = b.dataset.k, t = b.dataset.t, menu = b.dataset.menu;
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      touch.active = true;
       b.classList.add('on');
       if (k) keys[k] = true;
       if (t) onAction(t);
+      if (menu) document.getElementById(menu)?.classList.toggle('open');
+      else if (b.closest('.menu')) b.closest('.menu')!.classList.remove('open');
     });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
       b.addEventListener(ev, () => { b.classList.remove('on'); if (k) keys[k] = false; });
@@ -56,7 +76,7 @@ export function attachTouch(root: HTMLElement, onAction: ActionFn): void {
 }
 
 /** DualSense (standard mapping) buttons -> the same key codes the keyboard uses. */
-const PAD_MAP: Record<number, string> = { 1: 'Dodge', 3: 'KeyT', 2: 'KeyX', 4: 'KeyZ', 12: 'Digit1', 14: 'Digit2', 15: 'Digit3', 13: 'Digit4', 10: 'KeyC', 11: 'KeyV', 9: 'KeyP' };
+const PAD_MAP: Record<number, string> = { 1: 'Dodge', 3: 'KeyT', 2: 'KeyX', 12: 'Digit1', 14: 'Digit2', 15: 'Digit3', 13: 'Digit4', 10: 'KeyC', 11: 'KeyV', 9: 'KeyP', 8: 'KeyB', 17: 'KeyG' };
 const DEAD = 0.18;
 
 export function pollGamepad(onAction: ActionFn, menu: { open: () => boolean; confirm: () => void }, onConnect: (on: boolean) => void): void {
@@ -81,4 +101,42 @@ export function pollGamepad(onAction: ActionFn, menu: { open: () => boolean; con
   if (menu.open()) { if (edge(0) || edge(9)) menu.confirm(); }
   else for (const i in PAD_MAP) if (edge(+i)) onAction(PAD_MAP[i]);
   pad.prev = g.buttons.map((_, i) => btn(i));
+}
+
+/** Floating twin sticks on the canvas. `onTap(x, y)`: a quick tap without dragging (used to pick a target). */
+export function attachSticks(cv: HTMLCanvasElement, onTap: (x: number, y: number) => void): void {
+  const update = () => {
+    const m = touch.mv;
+    touch.mx = touch.my = 0;
+    if (m) {
+      const dx = (m.x - m.ox) / STICK_R, dy = (m.y - m.oy) / STICK_R, d = Math.hypot(dx, dy);
+      if (d > STICK_DEAD) { const k = Math.min(1, (d - STICK_DEAD) / (1 - STICK_DEAD)) / d; touch.mx = dx * k; touch.my = dy * k; }
+    }
+  };
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    e.preventDefault();
+    touch.active = true;
+    const st: Stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now() };
+    // left half: the move stick; right half: taps only (target), tracked as `am` until lifted
+    if (e.clientX < innerWidth / 2) { if (!touch.mv) touch.mv = st; }
+    else if (!touch.am) touch.am = st;
+    try { cv.setPointerCapture(e.pointerId); } catch { /* ok */ }
+    update();
+  });
+  cv.addEventListener('pointermove', (e) => {
+    for (const st of [touch.mv, touch.am]) if (st && st.id === e.pointerId) { st.x = e.clientX; st.y = e.clientY; }
+    update();
+  });
+  const end = (e: PointerEvent) => {
+    const a = touch.am;
+    if (a && a.id === e.pointerId) {
+      if (performance.now() - a.t0 < 250 && Math.hypot(a.x - a.ox, a.y - a.oy) < 14) onTap(a.ox, a.oy);
+      touch.am = undefined;
+    }
+    if (touch.mv && touch.mv.id === e.pointerId) touch.mv = undefined;
+    update();
+  };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
 }

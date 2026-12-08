@@ -1,14 +1,17 @@
 // Flight model. Pure: changes only the ship passed in, so the HUD can run it ahead
 // on a copy to draw the predicted path.
 import { cl, wrapA } from './math';
-import { FLIGHT, SHIPS } from './tuning';
+import { AGILE, FLIGHT, SHIPS } from './tuning';
 import type { Command, Planet, Ship } from './types';
 
-/** Gravity acceleration at a point. */
+/**
+ * Gravity acceleration at a point. The planet is below the plane of play (ships fly over it), so over
+ * its disc the pull eases linearly to zero at the centre instead of spiking.
+ */
 export function gravity(P: Planet, x: number, y: number): [number, number] {
   const dx = P.x - x, dy = P.y - y, d2 = dx * dx + dy * dy;
   if (P.gm === 0 || d2 < 1) return [0, 0];
-  const d = Math.sqrt(d2), g = P.gm / d2;
+  const d = Math.sqrt(d2), g = d >= P.r ? P.gm / d2 : (P.gm * d) / (P.r * P.r * P.r);
   return [(dx / d) * g, (dy / d) * g];
 }
 
@@ -18,21 +21,27 @@ export function gravity(P: Planet, x: number, y: number): [number, number] {
  * - Assist on: stick = wanted velocity in the ship's frame (cruise speed at full stick, zero when
  *   released). Thrusters chase it, gravity included, each capped by its own strength.
  * - Assist off: stick = raw thruster output. No hidden damping; only a high structural speed limit.
- * Returns the impact speed if the ship hit the planet this step, else 0.
  */
-export function fly(s: Ship, c: Command, P: Planet, dt: number): number {
+/** Turn rate and angular acceleration right now (engine power, phone handling). */
+function turnStats(s: Ship): { maxTurn: number; angAcc: number } {
+  const k = SHIPS[s.kind], ag = !!s.agile;
+  return { maxTurn: k.maxTurn * (0.85 + 0.15 * (s.ets[2] / 4)) * (ag ? AGILE.turn : 1), angAcc: k.angAcc * (ag ? AGILE.angAcc : 1) };
+}
+
+export function fly(s: Ship, c: Command, P: Planet, dt: number): void {
   const k = SHIPS[s.kind];
   const fe = s.ets[2] / 4;
+  s.agile = !!c.agile;
 
-  const maxTurn = k.maxTurn * (0.85 + 0.15 * fe);
+  const { maxTurn, angAcc } = turnStats(s);
   const wantVa = cl(c.turn ?? 0, -1, 1) * maxTurn;
-  const step = k.angAcc * dt;
+  const step = angAcc * dt;
   s.va += cl(wantVa - s.va, -step, step);
   s.a = wrapA(s.a + s.va * dt);
 
   const fx = Math.cos(s.a), fy = Math.sin(s.a);
   const th = cl(c.thrust ?? 0, -1, 1), st = cl(c.strafe ?? 0, -1, 1);
-  const eng = (0.7 + 0.3 * fe) * FLIGHT.thrustScale;
+  const eng = (0.7 + 0.3 * fe) * FLIGHT.thrustScale * (s.agile ? AGILE.accel : 1);
   let fwd = k.fwd * eng, rev = k.rev * eng, side = k.side * eng, cruise = k.cruise * (0.8 + 0.2 * fe);
   const AB = FLIGHT.afterburner;
   // afterburner boosts whichever way the pilot is pushing
@@ -40,18 +49,23 @@ export function fly(s: Ship, c: Command, P: Planet, dt: number): number {
   if (ab) { fwd *= AB.accel; rev *= AB.accel; side *= AB.accel; cruise *= AB.speed; s.ab -= AB.burn * dt; }
   else s.ab = Math.min(100, s.ab + AB.regen * dt);
 
-  const [gx, gy] = gravity(P, s.x, s.y);
+  // capital ships hold station against gravity (their station-keeping drives aren't modelled; their
+  // manoeuvring thrust is far weaker than Thessaly's pull near the surface, so they'd be captured)
+  const [gx, gy] = k.len !== undefined ? [0, 0] : gravity(P, s.x, s.y);
   let af: number, al: number;
+  const vf = s.vx * fx + s.vy * fy, vl = -s.vx * fy + s.vy * fx;
+  const gf = gx * fx + gy * fy, gl = -gx * fy + gy * fx;
   if (s.assist) {
     const wantF = th > 0 ? th * cruise : th * cruise * FLIGHT.assistReverse;
     const wantL = st * cruise * FLIGHT.assistStrafe;
-    const vf = s.vx * fx + s.vy * fy, vl = -s.vx * fy + s.vy * fx;
-    const gf = gx * fx + gy * fy, gl = -gx * fy + gy * fx;
     af = cl((wantF - vf) * FLIGHT.assistGain - gf, -rev, fwd);
     al = cl((wantL - vl) * FLIGHT.assistGain - gl, -side, side);
   } else {
-    af = th > 0 ? th * fwd : th * rev;
-    al = st * side;
+    // softened Newtonian: raw thrust; sideways slides settle unless you're strafing; a little drag along the nose
+    const N = FLIGHT.newtonian;
+    fwd *= N.thrust; rev *= N.thrust; side *= N.thrust;
+    af = th !== 0 ? (th > 0 ? th * fwd : th * rev) : cl(-vf * N.drag, -rev, fwd);
+    al = st !== 0 ? st * side : cl(-vl * N.slip, -side, side);
   }
   s.tf = af >= 0 ? af / fwd : af / rev;
   s.ts = al / side;
@@ -65,19 +79,6 @@ export function fly(s: Ship, c: Command, P: Planet, dt: number): number {
   }
   s.x += s.vx * dt;
   s.y += s.vy * dt;
-
-  const pd = Math.hypot(s.x - P.x, s.y - P.y), R = P.r + k.r;
-  if (pd < R) {
-    const nx = (s.x - P.x) / pd, ny = (s.y - P.y) / pd, vn = s.vx * nx + s.vy * ny;
-    s.x = P.x + nx * R;
-    s.y = P.y + ny * R;
-    if (vn < 0) {
-      s.vx -= (1 + FLIGHT.planetBounce) * vn * nx;
-      s.vy -= (1 + FLIGHT.planetBounce) * vn * ny;
-      return -vn;
-    }
-  }
-  return 0;
 }
 
 /**
@@ -85,9 +86,9 @@ export function fly(s: Ship, c: Command, P: Planet, dt: number): number {
  * given the ship's angular acceleration (used by mouse aim, right stick and AI).
  */
 export function turnToward(s: Ship, angle: number): number {
-  const k = SHIPS[s.kind], da = wrapA(angle - s.a), m = Math.abs(da);
-  const maxTurn = k.maxTurn * (0.85 + 0.15 * (s.ets[2] / 4));
-  const rate = Math.min(maxTurn, 6 * m, Math.sqrt(2 * k.angAcc * 0.8 * m));
+  const da = wrapA(angle - s.a), m = Math.abs(da);
+  const { maxTurn, angAcc } = turnStats(s);
+  const rate = Math.min(maxTurn, (s.agile ? 10 : 6) * m, Math.sqrt(2 * angAcc * 0.8 * m));
   return cl((Math.sign(da) * rate) / maxTurn, -1, 1);
 }
 
@@ -106,7 +107,7 @@ export function predictPath(s: Ship, c: Command, P: Planet, seconds: number, dt 
   const g: Ship = { ...s, ets: [...s.ets] as [number, number, number] };
   const pts: { x: number; y: number }[] = [];
   for (let t = 0; t < seconds; t += dt) {
-    if (fly(g, c, P, dt) > 0) break;
+    fly(g, c, P, dt);
     pts.push({ x: g.x, y: g.y });
   }
   return pts;

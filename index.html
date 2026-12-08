@@ -13,9 +13,17 @@
 <canvas id="c" aria-label="Space combat battlefield"></canvas>
 <div id="ov"><div class="card" id="ovb"><h1>Driftline</h1><p>Loading…</p></div></div>
 <div id="pad">
-  <div class="g"><button data-k="KeyA">Left</button><button data-k="KeyW">Thrust</button><button data-k="KeyD">Right</button><button data-k="ShiftLeft">Burn</button></div>
-  <div class="g r"><button data-t="Dodge">Dodge</button><button data-t="KeyT">Target</button><button data-t="KeyX">Flare</button><button data-k="KeyF">Missile</button><button data-t="KeyZ">Assist</button><button data-t="KeyC">Wing</button><button data-k="Space" class="fire">Fire</button></div>
+  <div class="top"><button data-t="KeyP" class="sm">II</button></div>
+  <div class="acts">
+    <div class="small"><button data-t="KeyT">Next<br>target</button><button data-menu="wing">Wing</button><button data-t="KeyX" id="bFlare" class="ctx">Flare</button><button data-t="Dodge" id="bDodge">Dodge</button><button data-k="ShiftLeft">Boost</button></div>
+    <div class="big"><button data-t="MissileTap" class="mis">Missile</button><button data-k="Space" class="fire">Guns</button></div>
+  </div>
+  <div class="menu" id="wing">
+    <button data-t="KeyC">Attack my target</button><button data-t="KeyB">Disable engines</button>
+    <button data-t="KeyG">Hit turrets</button><button data-t="KeyV">Form on me</button>
+  </div>
 </div>
+<div id="rotate"><p>Turn your phone sideways to fly</p></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

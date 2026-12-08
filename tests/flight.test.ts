@@ -66,11 +66,14 @@ describe('flight assist', () => {
 });
 
 describe('Newtonian mode', () => {
-  it('coasts forever with no input', () => {
+  it('pure Newtonian (soften 0) coasts forever with no input', () => {
+    const k = { ...FLIGHT.newtonian };
+    FLIGHT.newtonian.slip = 0; FLIGHT.newtonian.drag = 0;
     const s = ship(false);
     run(s, { thrust: 1 }, 1);
     const v = speed(s);
     run(s, {}, 5);
+    Object.assign(FLIGHT.newtonian, k);
     expect(speed(s)).toBeCloseTo(v, 6);
   });
 
@@ -148,5 +151,29 @@ describe('dodge and agility', () => {
   it('the player out-turns enemy raiders, so flanking works', () => {
     expect(SHIPS.fighter.maxTurn).toBeGreaterThan(SHIPS.raider.maxTurn * 1.3);
     expect(SHIPS.fighter.angAcc).toBeGreaterThan(SHIPS.raider.angAcc * 2);
+  });
+});
+
+describe('assist off is a softened Newtonian', () => {
+  const ship = () => { const s = spawnShip(createWorld(), 'fighter', 0, 0, 0, 0, 't'); s.assist = false; return s; };
+  it('centring the stick brakes: slower than assist, but stopped within ~3 s from top speed', () => {
+    const off = ship(), on = ship(); on.assist = true;
+    for (const s of [off, on]) { run(s, { thrust: 1 }, 3); run(s, {}, 0.5); }
+    expect(Math.hypot(off.vx, off.vy)).toBeGreaterThan(Math.hypot(on.vx, on.vy) + 100); // still gliding
+    run(off, {}, 2.5);
+    expect(Math.hypot(off.vx, off.vy)).toBeLessThan(25);
+  });
+  it('slides settle: after a hard turn the velocity swings round toward the nose, unlike pure Newtonian', () => {
+    const k = { ...FLIGHT.newtonian };
+    const angle = (pure: boolean) => {
+      if (pure) { FLIGHT.newtonian.slip = 0; FLIGHT.newtonian.drag = 0; }
+      const s = ship();
+      run(s, { thrust: 1 }, 0.8);
+      s.a = Math.PI / 2; s.va = 0;
+      run(s, { thrust: 1 }, 0.8);
+      Object.assign(FLIGHT.newtonian, k);
+      return Math.atan2(s.vy, s.vx);
+    };
+    expect(angle(false)).toBeGreaterThan(angle(true) + 0.3);
   });
 });

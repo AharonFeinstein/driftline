@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { assist, ASSIST, newAssist, pickTarget } from '../src/input/assist';
+import { STEP, step } from '../src/sim/step';
+import type { Command, Shot } from '../src/sim/types';
+import { createWorld, spawnShip } from '../src/sim/world';
+
+const arena = () => { const w = createWorld(); w.planet.gm = 0; w.planet.x = 1e6; return w; };
+
+describe('gimballed guns', () => {
+  it('angle bolts onto a target a little off the nose, only with gimbal on', () => {
+    for (const gimbal of [false, true]) {
+      const w = arena();
+      const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'); p.ai = false;
+      const t = spawnShip(w, 'raider', 1, 600, 120, 0, 'them'); t.ai = false;
+      p.tgt = t.id;
+      step(w, { [p.id]: { fire: true, gimbal } }, STEP);
+      const b = w.shots.find((s: Shot) => s.o === p.id)!;
+      const ang = Math.atan2(b.vy, b.vx);
+      if (gimbal) expect(ang).toBeGreaterThan(0.15); // toward the target (~0.2 rad off)
+      else expect(Math.abs(ang)).toBeLessThan(0.01);
+    }
+  });
+  it('do not bend toward a target outside the cone', () => {
+    const w = arena();
+    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'); p.ai = false;
+    const t = spawnShip(w, 'raider', 1, 300, 400, 0, 'them'); t.ai = false;
+    p.tgt = t.id;
+    step(w, { [p.id]: { fire: true, gimbal: true } }, STEP);
+    const b = w.shots.find((s) => s.o === p.id)!;
+    expect(Math.abs(Math.atan2(b.vy, b.vx))).toBeLessThan(0.01);
+  });
+});
+
+describe('phone assists', () => {
+  it('auto-targets the enemy ahead over a closer one behind', () => {
+    const w = arena();
+    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me');
+    const ahead = spawnShip(w, 'raider', 1, 900, 0, 0, 'ahead');
+    spawnShip(w, 'raider', 1, -600, 0, 0, 'behind');
+    expect(pickTarget(w, p, 0)).toBe(ahead.id);
+  });
+
+  it('keeps a hand-picked target, auto-fires only when switched on, and drops flares for a close missile', () => {
+    const w = arena();
+    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me');
+    const near = spawnShip(w, 'raider', 1, 500, 0, 0, 'near');
+    const picked = spawnShip(w, 'raider', 1, 2000, 0, 0, 'picked');
+    const st = newAssist();
+    st.manual = picked.id; p.tgt = picked.id;
+    const c: Command = {};
+    assist(st, w, p, c, 0, STEP);
+    expect(c.tgt).toBeUndefined(); // kept the hand-picked one
+    expect(c.fire).toBeFalsy(); // 2 km: out of gun range
+    st.manual = undefined; st.next = 0;
+    const c2: Command = {};
+    assist(st, w, p, c2, 0, STEP);
+    expect(c2.tgt).toBe(near.id);
+    p.tgt = near.id;
+    const c3: Command = {};
+    w.shots.push({ k: 'm', x: 200, y: 0, vx: -500, vy: 0, team: 1, o: near.id, dmg: 55, life: 3, tg: p.id });
+    assist(st, w, p, c3, 0, STEP);
+    expect(c3.fire).toBeFalsy(); // auto-fire is off for now (owner)
+    expect(c3.cm).toBe(true);
+    ASSIST.autoFire = true;
+    const c4: Command = {};
+    assist(st, w, p, c4, 0, STEP);
+    ASSIST.autoFire = false;
+    expect(c4.fire).toBe(true); // in the cone and range, when switched on
+  });
+
+  it('one-tap missile launches once the lock completes', () => {
+    const w = arena();
+    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'); p.ai = false;
+    const t = spawnShip(w, 'raider', 1, 900, 0, 0, 'them'); t.ai = false;
+    p.tgt = t.id;
+    const st = newAssist(); st.armed = ASSIST.armFor; st.manual = t.id;
+    let launched = false;
+    for (let i = 0; i < 120 && !launched; i++) {
+      const c: Command = {};
+      assist(st, w, p, c, 0, STEP);
+      for (const e of step(w, { [p.id]: c }, STEP)) if (e.t === 'mis' && e.id === p.id) launched = true;
+    }
+    expect(launched).toBe(true);
+  });
+});

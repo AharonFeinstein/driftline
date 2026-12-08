@@ -2,26 +2,68 @@
 
 const CONTROLS: [string, string?][] = [
   ['Keyboard and mouse'],
-  ['W A S D', 'Move up, left, down, right on screen'], ['Mouse', 'Aim: the ship faces the cursor'],
+  ['W / S', 'Forward / back along the nose'], ['A / D', 'Strafe left / right (no mouse: turn)'], ['Mouse', 'Aim: the ship faces the cursor'],
   ['Left click / Space', 'Guns'], ['Right click / F', 'Missile (keep the cursor on the target to lock)'],
-  ['Shift', 'Boost'], ['Q', 'Dodge: a quick burst the way you are moving (uses boost fuel)'], ['X', 'Flares'], ['T / wheel', 'Cycle target'],
-  ['Z', 'Flight assist on/off'], ['1 2 3', 'Power to shields, weapons, engines'], ['4', 'Balance power'],
-  ['C', 'Wing: attack my target'], ['V', 'Wing: form on me'], ['P M', 'Pause, sound'],
+  ['Shift', 'Boost'], ['Q', 'Dodge: a quick burst the way you are moving (uses boost fuel)'], ['X', 'Flares'], ['T / wheel', 'Cycle target (includes capital ship parts)'],
+  ['1 2 3', 'Power to shields, weapons, engines'], ['4', 'Balance power'],
+  ['C', 'Wing: attack my target'], ['B', 'Wing: disable the capital ship (engines)'], ['G', 'Wing: destroy its turrets'], ['V', 'Wing: form on me'], ['P M', 'Pause, sound'],
   ['N', 'Switch to classic controls: W thrust, A D turn, Q E strafe, Ctrl dodge'],
   ['PS5 controller'],
   ['Left stick', 'Move that way; push further for more throttle'], ['Right stick', 'Aim (ship faces your movement if released)'],
   ['R2', 'Guns'], ['L2 or Cross', 'Boost'], ['Circle', 'Dodge'], ['R1', 'Missile'], ['Square', 'Flares'], ['Triangle', 'Cycle target'],
-  ['L1', 'Flight assist'], ['D-pad', 'Power: up shields, left weapons, right engines, down balance'],
-  ['L3 / R3', 'Wing: attack / form on me'], ['Options', 'Pause'],
+  ['D-pad', 'Power: up shields, left weapons, right engines, down balance'],
+  ['L3 / R3', 'Wing: attack / form on me'], ['Create / touchpad', 'Wing: disable / turrets'], ['Options', 'Pause'],
+];
+
+const TOUCH_CONTROLS: [string, string?][] = [
+  ['Touch'],
+  ['Left thumb', 'Drag anywhere on the left half to move that way; drag further to go faster'],
+  ['Hold Guns to strafe', 'While you hold Guns the nose stays on your target and the stick slides you any way: strafe, back off, circle'],
+  ['Targeting', 'Automatic: the nearest enemy ahead. Tap an enemy or Next target to pick one yourself'],
+  ['Guns', 'Hold Guns to fire; shots angle a little to meet your target'],
+  ['Missile', 'Tap once: it locks on while the target is ahead and launches by itself'],
+  ['Flares', 'Drop automatically when a missile is about to hit; the Flare button appears while one is coming'],
+  ['Dodge', 'Flashes red when the destroyer\'s beam is aimed at you'],
+  ['Boost / Wing', 'Small buttons; Wing opens the orders menu'], ['II', 'Pause (top)'],
+  ['Arrows at the edge', 'Point to the convoy, the jump gate, and the carrier when you need repairs'],
 ];
 
 const controlsHTML = () =>
-  `<div class="keys">${CONTROLS.map(([k, d]) => (d ? `<div><kbd>${k}</kbd><span>${d}</span></div>` : `<h2>${k}</h2>`)).join('')}</div>`;
+  `<div class="keys">${(matchMedia('(pointer:coarse)').matches ? [...TOUCH_CONTROLS, ...CONTROLS] : CONTROLS).map(([k, d]) => (d ? `<div><kbd>${k}</kbd><span>${d}</span></div>` : `<h2>${k}</h2>`)).join('')}</div>`;
 
-const FLIGHT_NOTE = `<p class="note">The dotted line ahead of your ship is where you'll be over the next few seconds if you keep doing what you're doing. Moving the way you aim is fastest. With assist on, the ship holds the speed you ask for and brakes when you let go. In Newtonian mode (Z) it only does what the thrusters do.</p>`;
+const FLIGHT_NOTE = `<p class="note">The dotted line ahead of your ship is where you'll be over the next few seconds if you keep doing what you're doing. Moving the way you aim is fastest. Your ship keeps its momentum, but slides settle after a turn, and letting go of the controls brakes you with the retro thrusters.</p>`;
 
-export type OverlayKind = 'start' | 'pause' | 'over';
+export interface Info {
+  mode: 'mission' | 'skirmish';
+  wave: number;
+  score: number;
+  best: number;
+}
 
+export interface MenuItem { id: string; title: string; blurb: string; group: string }
+
+/** Training debrief numbers (for tuning the controls). */
+export interface TrainingReport {
+  device: string;
+  steps: { name: string; secs: number }[];
+  accuracy: number | undefined;
+  taken: number;
+  total: number;
+}
+
+export interface Brief {
+  title: string;
+  training?: boolean;
+  paragraphs: string[];
+  objectives: { text: string; kind: string; state?: string }[];
+}
+
+const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const MARK: Record<string, string> = { open: '○', done: '✓', failed: '✕' };
+const objectivesHTML = (b: Brief) =>
+  `<ul class="obj">${b.objectives.map((o) => `<li class="${o.state ?? 'open'}"><b>${MARK[o.state ?? 'open']}</b><span class="k">${o.kind}</span>${esc(o.text)}</li>`).join('')}</ul>`;
+
+/** HTML cards over the canvas. Enter/Cross clicks the #go button; Escape-free. */
 export class Overlay {
   constructor(private root: HTMLElement, private body: HTMLElement) {}
 
@@ -29,25 +71,55 @@ export class Overlay {
     return !this.root.hidden;
   }
 
-  show(kind: OverlayKind, info: { wave: number; score: number; best: number }, onGo: () => void): void {
-    const { wave, score, best } = info;
-    if (kind === 'start') {
-      this.body.innerHTML = `<h1>Driftline</h1>
-<p>You're Kestrel, a fighter pilot for Halcyon Control. Ashen Reach raiders are hitting the ore lanes over Thessaly. Fly with real inertia, route power where it's needed, and keep your wing alive.</p>
-${FLIGHT_NOTE}${controlsHTML()}
-<div class="row"><button class="go" id="go">Launch</button><span class="note">Prototype: placeholder ships, story and sound.</span></div>`;
-    } else if (kind === 'pause') {
-      this.body.innerHTML = `<h1>Paused</h1><p>Wave ${wave}, score ${score}.</p>${FLIGHT_NOTE}${controlsHTML()}
-<div class="row"><button class="go" id="go">Resume</button><span class="note">Enter also resumes.</span></div>`;
-    } else {
-      this.body.innerHTML = `<h1>Kestrel is down</h1><p>Halcyon recovered your pod. The raiders reached wave ${wave}.</p>
-<div class="row stats"><div><div class="big">${score}</div><span class="note">Score</span></div><div><div class="big">${best}</div><span class="note">Best on this device</span></div></div>
-<div class="row"><button class="go" id="go">Relaunch</button></div>`;
-    }
+  private render(html: string, buttons: Record<string, () => void>): void {
+    this.body.innerHTML = html;
     this.root.hidden = false;
-    const go = this.body.querySelector<HTMLButtonElement>('#go')!;
-    go.onclick = onGo;
-    go.focus();
+    for (const [id, fn] of Object.entries(buttons)) {
+      const b = this.body.querySelector<HTMLButtonElement>('#' + id);
+      if (b) b.onclick = fn;
+    }
+    this.body.querySelector<HTMLButtonElement>('#go')?.focus();
+  }
+
+  /** Main menu: missions grouped (Training, Missions), then Skirmish. `done`: ids completed on this device. */
+  start(list: MenuItem[], done: Set<string>, onPick: (id: string) => void, onSkirmish: () => void): void {
+    const next = list.find((m) => !done.has(m.id))?.id ?? list[list.length - 1].id;
+    const groups = [...new Set(list.map((m) => m.group))];
+    const btn = (m: MenuItem) => `<button class="${m.id === next ? 'go' : 'alt'}" ${m.id === next ? 'id="go"' : ''} data-mission="${m.id}"><b>${done.has(m.id) ? '✓ ' : ''}${esc(m.title)}</b><span>${esc(m.blurb)}</span></button>`;
+    this.render(`<h1>Driftline</h1>
+<p>You're Kestrel, a fighter pilot for Halcyon Control. The Ashen Reach is choking the ore lanes over Thessaly, and now they've brought a destroyer.</p>
+${groups.map((g) => `<h2 class="sub">${esc(g)}</h2><div class="row modes">${list.filter((m) => m.group === g).map(btn).join('')}</div>`).join('')}
+<h2 class="sub">Free play</h2><div class="row modes"><button class="alt" id="alt"><b>Skirmish</b><span>Endless waves of raiders and bombers</span></button></div>
+${FLIGHT_NOTE}${controlsHTML()}
+<p class="note">Prototype: placeholder ships, story and sound.</p>`, { alt: onSkirmish });
+    for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-mission]')) b.onclick = () => onPick(b.dataset.mission!);
+  }
+
+  briefing(b: Brief, onGo: () => void, onBack: () => void): void {
+    this.render(`<h1>Briefing: ${esc(b.title)}</h1>${b.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}
+<h2 class="sub">Objectives</h2>${objectivesHTML(b)}
+${b.training ? '' : '<p class="note">Target parts of a capital ship with T: engines, turrets, beam cannon, shield generator. Wing orders: C attack my target, B disable engines, G hit turrets, V form on me.</p>'}
+<div class="row"><button class="go" id="go">Launch</button><button class="alt" id="alt">Back</button></div>`, { go: onGo, alt: onBack });
+  }
+
+  pause(info: Info, brief: Brief | undefined, onGo: () => void, onQuit: () => void): void {
+    this.render(`<h1>Paused</h1>${brief ? `<h2 class="sub">${esc(brief.title)}</h2>${objectivesHTML(brief)}` : `<p>Wave ${info.wave}, score ${info.score}.</p>`}
+${FLIGHT_NOTE}${controlsHTML()}
+<div class="row"><button class="go" id="go">Resume</button><button class="alt" id="alt">Main menu</button><span class="note">Enter also resumes.</span></div>`, { go: onGo, alt: onQuit });
+  }
+
+  over(info: Info, debrief: (Brief & { won: boolean; text: string; report?: TrainingReport; next?: string }) | undefined, onGo: () => void, onMenu: () => void, onNext?: () => void): void {
+    const r = debrief?.report;
+    const report = r ? `<h2 class="sub">Your run (${esc(r.device)})</h2><table class="steps">${r.steps.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.secs.toFixed(1)} s</td></tr>`).join('')}
+<tr class="tot"><td>Total</td><td>${r.total.toFixed(1)} s</td></tr></table>
+<p class="note">Gun accuracy ${r.accuracy === undefined ? 'n/a' : Math.round(r.accuracy * 100) + '%'} · damage taken ${Math.round(r.taken)}. Saved on this device to compare runs while we tune.</p>` : '';
+    const stats = r ? '' : `<div class="row stats"><div><div class="big">${info.score}</div><span class="note">Score</span></div><div><div class="big">${info.best}</div><span class="note">Best on this device</span></div></div>`;
+    const head = debrief
+      ? `<h1>${debrief.won ? 'Mission complete' : 'Mission failed'}</h1><p>${esc(debrief.text)}</p><h2 class="sub">Debrief: ${esc(debrief.title)}</h2>${objectivesHTML(debrief)}`
+      : `<h1>Kestrel is down</h1><p>Halcyon recovered your pod. The raiders reached wave ${info.wave}.</p>`;
+    const nextBtn = onNext && debrief?.won && debrief.next ? `<button class="go" id="next">Next: ${esc(debrief.next)}</button>` : '';
+    this.render(`${head}${report}${stats}<div class="row">${nextBtn}<button class="${nextBtn ? 'alt' : 'go'}" id="go">${debrief ? 'Fly it again' : 'Relaunch'}</button><button class="alt" id="alt">Main menu</button></div>`, { go: onGo, alt: onMenu, ...(nextBtn && onNext ? { next: onNext } : {}) });
+    if (nextBtn) this.body.querySelector<HTMLButtonElement>('#next')?.focus();
   }
 
   hide(): void {

@@ -22,12 +22,20 @@ export interface View {
   cam: Camera;
 }
 
-export const CAMERA = { lookAhead: 0.18, follow: 3, zoomFollow: 0.6, speedFollow: 1.2, baseDiv: 720, minZoom: 0.72, zoomPerSpeed: 1 / 2200, shakeDecay: 6 };
+/**
+ * Near a capital ship the camera leans toward it and pulls back a little, so you can see what's shooting
+ * at you. It deliberately doesn't fit the whole hull: letting it run off-screen keeps it feeling huge
+ * (owner: zooming out further "makes its size seem less impressive"). `maxPullback` caps the zoom-out
+ * as a fraction of the normal zoom.
+ */
+export const CAPITAL_FRAME = { range: 1300, lean: 0.2, margin: 1.15, minZoom: 0.42, maxPullback: 0.8 };
+
+export const CAMERA = { touchZoom: 0.78, lookAhead: 0.18, follow: 3, zoomFollow: 0.6, speedFollow: 1.2, baseDiv: 720, minZoom: 0.72, zoomPerSpeed: 1 / 2200, shakeDecay: 6 };
 
 export function createView(cv: HTMLCanvasElement): View {
   const ctx = cv.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D is not available');
-  const v: View = { cv, ctx, W: 0, H: 0, touch: matchMedia('(pointer:coarse)').matches, cam: { x: 0, y: 0, z: 1, sp: 0, shake: 0, ox: 0, oy: 0, init: false } };
+  const v: View = { cv, ctx, W: 0, H: 0, touch: matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch'), cam: { x: 0, y: 0, z: 1, sp: 0, shake: 0, ox: 0, oy: 0, init: false } };
   const resize = () => {
     const dpr = Math.min(2, devicePixelRatio || 1);
     v.W = innerWidth; v.H = innerHeight;
@@ -44,17 +52,27 @@ export const toScreen = (v: View, x: number, y: number): [number, number] => [
   (y - v.cam.y) * v.cam.z + v.H / 2 + v.cam.oy,
 ];
 
-export function updateCamera(v: View, p: Ship | undefined, dt: number): void {
+export function updateCamera(v: View, p: Ship | undefined, dt: number, focus?: { x: number; y: number; r: number }): void {
   const c = v.cam;
   c.shake = Math.max(0, c.shake - c.shake * CAMERA.shakeDecay * dt - dt);
   c.ox = (Math.random() - 0.5) * c.shake * 2;
   c.oy = (Math.random() - 0.5) * c.shake * 2;
   if (!p) return;
-  const base = cl(Math.min(v.W, v.H) / CAMERA.baseDiv, 0.55, 1.3);
+  // phones see a little more of the fight (small screen, thumbs over the corners)
+  const base = cl(Math.min(v.W, v.H) / CAMERA.baseDiv, 0.55, 1.3) * (v.touch ? CAMERA.touchZoom : 1);
   const sp = Math.hypot(p.vx, p.vy);
   c.sp += (sp - c.sp) * Math.min(1, dt * CAMERA.speedFollow);
-  const tx = p.x + p.vx * CAMERA.lookAhead, ty = p.y + p.vy * CAMERA.lookAhead;
-  const zt = base * cl(1.05 - c.sp * CAMERA.zoomPerSpeed, CAMERA.minZoom, 1.05);
+  let tx = p.x + p.vx * CAMERA.lookAhead, ty = p.y + p.vy * CAMERA.lookAhead;
+  let zt = base * cl(1.05 - c.sp * CAMERA.zoomPerSpeed, CAMERA.minZoom, 1.05);
+  if (focus) {
+    const F = CAPITAL_FRAME;
+    tx += (focus.x - tx) * F.lean;
+    ty += (focus.y - ty) * F.lean;
+    // fit both the player and the whole capital on screen
+    const half = Math.min(v.W, v.H) / 2 * F.margin;
+    const need = Math.max(Math.hypot(focus.x - tx, focus.y - ty) + focus.r, Math.hypot(p.x - tx, p.y - ty) + 60);
+    zt = Math.min(zt, Math.max(F.minZoom, zt * F.maxPullback, half / need));
+  }
   if (!c.init) { c.x = tx; c.y = ty; c.z = zt; c.init = true; }
   const f = Math.min(1, dt * CAMERA.follow);
   c.x += (tx - c.x) * f;

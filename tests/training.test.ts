@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { newGame, player, tickGame } from '../src/game/campaign';
+import { MISSION_LIST } from '../src/game/missions';
+import { hurt } from '../src/sim/capital';
+import { turnToward } from '../src/sim/flight';
+import { STEP } from '../src/sim/step';
+import { SHIPS } from '../src/sim/tuning';
+import type { Command } from '../src/sim/types';
+
+describe('training missions', () => {
+  it('are listed before Ore Lane', () => {
+    expect(MISSION_LIST.map((m) => m.id)).toEqual(['tut-flight', 'tut-guns', 'tut-capital', 'ore-lane']);
+  });
+
+  it('Flight school can be flown start to finish by a simple scripted pilot', () => {
+    const g = newGame('mission', 3, 'tut-flight');
+    const m = g.mission!;
+    let dodged = 0;
+    for (let t = 0; t < 400 && !g.over; t += STEP) {
+      const p = player(g)!, c: Command = {};
+      const stage = m.log[m.log.length - 1]?.name;
+      if (m.nav) {
+        const dx = m.nav.x - p.x, dy = m.nav.y - p.y, d = Math.hypot(dx, dy);
+        const sp = Math.min(SHIPS.fighter.cruise, d * 0.8) * (stage === 'Land' ? 0.3 : 1);
+        // fly by hand: thrust against the error between the velocity we want and the one we have
+        const ex = (dx / d) * sp - p.vx, ey = (dy / d) * sp - p.vy, fx = Math.cos(p.a), fy = Math.sin(p.a);
+        c.thrust = Math.max(-1, Math.min(1, (ex * fx + ey * fy) / 60));
+        c.strafe = Math.max(-1, Math.min(1, (-ex * fy + ey * fx) / 60));
+        c.turn = turnToward(p, Math.atan2(dy, dx));
+        if (stage === 'Boost' && d > 600) c.ab = true;
+      }
+      if (stage === 'Dodge' && p.ab > 30 && (p.dcd ?? 0) <= 0 && dodged < 2) { c.dodge = p.a + Math.PI / 2; dodged++; }
+      if (stage === 'Brake' && m.nav && Math.hypot(m.nav.x - p.x, m.nav.y - p.y) < 160) { delete c.thrust; delete c.strafe; } // let go: brake
+      tickGame(g, c, STEP);
+    }
+    expect(m.status).toBe('won');
+    expect(m.log.map((s) => s.name)).toEqual(['Move', 'Turn', 'Boost', 'Dodge', 'Brake', 'Land']);
+    console.log('BOT ' + m.log.map((x, i) => `${x.name} ${((m.log[i + 1]?.t ?? g.world.t) - x.t).toFixed(1)}`).join(' | '));
+    expect(g.world.t).toBeLessThan(150);
+  });
+
+  it('Live fire steps from drones to the heavy drone to the dogfight', () => {
+    const g = newGame('mission', 4, 'tut-guns');
+    const m = g.mission!;
+    const run = (secs: number) => { for (let t = 0; t < secs && !g.over; t += STEP) tickGame(g, {}, STEP); };
+    run(0.5);
+    for (const s of g.world.ships.filter((x) => x.group === 'drones')) s.dead = true;
+    run(0.2);
+    expect(m.objectives.drones).toBe('done');
+    expect(g.world.ships.some((s) => s.name === 'Heavy drone')).toBe(true);
+    m.dead.push('Heavy drone');
+    run(0.2);
+    expect(m.objectives.missile).toBe('done');
+    expect(g.world.ships.filter((s) => s.group === 'live')).toHaveLength(2);
+    expect(g.world.ships.some((s) => s.name === 'Lark')).toBe(true);
+    for (const s of g.world.ships.filter((x) => x.group === 'live')) s.dead = true;
+    run(0.2);
+    expect(m.status).toBe('won');
+  });
+
+  it("you can't be destroyed in training", () => {
+    const g = newGame('mission', 5, 'tut-capital');
+    const p = player(g)!;
+    for (let i = 0; i < 50; i++) hurt(p, 500, -1, []);
+    expect(p.dead).toBeFalsy();
+    expect(p.hull).toBeGreaterThan(0);
+  });
+});

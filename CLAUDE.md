@@ -22,7 +22,9 @@ Everything must stay original: names, ships, factions, story, art, sound.
 - `npm run shot -- [--name N] [--seconds S] [--cmd '{"thrust":1,"fire":true}'] [--phone] [--start]`:
   screenshot of the built game in macOS WebKit (`scripts/wkshot.swift`, compiled once to `scripts/.bin/`).
   Writes `shots/<name>.png` and prints a JSON summary. It opens the page with `?shot`, which exposes
-  `window.__driftline` (`run(seconds, cmd)`, `draw()`, `info()`); that hook is off in normal play.
+  `window.__driftline` (`run(seconds, cmd)`, `draw()`, `info()`, `place(x,y,a)`, `skirmish()`); that hook is off
+  in normal play. `--place x,y,a` moves the player first (e.g. next to the destroyer); `--skirmish 1` for waves;
+  `--sound 1` runs 4 s of combat with Web Audio on first (catches audio runtime errors; nobody listens).
 - `prototype/index.html`: the original single-file prototype, kept for reference only.
 
 ## Layout
@@ -33,17 +35,24 @@ src/sim/          THE SIMULATION. Pure TypeScript, no DOM. Must stay runnable in
   tuning.ts       every feel/balance number: ship classes (SHIPS), FLIGHT, GUN, MISSILE, FLARE, SHIELD
   flight.ts       flight model: fly(), turnToward(), commandForVelocity(), predictPath(), gravity()
   step.ts         step(world, cmds, dt) -> SimEvent[]: weapons, locks, missiles, flares, orders, damage
+  capital.ts      capital ships: subsystems, hit routing (shield generator), turrets, beam, hull bumps, repair bay
+  targets.ts      targetOf(id) -> ship OR subsystem with world position; isCapital, hullValue (ellipse hulls)
   world.ts        createWorld, spawnShip, byId, nearestHostile
   math.ts         cl, wrapA, seeded rnd (in world.seed), dist, lead
 src/ai/pilot.ts   AI pilots: think() and formUp() return the same Command a human produces
-src/game/campaign.ts  game rules over the sim: Game state, waves, story/comms, scoring, resupply, tickGame()
+src/game/campaign.ts  game rules over the sim: Game state, modes (mission/skirmish), waves, comms, scoring, tickGame()
+src/game/mission.ts   mission scripting: MissionDef (spawn groups, objectives, triggers = condition -> actions), check()
+src/game/missions/    mission data: training.ts (3 tutorials), oreLane.ts; index.ts lists them in menu order (MISSION_LIST).
+src/ui/prompts.ts     {dodge}-style control names in mission text, per device (keys / touch / pad)
+src/input/assist.ts   phone assists (auto-target, auto-fire, one-tap missile, auto-flares)
 src/input/        devices.ts (keyboard, mouse, touch, DualSense polling), command.ts (devices -> Command)
 src/render/       view.ts (canvas + camera), scene.ts (space, planet, ships, thrusters, shots, predicted path),
                   fx.ts (cosmetic particles from SimEvents), hud.ts (comms, target, status, power, radar), draw.ts
 src/audio/sound.ts  synthesised sound from SimEvents
 src/ui/overlay.ts   start / pause / game-over cards and the controls list
 src/main.ts       boot, fixed 60 Hz loop, input -> tickGame -> fx/sound/render; claude hot snapshot; ?shot hook
-tests/            flight.test.ts (feel guarantees), game.test.ts (determinism, locks, waves, formation)
+tests/            flight.test.ts (feel), game.test.ts (determinism, locks, waves, formation), capital.test.ts
+                  (subsystems, shield gen, turrets, beam, hull bumps, bay, Ore Lane mission), input.test.ts
 scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (screenshots)
 ```
 
@@ -64,9 +73,11 @@ scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (scree
 
 - Rotation has angular acceleration (`angAcc`) and a max rate; it never snaps. Use `turnToward()` for any
   aim-at-angle control so the nose stops without overshooting.
-- Assist on: stick = wanted velocity in the ship frame (cruise at full stick, zero when released);
+- The player has one flight mode (owner's call): softened Newtonian. Stick = raw thrust; sideways slides
+  die away and, with the stick centred, retro thrusters brake (`FLIGHT.newtonian`); structural speed limit.
+  No assist toggle for players.
+- AI pilots fly with the assist controller (`Ship.assist`): stick = wanted velocity in the ship frame,
   thrusters chase it, gravity included, each capped by its own strength (`fwd`, `rev`, `side`).
-- Assist off (Newtonian): stick = raw thrust, no damping; only a structural speed limit.
 - The HUD draws `predictPath()` (where you'll be in 2.5 s if you keep doing this) and the thrusters that
   are actually firing. Keep both truthful if the flight model changes.
 

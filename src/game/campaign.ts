@@ -1,11 +1,13 @@
-// Game rules on top of the sim: the player's wing, waves, story lines, scoring, resupply.
-// Plain data only, so it can be snapshotted and (later) run on a server.
-import { think } from '../ai/pilot';
+// Game rules on top of the sim: modes (mission / skirmish), the player's wing, waves, story lines,
+// scoring, resupply, convoy arrivals. Plain data only, so it can be snapshotted and run on a server.
+import { think, followRoute } from '../ai/pilot';
 import { rnd, TAU } from '../sim/math';
 import { step } from '../sim/step';
 import { SHIPS } from '../sim/tuning';
 import type { Command, Ship, SimEvent, World } from '../sim/types';
 import { byId, createWorld, nearestHostile, spawnShip } from '../sim/world';
+import { type Act, check, newMissionState, spawnGroup, type MissionState } from './mission';
+import { MISSIONS } from './missions';
 
 export interface Msg {
   who: string;
@@ -14,7 +16,10 @@ export interface Msg {
   t: number;
 }
 
+export type Mode = 'mission' | 'skirmish';
+
 export interface Game {
+  mode: Mode;
   world: World;
   pid: number;
   wave: number;
@@ -22,6 +27,7 @@ export interface Game {
   score: number;
   over: boolean;
   comms: Msg[];
+  mission?: MissionState;
 }
 
 export const CONTROL = 'Halcyon Control';
@@ -35,6 +41,7 @@ const WAVE_LINES = [
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
 export const player = (g: Game): Ship | undefined => byId(g.world, g.pid);
+export const missionDef = (g: Game) => (g.mission ? MISSIONS[g.mission.id] : undefined);
 
 export function say(g: Game, who: string, text: string, delay = 0): void {
   g.comms.push({ who, text, t: g.world.t + delay });
@@ -64,11 +71,18 @@ function spawnWingman(g: Game, name: string, x: number, y: number, a: number): S
   return s;
 }
 
-export function newGame(seed?: number): Game {
+export function newGame(mode: Mode = 'skirmish', seed?: number, missionId = 'ore-lane'): Game {
   const world = createWorld(seed);
+  if (mode === 'mission') {
+    const def = MISSIONS[missionId];
+    const g: Game = { mode, world, pid: -1, wave: 0, waveT: 0, score: 0, over: false, comms: [], mission: newMissionState(def) };
+    g.pid = spawnGroup(world, def.groups.start) ?? -1;
+    return g;
+  }
   const a = -0.35;
   const p = spawnShip(world, 'fighter', 0, -950, 450, a, 'Kestrel');
-  const g: Game = { world, pid: p.id, wave: 1, waveT: 0, score: 0, over: false, comms: [] };
+  p.assist = false; // the player's one flight mode: softened Newtonian (AI pilots keep assist)
+  const g: Game = { mode, world, pid: p.id, wave: 1, waveT: 0, score: 0, over: false, comms: [] };
   spawnWingman(g, 'Lark', -1030, 380, a);
   spawnWingman(g, 'Vane', -1010, 540, a);
   spawnWave(g, 1, a, 780);
@@ -90,23 +104,92 @@ function resupply(g: Game): void {
   say(g, CONTROL, `Wave ${g.wave} clear. Rearming you: +4 missiles, +3 flares, hull patched.${missing.length ? ' Replacement wingmen launching.' : ''} Next contacts in five seconds.`);
 }
 
+const ORDER_REPLIES: Record<string, string[]> = {
+  attack: ['Copy, engaging your target.', 'On it.', 'Moving to attack.'],
+  form: ['Forming on your wing.', 'Copy, coming back.', 'On your wing, Kestrel.'],
+  disable: ['Going for her engines.', 'Copy, disabling.', 'Engines it is.'],
+  turrets: ['Stripping her guns.', 'Copy, hitting the turrets.', 'Going after the turrets.'],
+};
+
+/** Count what the player does, for tutorial `did` conditions and the training debrief. */
+function countActs(g: Game, ev: SimEvent[], cmd: Command, dt: number): void {
+  const m = g.mission, p = player(g);
+  if (!m) return;
+  const add = (a: Act, n = 1) => { m.count[a] = (m.count[a] ?? 0) + n; };
+  for (const e of ev) {
+    if (e.t === 'fire' && e.id === g.pid) m.stats.shots++;
+    else if ((e.t === 'hit' || e.t === 'shd') && e.by === g.pid) m.stats.hits++;
+    if ((e.t === 'hit' || e.t === 'shd') && e.id === g.pid) m.stats.taken += e.dmg;
+    if (e.t === 'dodge' && e.id === g.pid) add('dodge');
+    else if (e.t === 'mis' && e.id === g.pid) add('missile');
+    else if (e.t === 'cm' && e.id === g.pid) add('flare');
+    else if (e.t === 'bay' && e.id === g.pid) add('bay');
+    else if (e.t === 'order' && e.id === g.pid) add('order');
+    else if (e.t === 'boom' && e.by === g.pid && e.team === 1) add('kill');
+    else if (e.t === 'beam' && e.phase === 'charge') add('beamWarn');
+  }
+  if (cmd.tgt !== undefined) add('target');
+  if (p?.abOn) add('boost', dt);
+}
+
 function applyRules(g: Game, ev: SimEvent[]): void {
-  const w = g.world;
+  const w = g.world, m = g.mission;
   for (const e of ev) {
     if (e.t === 'boom') {
+      if (m) {
+        m.dead.push(e.name);
+        if (e.group) m.lost[e.group] = (m.lost[e.group] ?? 0) + 1;
+      }
       if (e.team === 1) {
         g.score += SHIPS[e.kind].pts;
+        if (m) m.kills++;
         const killer = w.ships.find((s) => s.id === e.by);
         if (e.by === g.pid) { if (Math.random() < 0.45) say(g, CONTROL, pick(['Good kill, Kestrel.', 'Confirmed kill. Keep it up.', 'Splash one for Kestrel.'])); }
-        else if (killer && killer.team === 0 && Math.random() < 0.6) say(g, killer.name, pick(['Splash one.', 'Got him.', 'That one is mine, Kestrel.', 'Scratch one raider.']));
-      } else if (e.id === g.pid) g.over = true;
-      else say(g, CONTROL, `${e.name} is down. Ejection confirmed, SAR is on the way.`);
-    } else if (e.t === 'mis' && e.tg === g.pid) say(g, 'Warning', 'Missile launch detected. Flares on X.');
-    else if (e.t === 'order' && e.id === g.pid) {
-      w.ships.filter((s) => s.team === 0 && s.ai).forEach((s, i) =>
-        say(g, s.name, e.o === 'attack' ? pick(['Copy, engaging your target.', 'On it.', 'Moving to attack.']) : pick(['Forming on your wing.', 'Copy, coming back.', 'On your wing, Kestrel.']), 0.3 + i * 0.7));
+        else if (killer && killer.team === 0 && killer.ai && !killer.route && Math.random() < 0.6) say(g, killer.name, pick(['Splash one.', 'Got him.', 'That one is mine, Kestrel.', 'Scratch one raider.']));
+      } else if (e.id === g.pid) {
+        g.over = true;
+        if (m && m.status === 'active') { m.status = 'lost'; m.endText = missionDef(g)!.losePlayerText; }
+      } else if (e.kind === 'wing') say(g, CONTROL, `${e.name} is down. Ejection confirmed, SAR is on the way.`);
+      else if (e.kind === 'freighter') say(g, e.name, 'Hull breach! We are breaking up!');
+    } else if (e.t === 'subDown' && e.by === g.pid) {
+      g.score += 250;
+      say(g, 'System', `${e.ship}: ${e.name.toLowerCase()} destroyed.`);
+    }
+    else if (e.t === 'mis' && e.tg === g.pid) say(g, 'Warning', 'Missile launch detected. Flares on X.');
+    else if (e.t === 'beam' && e.phase === 'charge') {
+      const tgt = w.ships.find((s) => s.subs?.some((x) => x.id === e.sub));
+      if (tgt && tgt.team === 1) say(g, 'Warning', `${tgt.name} is charging its beam. Watch for the red line.`);
+    } else if (e.t === 'bay' && e.id === g.pid) say(g, 'Halcyon deck', 'You are in the bay. Hold still, patching you up.');
+    else if (e.t === 'arrive') {
+      if (m && e.group) m.arrived[e.group] = (m.arrived[e.group] ?? 0) + 1;
+      g.score += 500;
+    } else if (e.t === 'order' && e.id === g.pid) {
+      w.ships.filter((s) => s.team === 0 && s.ai && !s.route && s.kind === 'wing').forEach((s, i) =>
+        say(g, s.name, pick(ORDER_REPLIES[e.o]), 0.3 + i * 0.7));
     }
   }
+}
+
+function runMission(g: Game): void {
+  const m = g.mission!, def = missionDef(g)!, w = g.world;
+  def.triggers.forEach((tr, i) => {
+    if (m.fired[i] || m.status !== 'active' || !check(tr.when, w, m, g.pid)) return;
+    m.fired[i] = true;
+    for (const a of tr.do) {
+      if (a.t === 'say') say(g, a.who, a.text, a.delay ?? 0);
+      else if (a.t === 'spawn') spawnGroup(w, def.groups[a.group] ?? []);
+      else if (a.t === 'objective') m.objectives[a.id] = a.state;
+      else if (a.t === 'nav') m.nav = a.x === undefined || a.y === undefined ? undefined : { x: a.x, y: a.y, r: a.r ?? 150, label: a.label ?? 'Nav' };
+      else if (a.t === 'flag') m.flags[a.name] = w.t;
+      else if (a.t === 'stage') { m.flags[a.name] = w.t; m.base = { ...m.count }; m.log.push({ name: a.name, t: w.t }); }
+      else if (a.t === 'win' || a.t === 'lose') {
+        m.status = a.t === 'win' ? 'won' : 'lost';
+        m.endText = a.text;
+        if (a.t === 'win') g.score += 1000;
+      }
+    }
+  });
+  if (m.status !== 'active') g.over = true;
 }
 
 /** One fixed step of the whole game. The player's command comes from input (or the network). */
@@ -115,7 +198,7 @@ export function tickGame(g: Game, playerCmd: Command, dt: number): SimEvent[] {
   const cmds: Record<number, Command> = {};
   if (p) {
     const cmd = { ...playerCmd };
-    if (cmd.tgt === undefined && !byId(w, p.tgt)) {
+    if (cmd.tgt === undefined && !byId(w, p.tgt) && !w.ships.some((s) => s.subs?.some((x) => x.id === p.tgt && x.hp > 0))) {
       const n = nearestHostile(w, p);
       if (n) cmd.tgt = n.id;
     }
@@ -123,8 +206,20 @@ export function tickGame(g: Game, playerCmd: Command, dt: number): SimEvent[] {
   }
   for (const s of w.ships) if (s.ai) cmds[s.id] = think(w, s, p, dt);
   const ev = step(w, cmds, dt);
+
+  // convoy ships that reach the end of their route jump out
+  for (const s of w.ships) {
+    if (s.group && s.route && followRoute(s).done) {
+      s.dead = true;
+      ev.push({ t: 'arrive', x: s.x, y: s.y, id: s.id, name: s.name, group: s.group });
+    }
+  }
+  w.ships = w.ships.filter((s) => !s.dead);
+
   applyRules(g, ev);
-  if (!g.over && !w.ships.some((s) => s.team === 1)) {
+  countActs(g, ev, playerCmd, dt);
+  if (g.mode === 'mission') runMission(g);
+  else if (!g.over && !w.ships.some((s) => s.team === 1)) {
     if (g.waveT <= 0) { g.waveT = 5; resupply(g); }
     else {
       g.waveT -= dt;

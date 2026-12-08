@@ -2,8 +2,31 @@
 // the same world can run in the browser, in a Web Worker or on a Node server.
 
 export type Team = 0 | 1;
-export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber';
-export type WingOrder = 'attack' | 'form';
+export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber' | 'destroyer' | 'carrier' | 'freighter';
+/** attack: free/my target; form: on my wing; disable: go for a capital's engines; turrets: strip its guns */
+export type WingOrder = 'attack' | 'form' | 'disable' | 'turrets';
+export type SubKind = 'engine' | 'turret' | 'beam' | 'shieldgen';
+
+/** A part of a capital ship that can be targeted and destroyed on its own. */
+export interface Subsystem {
+  /** unique across the world (shares the ship id counter), so it can be a target id */
+  id: number;
+  kind: SubKind;
+  name: string;
+  /** position in the ship's frame (nose +x) */
+  ox: number;
+  oy: number;
+  r: number;
+  hp: number;
+  max: number;
+  /** turret/beam aim, world radians */
+  a: number;
+  cd: number;
+  tgt: number;
+  /** beam state: 0 idle, 1 charging, 2 firing; stT = time left in that state */
+  st: number;
+  stT: number;
+}
 
 export interface Vec {
   x: number;
@@ -36,6 +59,10 @@ export interface Ship extends Body {
   gi: number;
   /** dodge cooldown (optional so older snapshots still load) */
   dcd?: number;
+  /** flying with phone handling this step (set from Command.agile) */
+  agile?: boolean;
+  /** training: the hull never drops below this (the ship can't be destroyed) */
+  minHull?: number;
   mis: number;
   cms: number;
   /** missile lock progress in seconds */
@@ -59,10 +86,30 @@ export interface Ship extends Body {
   jit: number;
   slot: number;
   dead?: boolean;
+  // capital ships, convoys, scripted movers (all optional so older snapshots load)
+  subs?: Subsystem[];
+  /** waypoints to follow, and the speed to do it at */
+  route?: [number, number][];
+  wp?: number;
+  routeSpeed?: number;
+  /** mission group, e.g. 'convoy' */
+  group?: string;
+  /** warship AI: which way it circles its target (+1/-1), seconds until it may switch, and its home point */
+  orbit?: number;
+  orbitT?: number;
+  home?: [number, number];
+  /** follow this mission group from behind (support ships like the carrier), at this distance */
+  trail?: string;
+  trailDist?: number;
+  /** inside a friendly carrier's repair bay this step */
+  inBay?: boolean;
 }
 
 export interface Shot extends Body {
-  k: 'b' | 'm';
+  /** b: gun bolt, m: missile, t: capital turret bolt */
+  k: 'b' | 'm' | 't';
+  /** how far it has flown over a capital hull (shots cross the deck a little before striking it) */
+  pen?: number;
   team: Team;
   /** owner id */
   o: number;
@@ -93,13 +140,15 @@ export interface Command {
   thrust?: number;
   strafe?: number;
   fire?: boolean;
+  /** gimballed guns: bolts angle toward the target's lead point if it's within GIMBAL.cone of the nose */
+  gimbal?: boolean;
+  /** phone handling: faster turning and harder acceleration (AGILE in tuning.ts) */
+  agile?: boolean;
   missile?: boolean;
   ab?: boolean;
   /** countermeasures */
   cm?: boolean;
   tgt?: number;
-  /** toggle flight assist */
-  ta?: boolean;
   /** power: 0 shields, 1 weapons, 2 engines, 3 balance */
   ets?: 0 | 1 | 2 | 3;
   order?: WingOrder;
@@ -109,12 +158,16 @@ export interface Command {
 
 export type SimEvent =
   | { t: 'fire'; x: number; y: number; id: number; team: Team }
-  | { t: 'hit' | 'shd'; x: number; y: number; id: number; dmg: number }
-  | { t: 'boom'; x: number; y: number; vx: number; vy: number; id: number; kind: ShipKind; team: Team; name: string; by: number }
+  | { t: 'hit' | 'shd'; x: number; y: number; id: number; dmg: number; by?: number }
+  | { t: 'boom'; x: number; y: number; vx: number; vy: number; a: number; id: number; kind: ShipKind; team: Team; name: string; by: number; group?: string }
   | { t: 'lock'; id: number }
   | { t: 'mis'; id: number; tg: number }
   | { t: 'cm'; x: number; y: number; id: number }
   | { t: 'pop'; x: number; y: number }
   | { t: 'order'; o: WingOrder; id: number }
   | { t: 'bump'; x: number; y: number; id: number; v: number }
-  | { t: 'dodge'; x: number; y: number; id: number; a: number };
+  | { t: 'dodge'; x: number; y: number; id: number; a: number }
+  | { t: 'subDown'; x: number; y: number; id: number; sub: number; kind: SubKind; name: string; ship: string; by: number }
+  | { t: 'beam'; id: number; sub: number; phase: 'charge' | 'fire' }
+  | { t: 'arrive'; x: number; y: number; id: number; name: string; group?: string }
+  | { t: 'bay'; id: number };

@@ -1,0 +1,179 @@
+// Capital ships: subsystems, damage routing, turrets, the beam cannon, hull collisions, repair bay.
+import { cl, lead, wrapA } from './math';
+import { BAY, BEAM, HULL_BUMP, SHIELDGEN, SHIPS, TURRET, type SubSpec } from './tuning';
+import { hitR, hullValue, isCapital, subAlive, subPos, targetOf } from './targets';
+import type { Ship, SimEvent, Subsystem, World } from './types';
+
+/** Damage to a ship's hull/shield. `at` is where it landed (for effects). */
+export function hurt(s: Ship, dmg: number, src: number, ev: SimEvent[], at?: { x: number; y: number }): void {
+  if (s.dead) return;
+  s.hitT = 0;
+  const absorbed = Math.min(s.shield, dmg);
+  s.shield -= absorbed;
+  const through = dmg - absorbed;
+  s.hull -= through;
+  if (s.minHull !== undefined) s.hull = Math.max(s.minHull, s.hull);
+  ev.push({ t: through > 0 ? 'hit' : 'shd', x: at?.x ?? s.x, y: at?.y ?? s.y, id: s.id, dmg, by: src });
+  if (s.hull <= 0) {
+    s.dead = true;
+    ev.push({ t: 'boom', x: s.x, y: s.y, vx: s.vx, vy: s.vy, a: s.a, id: s.id, kind: s.kind, team: s.team, name: s.name, by: src, group: s.group });
+  }
+}
+
+export function makeSubs(w: World, specs: SubSpec[] | undefined, a: number): Subsystem[] | undefined {
+  return specs?.map((p) => ({ id: w.nid++, kind: p.kind, name: p.name, ox: p.ox, oy: p.oy, r: p.r, hp: p.hp, max: p.hp, a, cd: 1 + (w.nid % 5) * 0.3, tgt: -1, st: 0, stT: 0 }));
+}
+
+export const hasLive = (s: Ship, kind: Subsystem['kind']): boolean => !!s.subs?.some((x) => x.kind === kind && subAlive(x));
+
+function damageSub(s: Ship, sub: Subsystem, dmg: number, src: number, ev: SimEvent[]): void {
+  const [x, y] = subPos(s, sub);
+  sub.hp -= dmg;
+  ev.push({ t: 'hit', x, y, id: s.id, dmg, by: src });
+  if (sub.hp <= 0) {
+    sub.hp = 0;
+    ev.push({ t: 'subDown', x, y, id: s.id, sub: sub.id, kind: sub.kind, name: sub.name, ship: s.name, by: src });
+  }
+}
+
+/** Route a hit at (x, y) on a capital: a live subsystem under it takes it, else the hull (reduced by a shield generator). */
+export function hitCapital(s: Ship, x: number, y: number, dmg: number, src: number, ev: SimEvent[]): void {
+  for (const sub of s.subs ?? []) {
+    if (!subAlive(sub)) continue;
+    const [sx, sy] = subPos(s, sub);
+    if ((sx - x) ** 2 + (sy - y) ** 2 < (sub.r + 4) ** 2) { damageSub(s, sub, dmg, src, ev); return; }
+  }
+  hurt(s, dmg * (hasLive(s, 'shieldgen') ? SHIELDGEN.factor : 1), src, ev, { x, y });
+}
+
+/** Push fighters out of capital hulls, with a bounce and some damage for hard hits. */
+export function collideHulls(w: World, ev: SimEvent[]): void {
+  const caps = w.ships.filter((s) => !s.dead && isCapital(s));
+  if (!caps.length) return;
+  for (const s of w.ships) {
+    if (s.dead || isCapital(s)) continue;
+    const r = SHIPS[s.kind].r;
+    for (const c of caps) {
+      if (Math.abs(s.x - c.x) > SHIPS[c.kind].r + r || Math.abs(s.y - c.y) > SHIPS[c.kind].r + r) continue;
+      const e = hullValue(c, s.x, s.y, r);
+      if (e >= 1) continue;
+      const k = SHIPS[c.kind], A = k.len! / 2 + r, B = k.wid! / 2 + r;
+      const cs = Math.cos(c.a), sn = Math.sin(c.a), dx = s.x - c.x, dy = s.y - c.y;
+      let lx = dx * cs + dy * sn, ly = -dx * sn + dy * cs;
+      const f = 1 / Math.sqrt(Math.max(e, 1e-6));
+      lx *= f; ly *= f;
+      s.x = c.x + lx * cs - ly * sn;
+      s.y = c.y + lx * sn + ly * cs;
+      let nx = lx / (A * A), ny = ly / (B * B);
+      const nl = Math.hypot(nx, ny) || 1;
+      nx /= nl; ny /= nl;
+      const wx = nx * cs - ny * sn, wy = nx * sn + ny * cs;
+      const vn = (s.vx - c.vx) * wx + (s.vy - c.vy) * wy;
+      if (vn < 0) {
+        s.vx -= (1 + HULL_BUMP.bounce) * vn * wx;
+        s.vy -= (1 + HULL_BUMP.bounce) * vn * wy;
+        ev.push({ t: 'bump', x: s.x, y: s.y, id: s.id, v: -vn });
+        if (-vn > HULL_BUMP.minDmgSpeed) hurt(s, -vn * HULL_BUMP.dmgPerSpeed, -1, ev);
+      }
+    }
+  }
+}
+
+/** Nearest hostile within range of a point. Capitals and haulers only when `big`. */
+function nearestHostileTo(w: World, team: number, x: number, y: number, range: number, big: boolean): Ship | undefined {
+  let best: Ship | undefined, bd = range;
+  for (const o of w.ships) {
+    if (o.dead || o.team === team || isCapital(o) !== big) continue;
+    const d = Math.hypot(o.x - x, o.y - y) - (big ? hitR(o) : 0);
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+
+/** Turrets and beam: automatic weapons on a capital ship. */
+export function runSystems(w: World, s: Ship, dt: number, ev: SimEvent[]): void {
+  for (const sub of s.subs ?? []) {
+    if (!subAlive(sub)) continue;
+    const [sx, sy] = subPos(s, sub);
+    sub.cd -= dt;
+    if (sub.kind === 'turret') {
+      let t = targetOf(w, sub.tgt);
+      if (!t || t.sub || Math.hypot(t.x - sx, t.y - sy) > TURRET.range) {
+        const n = nearestHostileTo(w, s.team, sx, sy, TURRET.range, false);
+        sub.tgt = n ? n.id : -1;
+        t = n ? targetOf(w, n.id) : undefined;
+      }
+      if (!t) continue;
+      const L = lead({ x: sx, y: sy, vx: s.vx, vy: s.vy }, t, TURRET.speed);
+      const want = Math.atan2(L.y - sy, L.x - sx);
+      sub.a += cl(wrapA(want - sub.a), -TURRET.turn * dt, TURRET.turn * dt);
+      if (sub.cd <= 0 && Math.abs(wrapA(want - sub.a)) < TURRET.cone) {
+        sub.cd = TURRET.cooldown;
+        const c = Math.cos(sub.a), n = Math.sin(sub.a);
+        w.shots.push({ k: 't', x: sx + c * sub.r, y: sy + n * sub.r, vx: s.vx + c * TURRET.speed, vy: s.vy + n * TURRET.speed, team: s.team, o: s.id, dmg: TURRET.dmg, life: TURRET.life, tg: -1 });
+        ev.push({ t: 'fire', x: sx, y: sy, id: s.id, team: s.team });
+      }
+    } else if (sub.kind === 'beam') {
+      runBeam(w, s, sub, sx, sy, dt, ev);
+    }
+  }
+}
+
+function runBeam(w: World, s: Ship, sub: Subsystem, sx: number, sy: number, dt: number, ev: SimEvent[]): void {
+  const t = targetOf(w, sub.tgt);
+  const track = (rate: number) => {
+    if (!t) return;
+    sub.a += cl(wrapA(Math.atan2(t.y - sy, t.x - sx) - sub.a), -rate * dt, rate * dt);
+  };
+  if (sub.st === 0) {
+    if (sub.cd > 0) return;
+    // prefer capitals and haulers, then fighters
+    const n = nearestHostileTo(w, s.team, sx, sy, BEAM.range, true) ?? nearestHostileTo(w, s.team, sx, sy, BEAM.range * 0.7, false);
+    if (!n) return;
+    sub.tgt = n.id;
+    sub.a = Math.atan2(n.y - sy, n.x - sx);
+    sub.st = 1;
+    sub.stT = BEAM.charge;
+    ev.push({ t: 'beam', id: s.id, sub: sub.id, phase: 'charge' });
+  } else if (sub.st === 1) {
+    track(BEAM.chargeTrack);
+    sub.stT -= dt;
+    if (sub.stT <= 0) { sub.st = 2; sub.stT = BEAM.fire; ev.push({ t: 'beam', id: s.id, sub: sub.id, phase: 'fire' }); }
+  } else {
+    track(BEAM.fireTrack);
+    const c = Math.cos(sub.a), n = Math.sin(sub.a);
+    for (const o of w.ships) {
+      if (o.dead || o.team === s.team) continue;
+      // distance from the ship to the beam segment
+      const px = o.x - sx, py = o.y - sy, along = cl(px * c + py * n, 0, BEAM.range);
+      const d = Math.hypot(px - c * along, py - n * along);
+      if (d < hitR(o) + BEAM.width / 2) hurt(o, BEAM.dps * dt, s.id, ev, { x: sx + c * along, y: sy + n * along });
+    }
+    sub.stT -= dt;
+    if (sub.stT <= 0) { sub.st = 0; sub.cd = BEAM.cooldown; }
+  }
+}
+
+/** World position of a carrier's repair bay. */
+export const bayPos = (c: Ship): [number, number] => subPos(c, BAY);
+
+/** Friendly fighters slowed inside a carrier's bay get repaired and rearmed. */
+export function runBay(w: World, c: Ship, dt: number, ev: SimEvent[]): void {
+  const [bx, by] = bayPos(c);
+  for (const s of w.ships) {
+    if (s.dead || s.team !== c.team || isCapital(s)) continue;
+    const inside = Math.hypot(s.x - bx, s.y - by) < BAY.r && Math.hypot(s.vx - c.vx, s.vy - c.vy) < BAY.maxRelSpeed;
+    if (inside && !s.inBay) ev.push({ t: 'bay', id: s.id });
+    s.inBay = inside;
+    if (!inside) continue;
+    const k = SHIPS[s.kind];
+    s.hull = Math.min(k.hull, s.hull + BAY.hull * dt);
+    s.shield = Math.min(k.shield, s.shield + BAY.shield * dt);
+    s.ab = Math.min(100, s.ab + 30 * dt);
+    // rearm one missile and one flare every few seconds, timed off world time so it stays deterministic
+    if (Math.floor(w.t / BAY.rearmEvery) !== Math.floor((w.t - dt) / BAY.rearmEvery)) {
+      s.mis = Math.min(k.mis, s.mis + 1);
+      s.cms = Math.min(k.cms, s.cms + 1);
+    }
+  }
+}

@@ -1,0 +1,266 @@
+// Detailed ship hulls, painted once per (kind, livery) into an offscreen canvas and reused every frame.
+// Everything here is procedural and deterministic (seeded per ship kind), so a ship always looks the same.
+// Live parts (engine flames, turrets, beam glow, damage) are drawn on top by scene.ts.
+import { SHIPS } from '../sim/tuning';
+import type { ShipKind } from '../sim/types';
+
+export type Livery = 'player' | 'wing' | 'enemy' | 'friendlyCapital' | 'hauler';
+
+export interface Sprite {
+  img: HTMLCanvasElement;
+  /** half extents in ship units (path coordinates) */
+  ex: number;
+  ey: number;
+}
+
+interface Palette {
+  hi: string; mid: string; lo: string;
+  edge: string; trim: string; accent: string; window: string; canopy: string;
+}
+
+const PALETTES: Record<Livery, Palette> = {
+  player: { hi: '#ffffff', mid: '#c3cdd8', lo: '#46505e', edge: '#ffd27a', trim: '#ffb54a', accent: '#2a3240', window: '#ffe2a0', canopy: '#ffcf70' },
+  wing: { hi: '#c4d2de', mid: '#6d7f92', lo: '#1c2633', edge: '#3fe0c0', trim: '#3fe0c0', accent: '#16202c', window: '#bff8ff', canopy: '#d4f8ff' },
+  enemy: { hi: '#9c6e68', mid: '#4a2a2e', lo: '#160a0e', edge: '#ff5a46', trim: '#ff7a3a', accent: '#120709', window: '#ffb070', canopy: '#ffb09f' },
+  friendlyCapital: { hi: '#b8c6d4', mid: '#5c6c7e', lo: '#18202c', edge: '#3fe0c0', trim: '#ffd27a', accent: '#121a24', window: '#ffe8b0', canopy: '#d4f8ff' },
+  hauler: { hi: '#c2b494', mid: '#6c624e', lo: '#221d16', edge: '#3fe0c0', trim: '#e8a040', accent: '#1a1610', window: '#ffe0a0', canopy: '#d4f8ff' },
+};
+
+const cache = new Map<string, Sprite>();
+
+/** Small seeded RNG so each kind gets the same greebles every time. */
+function rng(seed: number): () => number {
+  let s = seed % 2147483647 || 1;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+function extents(path: string): [number, number] {
+  const n = path.match(/-?\d+(\.\d+)?/g)!.map(Number);
+  let ex = 0, ey = 0;
+  for (let i = 0; i + 1 < n.length; i += 2) { ex = Math.max(ex, Math.abs(n[i])); ey = Math.max(ey, Math.abs(n[i + 1])); }
+  return [ex, ey];
+}
+
+export function shipSprite(kind: ShipKind, livery: Livery): Sprite {
+  const key = kind + ':' + livery;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const k = SHIPS[kind], capital = k.len !== undefined;
+  const [ex0, ey0] = extents(k.path);
+  const pad = capital ? 6 : 2, ex = ex0 + pad, ey = ey0 + pad;
+  // pixels per ship unit: fighters are tiny in units, so oversample them hard
+  const res = capital ? (kind === 'freighter' ? 3 : 1.6) : 6;
+  const img = document.createElement('canvas');
+  img.width = Math.ceil(ex * 2 * res);
+  img.height = Math.ceil(ey * 2 * res);
+  const ctx = img.getContext('2d')!;
+  ctx.scale(res, res);
+  ctx.translate(ex, ey);
+  const path = new Path2D(k.path), P = PALETTES[livery], u = 1 / res; // u = one pixel in ship units
+  const rand = rng(kind.length * 7919 + livery.length * 104729 + 17);
+
+  // 1. base hull: lit from the spine outward, darker toward the edges and stern
+  ctx.save();
+  ctx.clip(path);
+  let g = ctx.createLinearGradient(0, -ey0, 0, ey0);
+  g.addColorStop(0, P.mid); g.addColorStop(0.42, P.hi); g.addColorStop(0.58, P.mid); g.addColorStop(1, P.lo);
+  ctx.fillStyle = g;
+  ctx.fillRect(-ex, -ey, ex * 2, ey * 2);
+  g = ctx.createLinearGradient(-ex0, 0, ex0, 0);
+  g.addColorStop(0, 'rgba(0,0,0,.35)'); g.addColorStop(0.35, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(255,255,255,.08)');
+  ctx.fillStyle = g;
+  ctx.fillRect(-ex, -ey, ex * 2, ey * 2);
+
+  if (capital) paintCapital(ctx, kind, P, ex0, ey0, u, rand);
+  else paintFighter(ctx, kind, livery, P, ex0, ey0, u, rand);
+
+  // 2. bevel: dark inner edge, then a thin light rim on the top side
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,.55)';
+  ctx.lineWidth = (capital ? 10 : 2.4);
+  ctx.stroke(path);
+  ctx.restore();
+  // 3. outline in team colour
+  ctx.strokeStyle = P.edge;
+  ctx.lineWidth = capital ? 2.2 : livery === 'player' ? 1.3 : 0.9;
+  ctx.stroke(path);
+  const sprite = { img, ex, ey };
+  cache.set(key, sprite);
+  return sprite;
+}
+
+function paintFighter(ctx: CanvasRenderingContext2D, kind: ShipKind, livery: Livery, P: Palette, ex: number, ey: number, u: number, rand: () => number): void {
+  // panel lines: a spine, wing roots, and a few seams
+  ctx.strokeStyle = 'rgba(0,0,0,.35)';
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(ex * 0.85, 0); ctx.lineTo(-ex * 0.75, 0);
+  for (const s of [-1, 1]) {
+    ctx.moveTo(ex * 0.25, s * ey * 0.18); ctx.lineTo(-ex * 0.55, s * ey * 0.22);
+    ctx.moveTo(-ex * 0.05, s * ey * 0.22); ctx.lineTo(-ex * 0.35, s * ey * 0.85);
+    ctx.moveTo(-ex * 0.3, s * ey * 0.25); ctx.lineTo(-ex * 0.6, s * ey * 0.8);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.22)';
+  ctx.lineWidth = 0.35;
+  ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const x = ex * (0.5 - i * 0.28);
+    ctx.moveTo(x, -ey * 0.16); ctx.lineTo(x, ey * 0.16);
+  }
+  ctx.stroke();
+  // small surface details: hatches and vents
+  for (let i = 0; i < 8; i++) {
+    const x = (rand() - 0.6) * ex * 1.2, y = (rand() - 0.5) * ey * 1.1, w = 1 + rand() * 2.2, h = 0.6 + rand() * 1.2;
+    ctx.fillStyle = rand() < 0.5 ? 'rgba(0,0,0,.28)' : 'rgba(255,255,255,.16)';
+    ctx.fillRect(x, y, w, h);
+  }
+  // livery: stripes and nose
+  ctx.fillStyle = P.accent;
+  ctx.globalAlpha = 0.75;
+  ctx.beginPath(); ctx.moveTo(ex, 0); ctx.lineTo(ex * 0.72, -ey * 0.1); ctx.lineTo(ex * 0.72, ey * 0.1); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = P.trim;
+  if (livery === 'player') {
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (const s of [-1, 1]) { ctx.moveTo(-ex * 0.2, s * ey * 0.4); ctx.lineTo(-ex * 0.48, s * ey * 0.86); }
+    ctx.stroke();
+    ctx.lineWidth = 0.7;
+    ctx.beginPath(); ctx.moveTo(ex * 0.55, -ey * 0.12); ctx.lineTo(ex * 0.1, -ey * 0.12); ctx.moveTo(ex * 0.55, ey * 0.12); ctx.lineTo(ex * 0.1, ey * 0.12); ctx.stroke();
+  } else if (livery === 'enemy') {
+    // hazard chevrons on the wings
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) {
+      const x = -ex * (0.15 + i * 0.2);
+      ctx.moveTo(x, s * ey * 0.35); ctx.lineTo(x - ex * 0.08, s * ey * 0.6);
+    }
+    ctx.stroke();
+  } else {
+    ctx.lineWidth = 0.8;
+    ctx.beginPath(); for (const s of [-1, 1]) { ctx.moveTo(-ex * 0.1, s * ey * 0.5); ctx.lineTo(-ex * 0.3, s * ey * 0.75); } ctx.stroke();
+  }
+  // engine nozzles at the stern
+  ctx.fillStyle = '#0b0f16';
+  const nz = kind === 'bomber' ? [-0.25, 0.25] : [-0.12, 0.12];
+  for (const y of nz) ctx.fillRect(-ex * 0.98, y * ey * 2 - 1.2, 3, 2.4);
+  // canopy with a glint
+  const cx = ex * 0.3, cw = ex * 0.22, ch = Math.max(1.6, ey * 0.11);
+  const cg = ctx.createLinearGradient(cx - cw, -ch, cx + cw, ch);
+  cg.addColorStop(0, '#0c1420'); cg.addColorStop(0.55, P.canopy); cg.addColorStop(1, '#0c1420');
+  ctx.fillStyle = cg;
+  ctx.beginPath(); ctx.ellipse(cx, 0, cw, ch, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.beginPath(); ctx.ellipse(cx + cw * 0.35, -ch * 0.35, cw * 0.25, ch * 0.22, -0.3, 0, Math.PI * 2); ctx.fill();
+  // nav lights on the wing tips (red port, green starboard)
+  ctx.fillStyle = '#ff4040'; ctx.fillRect(-ex * 0.45, -ey * 0.95, 1.2, 1.2);
+  ctx.fillStyle = '#40ff90'; ctx.fillRect(-ex * 0.45, ey * 0.95 - 1.2, 1.2, 1.2);
+  void u;
+}
+
+function paintCapital(ctx: CanvasRenderingContext2D, kind: ShipKind, P: Palette, ex: number, ey: number, u: number, rand: () => number): void {
+  // armour plates: a grid of slightly different tones so the hull reads as built, not flat
+  const pw = kind === 'freighter' ? 22 : 34, ph = kind === 'freighter' ? 14 : 22;
+  for (let x = -ex; x < ex; x += pw) {
+    for (let y = -ey; y < ey; y += ph) {
+      const t = rand();
+      ctx.fillStyle = t < 0.33 ? 'rgba(255,255,255,.05)' : t < 0.66 ? 'rgba(0,0,0,.08)' : 'rgba(0,0,0,0)';
+      ctx.fillRect(x + (Math.floor(y / ph) % 2) * pw * 0.5, y, pw, ph);
+    }
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,.35)';
+  ctx.lineWidth = 1.2 * u * 1.6;
+  ctx.beginPath();
+  for (let y = -ey; y < ey; y += ph) { ctx.moveTo(-ex, y); ctx.lineTo(ex, y); }
+  for (let x = -ex; x < ex; x += pw) for (let y = -ey; y < ey; y += ph) { const ox = x + (Math.floor(y / ph) % 2) * pw * 0.5; ctx.moveTo(ox, y); ctx.lineTo(ox, y + ph); }
+  ctx.stroke();
+
+  // raised spine running bow to stern
+  const sg = ctx.createLinearGradient(0, -ey * 0.16, 0, ey * 0.16);
+  sg.addColorStop(0, 'rgba(0,0,0,.25)'); sg.addColorStop(0.5, 'rgba(255,255,255,.14)'); sg.addColorStop(1, 'rgba(0,0,0,.35)');
+  ctx.fillStyle = sg;
+  ctx.fillRect(-ex * 0.92, -ey * 0.14, ex * 1.75, ey * 0.28);
+
+  if (kind === 'carrier') {
+    // flight deck: dark runway, centre line, edge lights, numbers
+    ctx.fillStyle = 'rgba(8,12,18,.85)';
+    ctx.fillRect(-ex, -ey * 0.2, ex * 1.72, ey * 0.4);
+    ctx.strokeStyle = 'rgba(255,210,120,.7)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([26, 20]);
+    ctx.beginPath(); ctx.moveTo(-ex, 0); ctx.lineTo(ex * 0.6, 0); ctx.stroke();
+    ctx.setLineDash([]);
+    for (let x = -ex + 10; x < ex * 0.7; x += 30) for (const s of [-1, 1]) {
+      ctx.fillStyle = s < 0 ? 'rgba(120,255,220,.9)' : 'rgba(255,220,140,.9)';
+      ctx.fillRect(x, s * ey * 0.2 - 2, 4, 4);
+    }
+    ctx.save();
+    ctx.translate(ex * 0.55, 0);
+    ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.font = `700 ${ey * 0.24}px "Chakra Petch", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('04', 0, 0);
+    ctx.restore();
+    // island (bridge tower) off to one side
+    ctx.fillStyle = P.lo;
+    ctx.fillRect(-ex * 0.1, -ey * 0.62, ex * 0.32, ey * 0.24);
+    ctx.fillStyle = P.mid;
+    ctx.fillRect(-ex * 0.06, -ey * 0.6, ex * 0.24, ey * 0.12);
+  }
+  if (kind === 'destroyer') {
+    // armoured prow plates with warning chevrons, and a dorsal weapons ridge
+    ctx.fillStyle = 'rgba(0,0,0,.3)';
+    ctx.beginPath(); ctx.moveTo(ex, 0); ctx.lineTo(ex * 0.62, -ey * 0.5); ctx.lineTo(ex * 0.5, -ey * 0.5); ctx.lineTo(ex * 0.5, ey * 0.5); ctx.lineTo(ex * 0.62, ey * 0.5); ctx.fill();
+    ctx.strokeStyle = P.trim;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) { const x = ex * (0.3 - i * 0.07); ctx.moveTo(x, -ey * 0.75); ctx.lineTo(x - ex * 0.04, -ey * 0.55); ctx.moveTo(x, ey * 0.75); ctx.lineTo(x - ex * 0.04, ey * 0.55); }
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.font = `700 ${ey * 0.28}px "Chakra Petch", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.save(); ctx.translate(-ex * 0.5, 0); ctx.rotate(Math.PI / 2); ctx.fillText('CF-11', 0, 0); ctx.restore();
+  }
+  if (kind === 'freighter') {
+    // ore containers in two rows, each with ribs and a rust tint
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
+      const x = -ex * 0.72 + i * ex * 0.3, y = s > 0 ? ey * 0.08 : -ey * 0.72, w = ex * 0.26, h = ey * 0.64;
+      const hue = [`rgba(200,140,70,.9)`, `rgba(170,110,60,.9)`, `rgba(120,140,150,.9)`][Math.floor(rand() * 3)];
+      ctx.fillStyle = hue;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = 'rgba(0,0,0,.4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); for (let r = 1; r < 4; r++) { ctx.moveTo(x + (w * r) / 4, y); ctx.lineTo(x + (w * r) / 4, y + h); } ctx.stroke();
+      ctx.strokeRect(x, y, w, h);
+    }
+    // cab at the bow
+    ctx.fillStyle = P.mid;
+    ctx.fillRect(ex * 0.55, -ey * 0.35, ex * 0.25, ey * 0.7);
+    ctx.fillStyle = P.window;
+    for (let i = 0; i < 4; i++) ctx.fillRect(ex * 0.74, -ey * 0.28 + i * ey * 0.16, 2.5, ey * 0.09);
+  }
+
+  // greebles: vents, antennas, hatches scattered along the hull
+  const nG = kind === 'freighter' ? 18 : 70;
+  for (let i = 0; i < nG; i++) {
+    const x = (rand() * 2 - 1) * ex * 0.9, y = (rand() * 2 - 1) * ey * 0.85, w = 4 + rand() * 12, h = 3 + rand() * 7;
+    ctx.fillStyle = rand() < 0.55 ? 'rgba(0,0,0,.32)' : 'rgba(255,255,255,.12)';
+    ctx.fillRect(x, y, w, h);
+  }
+  // lit windows along both flanks
+  ctx.fillStyle = P.window;
+  const step = kind === 'freighter' ? 9 : 7;
+  for (let x = -ex * 0.85; x < ex * 0.8; x += step) for (const s of [-1, 1]) {
+    if (rand() < 0.35) continue;
+    ctx.globalAlpha = 0.5 + rand() * 0.5;
+    ctx.fillRect(x, s * ey * 0.82 - 1, 3, 2);
+  }
+  ctx.globalAlpha = 1;
+  // stern engine housings
+  ctx.fillStyle = '#0a0e14';
+  for (const y of kind === 'freighter' ? [0] : [-0.32, 0, 0.32]) ctx.fillRect(-ex * 0.995, y * ey - ey * 0.1, ex * 0.06, ey * 0.2);
+}

@@ -1,0 +1,64 @@
+// A target is either a whole ship or one subsystem of a capital ship. Everything that aims
+// (locks, missiles, AI, HUD) goes through here, so subsystems are first-class targets.
+import { dist } from './math';
+import { SHIPS } from './tuning';
+import type { Ship, Subsystem, Team, World } from './types';
+
+export interface Target {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  team: Team;
+  /** radius to aim/hit against */
+  r: number;
+  ship: Ship;
+  sub?: Subsystem;
+}
+
+export const isCapital = (s: Ship): boolean => SHIPS[s.kind].len !== undefined;
+
+/** Radius for "is it near this ship" checks: half-width for capitals, else the fighter radius. */
+export const hitR = (s: Ship): number => SHIPS[s.kind].wid !== undefined ? SHIPS[s.kind].wid! / 2 : SHIPS[s.kind].r;
+
+export function subPos(s: Ship, sub: { ox: number; oy: number }): [number, number] {
+  const c = Math.cos(s.a), n = Math.sin(s.a);
+  return [s.x + c * sub.ox - n * sub.oy, s.y + n * sub.ox + c * sub.oy];
+}
+
+export const subAlive = (sub: Subsystem): boolean => sub.hp > 0;
+
+export function targetOf(w: World, id: number): Target | undefined {
+  if (id < 0) return undefined;
+  for (const s of w.ships) {
+    if (s.dead) continue;
+    if (s.id === id) return { id, x: s.x, y: s.y, vx: s.vx, vy: s.vy, team: s.team, r: hitR(s), ship: s };
+    if (s.subs) for (const sub of s.subs) {
+      if (sub.id === id && subAlive(sub)) {
+        const [x, y] = subPos(s, sub);
+        return { id, x, y, vx: s.vx, vy: s.vy, team: s.team, r: sub.r, ship: s, sub };
+      }
+    }
+  }
+  return undefined;
+}
+
+/** Hostile targets for cycling: ships nearest first, each capital followed by its live subsystems. */
+export function hostileTargets(w: World, from: Ship): number[] {
+  const ships = w.ships.filter((s) => s.team !== from.team && !s.dead).sort((a, b) => dist(a, from) - dist(b, from));
+  const out: number[] = [];
+  for (const s of ships) {
+    out.push(s.id);
+    if (s.subs) for (const sub of s.subs) if (subAlive(sub)) out.push(sub.id);
+  }
+  return out;
+}
+
+/** Ellipse value of a point against a capital hull: < 1 is inside. `pad` grows the ellipse. */
+export function hullValue(s: Ship, x: number, y: number, pad = 0): number {
+  const k = SHIPS[s.kind], a = k.len! / 2 + pad, b = k.wid! / 2 + pad;
+  const dx = x - s.x, dy = y - s.y, c = Math.cos(s.a), n = Math.sin(s.a);
+  const lx = dx * c + dy * n, ly = -dx * n + dy * c;
+  return (lx * lx) / (a * a) + (ly * ly) / (b * b);
+}
