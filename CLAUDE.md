@@ -51,8 +51,9 @@ src/ui/prompts.ts     {dodge}-style control names in mission text, per device (k
 src/input/assist.ts   phone assists (auto-target, auto-fire, one-tap missile, auto-flares)
 src/input/        devices.ts (keyboard, mouse, touch, DualSense polling), command.ts (devices -> Command)
 src/render/       view.ts (canvas + camera), scene.ts (space, planet, ships, thrusters, shots, predicted path),
-                  fx.ts (cosmetic particles from SimEvents), hud.ts (comms, target, status, power, radar), draw.ts
-src/audio/sound.ts  synthesised sound from SimEvents
+                  fx.ts (cosmetic particles from SimEvents), parts.ts (capital subsystems), hud.ts (comms, target, status, power, radar), draw.ts
+src/audio/sound.ts  synthesised sound from SimEvents; radio.ts (voice-over radio chain), voiceKey.ts
+public/voice/      recorded instructor lines (scripts/voice.py, Kokoro); tests/voice.test.ts keeps them in step
 src/ui/overlay.ts   start / pause / game-over cards and the controls list
 src/main.ts       boot, fixed 60 Hz loop, input -> tickGame -> fx/sound/render; claude hot snapshot; ?shot hook
 tests/            flight.test.ts (feel), game.test.ts (determinism, locks, waves, formation), capital.test.ts

@@ -1,5 +1,5 @@
 // Packs dist/ into one self-contained HTML file (dist-single/index.html) for publishing as an artifact.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,6 +12,13 @@ html = html.replace(/<script type="module" crossorigin src="\.\/([^"]+)"><\/scri
   return `<script type="module">${js}</script>`;
 });
 html = html.replace(/<link rel="stylesheet" crossorigin href="\.\/([^"]+)">/g, (_, href) => `<style>${readFileSync(join(dist, href), 'utf8')}</style>`);
+
+// voice-over recordings: embedded as base64 (the single file has no folder to fetch them from)
+const vdir = join(dist, 'voice');
+if (existsSync(vdir)) {
+  const voice = Object.fromEntries(readdirSync(vdir).filter((f) => f.endsWith('.m4a')).map((f) => [f.slice(0, -4), readFileSync(join(vdir, f)).toString('base64')]));
+  html = html.replace('<script type="module">', `<script>window.__DRIFTLINE_VOICE=${JSON.stringify(voice)}</script><script type="module">`);
+}
 
 if (/src="\.\/assets|href="\.\/assets/.test(html)) throw new Error('inline.mjs: an asset reference was left un-inlined');
 mkdirSync(join(root, 'dist-single'), { recursive: true });

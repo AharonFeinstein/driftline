@@ -11,14 +11,16 @@ import { STEP } from './sim/step';
 import { hitCapital } from './sim/capital';
 import type { Command, Ship, SimEvent } from './sim/types';
 import { Fx } from './render/fx';
+import { notePartHits } from './render/parts';
 import { beamThreat, drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
 import { clearScars, drawBays, drawBeams, drawGate, drawDust, drawPlanet, drawPrediction, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
 import { CAPITAL_FRAME, createView, toScreen, updateCamera } from './render/view';
 import { GUN, SHIPS } from './sim/tuning';
 import { Sound } from './audio/sound';
+import { VOICED } from './audio/voiceKey';
 import { type Brief, Overlay, type TrainingReport } from './ui/overlay';
 import { MISSION_LIST } from './game/missions';
-import { deviceOf, prompt } from './ui/prompts';
+import { deviceOf, hintLabel, prompt } from './ui/prompts';
 
 declare global {
   interface Window {
@@ -182,11 +184,62 @@ function buzz(ev: SimEvent[]): void {
 }
 
 /** Show/hide and pulse the context buttons. */
+/** The tutorial's current hint: a short flash wins over the step's own; with progress if it counts something. */
+function tutorialHint(): { ctl: string; n?: number; done?: number } | undefined {
+  const m = game.mission;
+  if (!m || game.over || !started) return undefined;
+  if (m.flash && game.world.t < m.flash.until) return { ctl: m.flash.ctl };
+  if (!m.hint) return undefined;
+  const { ctl, n, act } = m.hint;
+  return { ctl, n, done: act ? (m.count[act] ?? 0) - (m.base[act] ?? 0) : undefined };
+}
+
+/** Phone buttons the hints point at. Stick controls light up the Move stick instead (drawSticks). */
+const HINT_BUTTONS: Record<string, string[]> = {
+  fire: ['#pad .fire'], strafe: ['#pad .fire'], missile: ['#pad .mis'], boost: ['#pad [data-k="ShiftLeft"]'],
+  dodge: ['#bDodge'], flare: ['#bFlare'], target: ['#pad [data-t="KeyT"]'],
+  attack: ['#pad [data-menu="wing"]', '#wing [data-t="KeyC"]'], turrets: ['#pad [data-menu="wing"]', '#wing [data-t="KeyG"]'],
+};
+const STICK_HINTS = new Set(['move', 'aim', 'brake']);
+
+/** A pulsing key label under the player's ship: what to press for this step, and progress. */
+function drawHint(p: Ship): void {
+  const h = tutorialHint();
+  const lab = h && hintLabel(h.ctl, device());
+  if (!h || !lab) return;
+  const ctx = view.ctx, [sx, sy] = toScreen(view, p.x, p.y);
+  const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 180);
+  const prog = h.n ? `  ${Math.min(h.done ?? 0, h.n)} / ${h.n}` : '';
+  ctx.save();
+  ctx.font = '700 15px "Chakra Petch", sans-serif';
+  const kw = ctx.measureText(lab.key).width + 18;
+  ctx.font = '600 14px "Chakra Petch", sans-serif';
+  const tw = ctx.measureText(lab.what + prog).width;
+  const W = kw + tw + 18, x = sx - W / 2, y = sy + 54;
+  ctx.fillStyle = 'rgba(8,14,26,.78)';
+  ctx.strokeStyle = `rgba(255,190,90,${0.35 + 0.6 * pulse})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(x, y, W, 30, 8); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = `rgba(255,190,90,${0.25 + 0.35 * pulse})`;
+  ctx.beginPath(); ctx.roundRect(x + 5, y + 5, kw, 20, 5); ctx.fill();
+  ctx.fillStyle = '#fff6e6'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.font = '700 15px "Chakra Petch", sans-serif';
+  ctx.fillText(lab.key, x + 14, y + 15.5);
+  ctx.font = '600 14px "Chakra Petch", sans-serif';
+  ctx.fillStyle = '#e8eef6';
+  ctx.fillText(lab.what + prog, x + kw + 12, y + 15.5);
+  ctx.restore();
+}
+
 function contextButtons(): void {
   if (!view.touch) return;
+  const h = tutorialHint();
+  const want = new Set(h ? HINT_BUTTONS[h.ctl] ?? [] : []);
+  for (const sel of Object.values(HINT_BUTTONS).flat()) for (const b of document.querySelectorAll(sel)) b.classList.toggle('hint', want.has(sel));
+  if (h?.ctl === 'flare') el('bFlare').classList.remove('hide');
   const p = player(game), w = game.world;
   const inbound = !!p && w.shots.some((m) => m.k === 'm' && m.tg === game.pid);
-  el('bFlare').classList.toggle('hide', !inbound);
+  el('bFlare').classList.toggle('hide', !inbound && h?.ctl !== 'flare');
   el('bDodge').classList.toggle('pulse', !!p && beamThreat(game, p) > 0);
   document.querySelector('#pad .mis')?.classList.toggle('armed', helper.armed > 0);
 }
@@ -195,9 +248,11 @@ function contextButtons(): void {
 function drawSticks(): void {
   if (!view.touch || !started || game.over) return;
   const ctx = view.ctx;
+  const h = tutorialHint(), lit = !!h && STICK_HINTS.has(h.ctl);
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
   const one = (st: typeof touch.mv, hx: number, hy: number, label: string) => {
     const ox = st ? st.ox : hx, oy = st ? st.oy : hy;
-    ctx.strokeStyle = st ? 'rgba(216,230,240,.35)' : 'rgba(216,230,240,.12)';
+    ctx.strokeStyle = lit ? `rgba(255,190,90,${0.4 + 0.5 * pulse})` : st ? 'rgba(216,230,240,.35)' : 'rgba(216,230,240,.12)';
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(ox, oy, STICK_R, 0, Math.PI * 2); ctx.stroke();
     let kx = ox, ky = oy;
@@ -239,6 +294,7 @@ function tick(): void {
   lastCmd = { ...cmd, dodge: undefined };
   const ev = tickGame(game, cmd, STEP);
   fx.fromEvents(ev, game.pid, view, game.world);
+  notePartHits(ev, game.world);
   sound.fromEvents(ev, game.world, game.pid);
   if (touch.active) {
     for (const e of ev) if (e.t === 'mis' && e.id === game.pid) helper.armed = 0;
@@ -269,8 +325,19 @@ function frame(now: number): void {
     fx.emit(game.world, game.pid);
   }
   render(now, dt);
+  if (running) speakComms();
   sound.update(game.world, game.pid, running);
   requestAnimationFrame(frame);
+}
+
+/** Instructor lines go out over the radio once each, when they appear on screen. */
+const heard = new WeakSet<object>();
+function speakComms(): void {
+  for (const m of game.comms) {
+    if (heard.has(m) || game.world.t < m.t) continue;
+    heard.add(m);
+    if (VOICED.has(m.who) && game.world.t - m.t < 2) sound.voice(prompt(m.text, device()));
+  }
 }
 
 /** Nearest hostile warship (not haulers) within framing range, for the camera to keep in view. */
@@ -308,7 +375,7 @@ function render(now: number, dt: number): void {
   drawBeams(view, w);
   fx.draw(view, running ? dt : 0);
   drawVignette(view);
-  if (p) { drawMarkers(view, game, p); drawHUD(view, game, p, inputMode(scheme)); }
+  if (p) { drawMarkers(view, game, p); drawHUD(view, game, p, inputMode(scheme)); drawHint(p); }
   drawSticks();
   contextButtons();
   const aimOn = running && scheme === 'simple' && ptr.on && !pad.active;
@@ -316,6 +383,7 @@ function render(now: number, dt: number): void {
   if (aimOn) drawCrosshair(view.ctx, ptr.x, ptr.y);
 }
 
+let voiceProbe = '';
 // Screenshot/test hook, only with ?shot in the URL (scripts/shot.mjs). Never on in normal play.
 if (new URLSearchParams(location.search).has('shot')) {
   const w = window as unknown as Record<string, unknown>;
@@ -341,10 +409,12 @@ if (new URLSearchParams(location.search).has('shot')) {
     /** move the player (screenshots of a specific spot) */
     place(x: number, y: number, a = 0) { const p = player(game); if (p) { p.x = x; p.y = y; p.a = a; p.vx = p.vy = 0; } },
     skirmish() { game = newGame('skirmish', 42); },
+    mission(id: string) { missionId = id; game = newGame('mission', 42, id); },
     /** batter a ship for damage screenshots: drop its hull to `frac` in steps, wreck `parts` subsystems */
-    batter(name: string, frac: number, parts = 0) {
+    batter(name: string, frac: number, parts = 0, partHp = 1) {
       const s = game.world.ships.find((o) => o.name === name);
       if (!s) return;
+      for (const sub of s.subs ?? []) sub.hp = sub.max * partHp; // wear every part down (damage looks)
       for (let f = s.hull / SHIPS[s.kind].hull; f > frac; f -= 0.02) { s.hull = SHIPS[s.kind].hull * Math.max(frac, f - 0.02); fx.emit(game.world, game.pid); }
       const ev: SimEvent[] = [];
       for (const sub of (s.subs ?? []).filter((x) => x.kind === 'turret').slice(0, parts)) {
@@ -365,9 +435,10 @@ if (new URLSearchParams(location.search).has('shot')) {
         sound.fromEvents(ev, game.world, game.pid);
         sound.update(game.world, game.pid, true);
       }
+      sound.voiceProbe('Welcome to flight school, Kestrel. W A S D to fly. Head for the blue marker.').then((r) => { voiceProbe = r; }, (e) => { voiceProbe = 'error ' + e; });
       return JSON.stringify({ audio: sound.ac?.state ?? 'none', missiles: game.world.shots.filter((m) => m.k === 'm').length });
     },
-    info: () => JSON.stringify({ t: +game.world.t.toFixed(2), mode: game.mode, mission: game.mission?.status, wave: game.wave, score: game.score, over: game.over, ships: game.world.ships.map((s) => `${s.name}:${Math.round(s.hull)}`) }),
+    info: () => JSON.stringify({ voice: voiceProbe, t: +game.world.t.toFixed(2), mode: game.mode, mission: game.mission?.status, wave: game.wave, score: game.score, over: game.over, ships: game.world.ships.map((s) => `${s.name}:${Math.round(s.hull)}`) }),
   };
 }
 

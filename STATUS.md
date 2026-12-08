@@ -170,6 +170,40 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   Vibration on hits/kills (Android only).
 - **Look and sound**: glow sprites, smoke, flashes, vignette; filtered-noise synth sound.
 
+- **Tutorial hints** (owner: "make tutorial more intuitive, flashing dodge button"): mission action
+  `hint {ctl, n?, act?, secs?}` (state `m.hint`, short `m.flash`); every training step names its control.
+  Phones: that button flashes amber (`#pad .hint`), stick steps light the Move ring. Keyboard/controller:
+  a pulsing key label under the ship ("Q  Dodge 1 / 2"). Labels per device in `hintLabel()` (prompts.ts).
+- **Radio voice-overs** (owner: TTS filtered like a radio: metallic, digitally crunchy, faint static,
+  closing beep, static cuts out): the instructor's lines are recorded with the owner's local Kokoro
+  (`~/kokoro-tts`, voice af_heart, Apache-2.0) by `scripts/voice.py` into `public/voice/<hash>.m4a`, one
+  per device wording (36 lines, 1.3 MB). `tests/voice.test.ts` fails if a line has no recording or a stale
+  one is left (`VOICE_LIST=1 npx vitest run tests/voice.test.ts` then `~/kokoro-tts/.venv/bin/python
+  scripts/voice.py`). Played by `src/audio/radio.ts` (`RADIO` numbers): band-pass 380-3300 Hz, peaking
+  ring at 1750 Hz, 2.4 ms comb (tinny), quantised tanh crunch, band of hiss + crackle pops, squelch open,
+  1320 Hz closing beep then the static cuts dead. Queued (max 2 waiting). Single-file build embeds the
+  clips as base64 (`window.__DRIFTLINE_VOICE`). Only 'Instructor Venn' is voiced (`VOICED`).
+- **Wingmen vs warships** (owner: "wing mates should also automatically attack capital ships, right now
+  they just sit there"): with no enemy fighters left they follow your lead: once you're within 2.5 km of a
+  warship they take it apart (turrets/beam, then shield gen, then engines, one part each), if hull > 45%
+  and shields >= 50%, else they regroup. They dodge a beam charging at them / firing through them.
+  Left alone they'd abandon the convoy and die to turrets (Ore Lane lost 8/8). Ore Lane idle: 7/8 wins.
+  Training 3: wing holds formation until ordered (instructor says so).
+- **Capital subsystems redrawn** (owner: circles and their damage "don't look good"): `src/render/parts.ts`.
+  Turrets: octagonal armoured mount, sloped housing with team trim, twin barrels. Beam: emitter with coil
+  bands and a lens that glows as it charges. Shield gen: hex-lattice dome, flickers when damaged. Engines:
+  nozzle bank. Wear builds up (scorch, cracks, embers; smoke under 40%); a hit flashes a white outline.
+  Destroyed: charred jagged crater, bent barrel stub, embers (was a big glowing blob). Part blasts are
+  smaller (flash 120->75, ring grow 200->120).
+- **Enemies fight back harder** (owner: kill time is fine, "they should be better at fighting back"):
+  `ENEMY_AI` in tuning.ts. Steadier aim (jitter 0.12 -> 0.05), open fire at 880 m (was 820) from a wider
+  cone, raiders carry 2 missiles (~one per 4 s of lock). Scripted 1v2 duel: their damage per second +~50%,
+  time to kill them unchanged. Tried and dropped: bolt-dodging and harder strafing (both made them much
+  slower to kill). An idle player in skirmish now dies in ~20 s (was ~50 s). Ore Lane, idle but
+  invulnerable player: 7/8 wins (unchanged). Wingmen keep the old numbers.
+- **Portrait on phones** (owner asked): no more "turn sideways"; manifest orientation any. Portrait HUD:
+  pause top-left, status strip, radar top-right, objective under, comms full width, target card under.
+  `npm run shot -- --portrait`.
 - **Installable web app** (owner: Install did nothing on Chrome mobile; the artifact runs in a frame
   on claude.ai, so Chrome only sees claude.ai): public repo `AharonFeinstein/driftline`, GitHub Pages at
   https://aharonfeinstein.github.io/driftline/ via `.github/workflows/pages.yml` on push to `main`.

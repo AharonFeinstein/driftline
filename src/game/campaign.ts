@@ -179,9 +179,13 @@ function runMission(g: Game): void {
       if (a.t === 'say') say(g, a.who, a.text, a.delay ?? 0);
       else if (a.t === 'spawn') spawnGroup(w, def.groups[a.group] ?? []);
       else if (a.t === 'objective') m.objectives[a.id] = a.state;
+      else if (a.t === 'hint') {
+        if (a.secs) m.flash = a.ctl ? { ctl: a.ctl, until: w.t + a.secs } : undefined;
+        else m.hint = a.ctl ? { ctl: a.ctl, n: a.n, act: a.act } : undefined;
+      }
       else if (a.t === 'nav') m.nav = a.x === undefined || a.y === undefined ? undefined : { x: a.x, y: a.y, r: a.r ?? 150, label: a.label ?? 'Nav' };
       else if (a.t === 'flag') m.flags[a.name] = w.t;
-      else if (a.t === 'stage') { m.flags[a.name] = w.t; m.base = { ...m.count }; m.log.push({ name: a.name, t: w.t }); }
+      else if (a.t === 'stage') { m.flags[a.name] = w.t; m.base = { ...m.count }; m.log.push({ name: a.name, t: w.t }); m.hint = undefined; }
       else if (a.t === 'win' || a.t === 'lose') {
         m.status = a.t === 'win' ? 'won' : 'lost';
         m.endText = a.text;

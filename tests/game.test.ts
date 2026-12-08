@@ -45,7 +45,8 @@ describe('simulation', () => {
 describe('game', () => {
   it('wingmen fight on their own and waves advance', () => {
     const g = newGame('skirmish', 3);
-    // player just holds station near the start; wingmen should clear wave 1
+    // player just holds station near the start (can't die: enemies now kill an idle pilot); wingmen clear wave 1
+    player(g)!.minHull = 1;
     runGame(g, 90);
     expect(g.score).toBeGreaterThan(0);
     expect(g.wave).toBeGreaterThanOrEqual(2);

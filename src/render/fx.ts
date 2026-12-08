@@ -165,10 +165,11 @@ export class Fx {
             const c = Math.cos(s.a), n = Math.sin(s.a), dx = e.x - s.x, dy = e.y - s.y;
             this.tearPlate(s, dx * c + dy * n, -dx * n + dy * c, 34 + Math.random() * 16, pid);
           }
-          this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.4, size: 120, grow: 0, c: '#ffcf8a' });
-          this.sparks(e.x, e.y, 40, '#ffcf8a', 260, 1, 0, 0, 3);
-          this.smoke(e.x, e.y, 16, 0, 0, 30, 2.2);
-          this.add({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.6, size: 20, grow: 200, c: '#ff7a5c' });
+          // a tight blast: flash, a fast small shock ring, sparks and lingering smoke (no screen-filling rings)
+          this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.3, size: 75, grow: 0, c: '#ffcf8a' });
+          this.sparks(e.x, e.y, 34, '#ffcf8a', 240, 0.9, 0, 0, 2.6);
+          this.smoke(e.x, e.y, 18, 0, 0, 26, 2.6);
+          this.add({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.35, size: 14, grow: 120, c: '#ffb07a' });
           v.cam.shake = Math.min(10, v.cam.shake + (e.by === pid ? 6 : 2));
           break;
         }
@@ -243,6 +244,14 @@ export class Fx {
       this.seen.set(s.id, frac);
     }
     for (const m of w.shots) if (m.k === 'm') this.smoke(m.x, m.y, 1, 0, 0, 3, 0.7);
+    // badly damaged parts smoke (destroyed ones too, thinning out)
+    for (const s of w.ships) for (const p of s.subs ?? []) {
+      const f = p.hp / p.max;
+      if (f < 0.4 && Math.random() < (f <= 0 ? 0.08 : 0.18)) {
+        const c = Math.cos(s.a), n = Math.sin(s.a);
+        this.smoke(s.x + p.ox * c - p.oy * n, s.y + p.ox * n + p.oy * c, 1, s.vx, s.vy, p.r * 0.35, 1.8);
+      }
+    }
     for (const s of w.ships) {
       const fx = Math.cos(s.a), fy = Math.sin(s.a), r = SHIPS[s.kind].r;
       const k = SHIPS[s.kind];

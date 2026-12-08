@@ -2,11 +2,12 @@
 export type Device = 'keys' | 'touch' | 'pad';
 
 const NAMES: Record<string, Record<Device, string>> = {
-  move: { keys: 'W A S D', touch: 'Drag the left stick', pad: 'The left stick' },
-  aim: { keys: 'Move the mouse', touch: 'Point the stick that way', pad: 'The right stick' },
+  move: { keys: 'W A S D', touch: 'Drag the left stick', pad: 'Use the left stick' },
+  aim: { keys: 'Move the mouse', touch: 'Point the stick that way', pad: 'Use the right stick' },
   fire: { keys: 'Left click', touch: 'Hold Guns', pad: 'R2' },
   missile: { keys: 'hold right click', touch: 'tap Missile (it fires once locked)', pad: 'hold R1' },
   strafe: { keys: 'A and D slide you sideways while the mouse aims', touch: 'hold Guns, and the stick slides you any way while the nose stays on target', pad: 'the left stick moves you while the right stick aims' },
+  brake: { keys: 'Let go of W A S D', touch: 'Let go of the stick', pad: 'Let go of the left stick' },
   boost: { keys: 'Shift', touch: 'Boost', pad: 'L2' },
   dodge: { keys: 'Q', touch: 'Dodge', pad: 'Circle' },
   flare: { keys: 'X', touch: 'Flare (they also drop by themselves)', pad: 'Square' },
@@ -31,4 +32,24 @@ export function prompt(text: string, dev: Device): string {
     const start = at === 0 || /[.:!?]\s*$/.test(text.slice(0, at));
     return start ? n[0].toUpperCase() + n.slice(1) : n;
   });
+}
+
+/** Short labels for the tutorial's pulsing hint (key + what it does), per device. */
+const HINTS: Record<string, { keys: string; pad: string; touch: string; what: string }> = {
+  move: { keys: 'W A S D', pad: 'Left stick', touch: 'Left stick', what: 'Fly' },
+  aim: { keys: 'Mouse', pad: 'Right stick', touch: 'Left stick', what: 'Aim' },
+  brake: { keys: 'Let go', pad: 'Let go', touch: 'Let go', what: 'Brake' },
+  boost: { keys: 'Shift', pad: 'L2', touch: 'Boost', what: 'Boost' },
+  dodge: { keys: 'Q', pad: 'Circle', touch: 'Dodge', what: 'Dodge' },
+  fire: { keys: 'Left click', pad: 'R2', touch: 'Guns', what: 'Fire' },
+  missile: { keys: 'Hold right click', pad: 'Hold R1', touch: 'Missile', what: 'Missile' },
+  strafe: { keys: 'A / D', pad: 'Left stick', touch: 'Hold Guns', what: 'Strafe' },
+  flare: { keys: 'X', pad: 'Square', touch: 'Flare', what: 'Flares' },
+  target: { keys: 'T', pad: 'Triangle', touch: 'Tap a part', what: 'Target' },
+  attack: { keys: 'C', pad: 'L3', touch: 'Wing', what: 'Wing: attack' },
+  turrets: { keys: 'G', pad: 'Touchpad', touch: 'Wing', what: 'Wing: turrets' },
+};
+export function hintLabel(ctl: string, dev: Device): { key: string; what: string } | undefined {
+  const h = HINTS[ctl];
+  return h && { key: h[dev], what: h.what };
 }

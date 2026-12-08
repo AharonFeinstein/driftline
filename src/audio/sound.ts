@@ -3,6 +3,7 @@
 import type { Shot, SimEvent, World } from '../sim/types';
 import { SHIPS } from '../sim/tuning';
 import { byId } from '../sim/world';
+import { Radio } from './radio';
 
 const HEAR = 1000;
 
@@ -16,6 +17,8 @@ export class Sound {
   private shaper: WaveShaperNode | null = null;
   /** live gun voices, to cap the cost when everyone is firing */
   private voices = 0;
+  /** radio voice-overs (the instructor) */
+  private radio: Radio | null = null;
 
   /** Must be called from a user gesture. */
   start(): void {
@@ -46,6 +49,7 @@ export class Sound {
         const curve = new Float32Array(1024);
         for (let i = 0; i < 1024; i++) { const x = (i / 1023) * 2 - 1; curve[i] = Math.tanh(x * 2.4); }
         this.shaper.curve = curve;
+        this.radio = new Radio(this.ac, this.out, this.noiseBuf);
       }
       void this.ac.resume();
     } catch { /* no audio available */ }
@@ -347,8 +351,19 @@ export class Sound {
     this.engines.delete(id);
   }
 
+  /** Test hook (?shot): decode and play a voiced line. */
+  voiceProbe(text: string): Promise<string> {
+    return this.radio ? this.radio.probe(text) : Promise.resolve('no audio');
+  }
+
+  /** Speak a comms line over the radio (only lines that have a recording make a sound). */
+  voice(text: string): void {
+    if (this.ok()) this.radio?.say(text);
+  }
+
   update(w: World, pid: number, active: boolean): void {
     if (!this.ok() || !active) {
+      this.radio?.stop();
       this.stopMissiles();
       if (this.ac) for (const [id, v] of this.engines) this.endEngine(id, v);
       return;

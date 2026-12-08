@@ -6,6 +6,7 @@ import type { Planet, Ship, World } from '../sim/types';
 import { C, drawGlow, txt } from './draw';
 import { shipSprite, type Livery } from './shipArt';
 import { toScreen, type View } from './view';
+import { drawParts } from './parts';
 
 /** Ships are drawn larger than their collision radius so heading reads at a glance. */
 export const SHIP_ART_SCALE = 1.35;
@@ -250,49 +251,7 @@ function drawCapital(v: View, s: Ship): void {
   ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
   drawDamage(ctx, s, len, wid);
   drawScars(ctx, s);
-  // subsystems
-  for (const p of s.subs ?? []) {
-    const alive = p.hp > 0;
-    if (!alive) {
-      ctx.fillStyle = 'rgba(10,6,6,.85)';
-      ctx.beginPath(); ctx.arc(p.ox, p.oy, p.r * 0.9, 0, TAU); ctx.fill();
-      ctx.globalCompositeOperation = 'lighter';
-      drawGlow(ctx, '#ff7a3a', p.ox, p.oy, p.r * (0.6 + 0.2 * Math.sin(performance.now() / 120 + p.id)), 0.5);
-      ctx.globalCompositeOperation = 'source-over';
-      continue;
-    }
-    if (p.kind === 'turret' || p.kind === 'beam') {
-      // barrel in world angle -> local
-      const la = p.a - s.a;
-      ctx.strokeStyle = enemy ? '#2a1418' : '#1a2430';
-      ctx.lineWidth = p.kind === 'beam' ? 12 : 6;
-      ctx.beginPath(); ctx.moveTo(p.ox, p.oy); ctx.lineTo(p.ox + Math.cos(la) * p.r * 1.7, p.oy + Math.sin(la) * p.r * 1.7); ctx.stroke();
-      ctx.fillStyle = enemy ? '#5a3238' : '#5a6c80';
-      ctx.beginPath(); ctx.arc(p.ox, p.oy, p.r * 0.8, 0, TAU); ctx.fill();
-      ctx.strokeStyle = enemy ? 'rgba(255,120,100,.8)' : 'rgba(120,230,210,.8)';
-      ctx.lineWidth = 1.4 / z;
-      ctx.stroke();
-      if (p.kind === 'beam') {
-        const heat = p.st === 1 ? 1 - p.stT / BEAM.charge : p.st === 2 ? 1 : 0.15;
-        ctx.globalCompositeOperation = 'lighter';
-        drawGlow(ctx, '#ff4040', p.ox, p.oy, p.r * (0.9 + heat * 1.6), 0.4 + heat * 0.6);
-        ctx.globalCompositeOperation = 'source-over';
-      }
-    } else if (p.kind === 'shieldgen') {
-      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
-      ctx.fillStyle = '#26405a';
-      ctx.beginPath(); ctx.arc(p.ox, p.oy, p.r, 0, TAU); ctx.fill();
-      ctx.globalCompositeOperation = 'lighter';
-      drawGlow(ctx, '#8fd8ff', p.ox, p.oy, p.r * (1 + pulse * 0.4), 0.6);
-      ctx.globalCompositeOperation = 'source-over';
-    } else if (p.kind === 'engine') {
-      ctx.fillStyle = '#20262e';
-      ctx.fillRect(p.ox - p.r * 0.5, p.oy - p.r, p.r, p.r * 2);
-      ctx.strokeStyle = enemy ? 'rgba(255,140,80,.8)' : 'rgba(120,220,255,.8)';
-      ctx.lineWidth = 1.4 / z;
-      ctx.strokeRect(p.ox - p.r * 0.5, p.oy - p.r, p.r, p.r * 2);
-    }
-  }
+  drawParts(ctx, s, enemy, z);
   // the hull shield shimmer while a shield generator stands and the ship is being hit
   if (shieldUp && s.hitT < 0.4) {
     ctx.strokeStyle = `rgba(143,216,255,${(1 - s.hitT / 0.4) * 0.5})`;

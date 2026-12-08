@@ -1,0 +1,212 @@
+// Capital-ship subsystems, drawn as hardware in the ship's local frame (world units; the caller has
+// translated/rotated/scaled the context): armoured turrets with twin barrels, a beam emitter with coil
+// bands and a charging lens, a hex-patterned shield dome, an engine nozzle bank. Damage builds up as
+// scorching, cracks and flickering embers; a destroyed part is a charred, jagged crater with a broken stub.
+// Cosmetic only (randomness here is Math.random / seeded by part id, never the sim's).
+import { TAU } from '../sim/math';
+import { BEAM } from '../sim/tuning';
+import type { Ship, SimEvent, Subsystem, World } from '../sim/types';
+
+/** deterministic noise per part, so cracks and craters keep their shape frame to frame */
+const hash = (a: number, b: number) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+/** when each part was last hit (ms, performance.now), for the white hit outline */
+const lastHit = new Map<string, number>();
+const key = (s: Ship, p: Subsystem) => `${s.id}:${p.id}`;
+
+/** Note which part a hit landed on (nearest part to the impact), for the hit flash. */
+export function notePartHits(ev: SimEvent[], w: World): void {
+  const now = performance.now();
+  for (const e of ev) {
+    if (e.t !== 'hit') continue;
+    const s = w.ships.find((o) => o.id === e.id);
+    if (!s?.subs) continue;
+    const c = Math.cos(s.a), n = Math.sin(s.a), dx = e.x - s.x, dy = e.y - s.y;
+    const lx = dx * c + dy * n, ly = -dx * n + dy * c;
+    for (const p of s.subs) if (Math.hypot(lx - p.ox, ly - p.oy) < p.r * 1.3) { lastHit.set(key(s, p), now); break; }
+  }
+}
+
+interface Pal { base: string; base2: string; body: string; body2: string; trim: string; dark: string; light: string }
+const PAL: Record<'enemy' | 'friend', Pal> = {
+  enemy: { base: '#33292c', base2: '#524145', body: '#6e454b', body2: '#a2606a', trim: '#ff7a5c', dark: '#160d0f', light: 'rgba(255,190,170,.35)' },
+  friend: { base: '#2a333c', base2: '#45535f', body: '#5b7186', body2: '#8ea8c0', trim: '#7fe0d0', dark: '#0d1318', light: 'rgba(190,230,255,.35)' },
+};
+
+function poly(ctx: CanvasRenderingContext2D, pts: [number, number][]): void {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+}
+
+/** octagonal armoured mount with bolts */
+function mount(ctx: CanvasRenderingContext2D, r: number, P: Pal, lw: number): void {
+  const pts: [number, number][] = [];
+  for (let i = 0; i < 8; i++) { const a = (i + 0.5) * TAU / 8; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+  const g = ctx.createLinearGradient(-r, -r, r, r);
+  g.addColorStop(0, P.base2); g.addColorStop(1, P.base);
+  ctx.fillStyle = g; poly(ctx, pts); ctx.fill();
+  ctx.strokeStyle = P.dark; ctx.lineWidth = lw * 2; ctx.stroke();
+  ctx.strokeStyle = P.light; ctx.lineWidth = lw; 
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.78, Math.PI * 1.05, Math.PI * 1.75); ctx.stroke();
+  ctx.fillStyle = P.dark;
+  for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.84, Math.sin(a) * r * 0.84, r * 0.045, 0, TAU); ctx.fill(); }
+}
+
+function turret(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, P: Pal, lw: number, beam: boolean, heat: number): void {
+  const r = p.r;
+  mount(ctx, r * 0.95, P, lw);
+  ctx.save();
+  ctx.rotate(la);
+  if (beam) {
+    // emitter: long housing, coil bands, barrel and a lens that glows as it charges
+    const g = ctx.createLinearGradient(0, -r * 0.5, 0, r * 0.5);
+    g.addColorStop(0, P.body2); g.addColorStop(0.5, P.body); g.addColorStop(1, P.base);
+    ctx.fillStyle = P.dark; ctx.fillRect(r * 0.3, -r * 0.17, r * 1.75, r * 0.34);
+    ctx.fillStyle = g; poly(ctx, [[-r * 0.75, -r * 0.48], [r * 0.45, -r * 0.48], [r * 0.7, -r * 0.3], [r * 0.7, r * 0.3], [r * 0.45, r * 0.48], [-r * 0.75, r * 0.48]]); ctx.fill();
+    ctx.strokeStyle = P.dark; ctx.lineWidth = lw * 2.4; ctx.stroke();
+    ctx.globalAlpha = 0.7; ctx.strokeStyle = P.trim; ctx.lineWidth = lw * 1.1; ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = P.base2;
+    for (let i = 0; i < 4; i++) ctx.fillRect(r * (0.85 + i * 0.28), -r * 0.24, r * 0.12, r * 0.48);
+    ctx.globalCompositeOperation = 'lighter';
+    const lr = r * (0.2 + heat * 0.25), lg = ctx.createRadialGradient(r * 2.05, 0, 0, r * 2.05, 0, lr * 3);
+    lg.addColorStop(0, `rgba(255,${180 - heat * 120},${150 - heat * 110},${0.5 + heat * 0.5})`); lg.addColorStop(1, 'rgba(255,40,40,0)');
+    ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(r * 2.05, 0, lr * 3, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  } else {
+    // twin barrels, then a sloped housing over them
+    ctx.fillStyle = P.dark;
+    for (const y of [-0.2, 0.2]) ctx.fillRect(r * 0.2, y * r - r * 0.08, r * 1.45, r * 0.16);
+    ctx.fillStyle = P.base2;
+    for (const y of [-0.2, 0.2]) ctx.fillRect(r * 1.5, y * r - r * 0.1, r * 0.2, r * 0.2);
+    const g = ctx.createLinearGradient(0, -r * 0.55, 0, r * 0.55);
+    g.addColorStop(0, P.body2); g.addColorStop(0.55, P.body); g.addColorStop(1, P.base);
+    ctx.fillStyle = g;
+    poly(ctx, [[-r * 0.55, -r * 0.5], [r * 0.25, -r * 0.5], [r * 0.6, -r * 0.28], [r * 0.6, r * 0.28], [r * 0.25, r * 0.5], [-r * 0.55, r * 0.5], [-r * 0.7, 0]]);
+    ctx.fill(); ctx.strokeStyle = P.dark; ctx.lineWidth = lw * 2.4; ctx.stroke();
+    ctx.globalAlpha = 0.7; ctx.strokeStyle = P.trim; ctx.lineWidth = lw * 1.1; ctx.stroke(); ctx.globalAlpha = 1; // team trim
+    ctx.fillStyle = P.dark; ctx.beginPath(); ctx.arc(-r * 0.12, 0, r * 0.16, 0, TAU); ctx.fill(); // hatch
+    ctx.strokeStyle = P.light; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(-r * 0.45, -r * 0.4); ctx.lineTo(r * 0.2, -r * 0.4); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function shieldGen(ctx: CanvasRenderingContext2D, p: Subsystem, P: Pal, lw: number, f: number, now: number): void {
+  const r = p.r;
+  mount(ctx, r * 0.98, P, lw);
+  const flicker = f < 0.5 ? 0.55 + 0.45 * Math.sin(now / 37 + p.id) * Math.sin(now / 91) : 1;
+  const pulse = 0.5 + 0.5 * Math.sin(now / 420 + p.id);
+  const g = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.05, 0, 0, r * 0.75);
+  g.addColorStop(0, `rgba(200,245,255,${0.9 * flicker})`); g.addColorStop(0.45, `rgba(80,170,230,${0.85 * flicker})`); g.addColorStop(1, 'rgba(20,50,90,.95)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, TAU); ctx.fill();
+  // hex lattice on the dome
+  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, TAU); ctx.clip();
+  ctx.strokeStyle = `rgba(190,240,255,${0.35 * flicker})`; ctx.lineWidth = lw;
+  const h = r * 0.2;
+  for (let q = -4; q <= 4; q++) for (let w = -4; w <= 4; w++) {
+    const cx = (q + (w % 2 ? 0.5 : 0)) * h * 1.732, cy = w * h * 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + Math.PI / 6; const x = cx + Math.cos(a) * h, y = cy + Math.sin(a) * h; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.closePath(); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = `rgba(160,230,255,${(0.25 + 0.35 * pulse) * flicker})`; ctx.lineWidth = lw * 2;
+  ctx.beginPath(); ctx.arc(0, 0, r * (0.78 + 0.08 * pulse), 0, TAU); ctx.stroke();
+}
+
+function engines(ctx: CanvasRenderingContext2D, p: Subsystem, P: Pal, lw: number, enemy: boolean): void {
+  const r = p.r;
+  const g = ctx.createLinearGradient(-r * 0.5, 0, r * 0.5, 0);
+  g.addColorStop(0, P.base); g.addColorStop(1, P.base2);
+  ctx.fillStyle = g; ctx.fillRect(-r * 0.45, -r * 1.05, r * 0.9, r * 2.1);
+  ctx.strokeStyle = P.dark; ctx.lineWidth = lw * 2; ctx.strokeRect(-r * 0.45, -r * 1.05, r * 0.9, r * 2.1);
+  for (const y of [-0.66, 0, 0.66]) {
+    // nozzle bell opening backwards
+    ctx.fillStyle = P.body;
+    poly(ctx, [[r * 0.05, y * r - r * 0.2], [-r * 0.55, y * r - r * 0.3], [-r * 0.55, y * r + r * 0.3], [r * 0.05, y * r + r * 0.2]]); ctx.fill();
+    ctx.strokeStyle = P.dark; ctx.lineWidth = lw * 1.4; ctx.stroke();
+    const ng = ctx.createRadialGradient(-r * 0.55, y * r, 0, -r * 0.55, y * r, r * 0.3);
+    ng.addColorStop(0, enemy ? 'rgba(255,200,140,.95)' : 'rgba(200,240,255,.95)'); ng.addColorStop(1, enemy ? 'rgba(255,110,50,0)' : 'rgba(90,200,255,0)');
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(-r * 0.55, y * r, r * 0.3, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+/** Scorch, cracks and embers that build up as the part loses armour (f = hp fraction). */
+function wear(ctx: CanvasRenderingContext2D, p: Subsystem, f: number, lw: number, now: number): void {
+  const dmg = 1 - f, r = p.r;
+  if (dmg < 0.08) return;
+  const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.05);
+  sg.addColorStop(0, `rgba(10,6,4,${0.15 + dmg * 0.55})`); sg.addColorStop(1, 'rgba(10,6,4,0)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, r * 1.05, 0, TAU); ctx.fill();
+  ctx.strokeStyle = `rgba(12,8,6,${0.5 + dmg * 0.4})`; ctx.lineWidth = lw * 1.3;
+  const cracks = Math.ceil(dmg * 6);
+  for (let i = 0; i < cracks; i++) {
+    let a = hash(p.id, i) * TAU, x = Math.cos(a) * r * 0.15, y = Math.sin(a) * r * 0.15;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let j = 1; j <= 3; j++) { a += (hash(p.id, i * 7 + j) - 0.5) * 1.1; x += Math.cos(a) * r * 0.28; y += Math.sin(a) * r * 0.28; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  if (dmg > 0.45) {
+    ctx.globalCompositeOperation = 'lighter';
+    const n = Math.ceil((dmg - 0.4) * 8);
+    for (let i = 0; i < n; i++) {
+      const fl = 0.5 + 0.5 * Math.sin(now / (60 + 40 * hash(p.id, i + 50)) + i * 3);
+      const a = hash(p.id, i + 20) * TAU, d = r * (0.2 + 0.6 * hash(p.id, i + 30));
+      ctx.fillStyle = `rgba(255,${140 + 60 * fl},60,${0.35 + 0.55 * fl})`;
+      ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, r * (0.04 + 0.04 * fl), 0, TAU); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+/** A destroyed part: a charred, jagged crater with a broken stub and dying embers. */
+function wreck(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, lw: number, now: number): void {
+  const r = p.r, pts: [number, number][] = [];
+  for (let i = 0; i < 11; i++) { const a = i * TAU / 11, d = r * (0.7 + 0.35 * hash(p.id, i + 90)); pts.push([Math.cos(a) * d, Math.sin(a) * d]); }
+  const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.05);
+  g.addColorStop(0, '#050303'); g.addColorStop(0.7, '#1a100c'); g.addColorStop(1, 'rgba(60,34,22,.9)');
+  ctx.fillStyle = g; poly(ctx, pts); ctx.fill();
+  ctx.strokeStyle = 'rgba(30,18,12,.95)'; ctx.lineWidth = lw * 2.4; ctx.stroke();
+  // a hot, cooling rim
+  ctx.strokeStyle = `rgba(255,120,50,${0.18 + 0.12 * Math.sin(now / 300 + p.id)})`; ctx.lineWidth = lw * 1.2; ctx.stroke();
+  if (p.kind === 'turret' || p.kind === 'beam') {
+    // what's left of a barrel, bent off its line
+    ctx.save(); ctx.rotate(la + (hash(p.id, 5) - 0.5) * 1.4);
+    ctx.fillStyle = '#241a18'; ctx.fillRect(r * 0.05, -r * 0.08, r * (0.5 + 0.4 * hash(p.id, 6)), r * 0.16);
+    ctx.restore();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 5; i++) {
+    const fl = 0.5 + 0.5 * Math.sin(now / (90 + 60 * hash(p.id, i + 60)) + i * 2);
+    const a = hash(p.id, i + 70) * TAU, d = r * 0.5 * hash(p.id, i + 80);
+    ctx.fillStyle = `rgba(255,${110 + 70 * fl},40,${0.25 + 0.5 * fl})`;
+    ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, r * 0.05, 0, TAU); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/** Draw every part of a capital ship. Context: ship-local frame, scaled by the camera zoom `z`. */
+export function drawParts(ctx: CanvasRenderingContext2D, s: Ship, enemy: boolean, z: number): void {
+  const P = PAL[enemy ? 'enemy' : 'friend'], lw = 1 / z, now = performance.now();
+  for (const p of s.subs ?? []) {
+    const la = p.a - s.a, f = Math.max(0, p.hp / p.max);
+    ctx.save();
+    ctx.translate(p.ox, p.oy);
+    if (p.hp <= 0) { wreck(ctx, p, la, lw, now); ctx.restore(); continue; }
+    if (p.kind === 'turret' || p.kind === 'beam') {
+      const heat = p.kind === 'beam' ? (p.st === 1 ? 1 - p.stT / BEAM.charge : p.st === 2 ? 1 : 0) : 0;
+      turret(ctx, p, la, P, lw, p.kind === 'beam', heat);
+    } else if (p.kind === 'shieldgen') shieldGen(ctx, p, P, lw, f, now);
+    else engines(ctx, p, P, lw, enemy);
+    wear(ctx, p, f, lw, now);
+    // hit: a brief white outline
+    const since = now - (lastHit.get(key(s, p)) ?? -1e9);
+    if (since < 140) {
+      ctx.strokeStyle = `rgba(255,250,235,${0.85 * (1 - since / 140)})`; ctx.lineWidth = lw * 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, p.r * 0.98, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}

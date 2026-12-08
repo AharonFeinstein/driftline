@@ -43,19 +43,19 @@ export const FLIGHT_SCHOOL: MissionDef = {
   },
   triggers: [
     { when: { t: 'time', at: 0 }, do: [{ t: 'stage', name: 'Move' }, { t: 'nav', x: A[0], y: A[1], r: 130, label: 'Marker 1' },
-      { t: 'say', who: COACH, text: 'Welcome to flight school, Kestrel. {move} to fly. Head for the blue marker.' }] },
+      { t: 'hint', ctl: 'move' }, { t: 'say', who: COACH, text: 'Welcome to flight school, Kestrel. {move} to fly. Head for the blue marker.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Move' }, { t: 'near', x: A[0], y: A[1], r: 130 }] }, do: [
       { t: 'stage', name: 'Turn' }, { t: 'nav', x: B[0], y: B[1], r: 130, label: 'Marker 2' },
-      { t: 'say', who: COACH, text: 'Good. The next marker is behind you. {aim} to bring the nose round.' }] },
+      { t: 'hint', ctl: 'aim' }, { t: 'say', who: COACH, text: 'Good. The next marker is behind you. {aim} to bring the nose round.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Turn' }, { t: 'near', x: B[0], y: B[1], r: 130 }] }, do: [
       { t: 'stage', name: 'Boost' }, { t: 'nav', x: C[0], y: C[1], r: 160, label: 'Marker 3' },
-      { t: 'say', who: COACH, text: 'A long leg now. Hold {boost} to burn most of the way.' }] },
+      { t: 'hint', ctl: 'boost' }, { t: 'say', who: COACH, text: 'A long leg now. Hold {boost} to burn most of the way.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Boost' }, { t: 'near', x: C[0], y: C[1], r: 160 }] }, do: [
       { t: 'stage', name: 'Dodge' }, { t: 'nav' }, { t: 'objective', id: 'course', state: 'done' },
-      { t: 'say', who: COACH, text: '{dodge} throws you sideways out of trouble. It costs a little boost fuel. Dodge twice.' }] },
+      { t: 'hint', ctl: 'dodge', n: 2, act: 'dodge' }, { t: 'say', who: COACH, text: '{dodge} throws you sideways out of trouble. It costs a little boost fuel. Dodge twice.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Dodge' }, { t: 'did', what: 'dodge', n: 2 }] }, do: [
       { t: 'stage', name: 'Brake' }, { t: 'nav', x: D[0], y: D[1], r: 170, label: 'Marker 4' }, { t: 'objective', id: 'dodge', state: 'done' },
-      { t: 'say', who: COACH, text: 'Your ship keeps its momentum. Let go of the controls and the retro thrusters brake you. Fly to the marker and come to a stop inside it.' }] },
+      { t: 'hint', ctl: 'brake' }, { t: 'say', who: COACH, text: 'Your ship keeps its momentum. {brake} and the retro thrusters brake you. Fly to the marker and come to a stop inside it.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Brake' }, { t: 'near', x: D[0], y: D[1], r: 170 }, { t: 'slow', below: 40 }] }, do: [
       { t: 'stage', name: 'Land' }, { t: 'objective', id: 'newton', state: 'done' }, { t: 'nav', x: BAY[0], y: BAY[1], r: 140, label: 'Halcyon bay' },
       { t: 'say', who: COACH, text: 'Last one: land on the Halcyon. Fly slowly into the glowing ring behind her stern; that is where you repair and rearm in a fight.' }] },
@@ -93,13 +93,13 @@ export const LIVE_FIRE: MissionDef = {
   },
   triggers: [
     { when: { t: 'time', at: 0 }, do: [{ t: 'stage', name: 'Guns' },
-      { t: 'say', who: COACH, text: 'Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. {fire} to shoot.' }] },
+      { t: 'hint', ctl: 'fire' }, { t: 'say', who: COACH, text: 'Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. {fire} to shoot.' }] },
     { when: { t: 'groupGone', group: 'drones' }, do: [
       { t: 'objective', id: 'drones', state: 'done' }, { t: 'spawn', group: 'heavy' }, { t: 'stage', name: 'Missile' },
-      { t: 'say', who: COACH, text: 'Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then {missile}.' }] },
+      { t: 'hint', ctl: 'missile' }, { t: 'say', who: COACH, text: 'Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then {missile}.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Missile' }, { t: 'dead', name: 'Heavy drone' }] }, do: [
       { t: 'objective', id: 'missile', state: 'done' }, { t: 'spawn', group: 'live' }, { t: 'spawn', group: 'wing' }, { t: 'stage', name: 'Dogfight' },
-      { t: 'say', who: COACH, text: 'These two shoot back. Keep your guns on them while you slide out of their fire: {strafe}. Lark and Vane are with you: {attack} sends them after your target. If a missile comes at you, {flare}.' }] },
+      { t: 'hint', ctl: 'strafe' }, { t: 'say', who: COACH, text: 'These two shoot back. Keep your guns on them while you slide out of their fire: {strafe}. Lark and Vane are with you: {attack} sends them after your target. If a missile comes at you, {flare}.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Dogfight' }, { t: 'groupGone', group: 'live' }] }, do: [
       { t: 'objective', id: 'dogfight', state: 'done' }, { t: 'win', text: 'Live fire complete. Next: taking apart a capital ship.' }] },
   ],
@@ -127,18 +127,18 @@ export const CAPITAL_DRILL: MissionDef = {
   groups: {
     start: [
       { kind: 'carrier', team: 0, name: 'Halcyon', x: -4700, y: 3000, a: -0.3 },
-      kestrel(-3000, 2250, -0.4), ...wing(-3000, 2250, -0.4),
+      kestrel(-3000, 2250, -0.4), ...wing(-3000, 2250, -0.4).map((x) => ({ ...x, mode: 'form' as const })),
       { kind: 'destroyer', team: 1, name: HULK, x: -800, y: 1000, a: 2.6, ai: false },
     ],
   },
   triggers: [
     { when: { t: 'time', at: 0 }, do: [{ t: 'stage', name: 'Shield generator' },
-      { t: 'say', who: COACH, text: "Capital ships are taken apart, not shot down. {target} cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage." }] },
+      { t: 'hint', ctl: 'target' }, { t: 'say', who: COACH, text: "Capital ships are taken apart, not shot down. {target} cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage. Lark and Vane hold formation until you give them orders." }] },
     { when: { t: 'did', what: 'beamWarn' }, do: [
-      { t: 'say', who: COACH, text: 'Red line! That is her beam charging. Get off the line before it fires: {dodge}.' }] },
+      { t: 'hint', ctl: 'dodge', secs: 6 }, { t: 'say', who: COACH, text: 'Red line! That is her beam charging. Get off the line before it fires: {dodge}.' }] },
     { when: { t: 'subDown', ship: HULK, kind: 'shieldgen' }, do: [
       { t: 'objective', id: 'shieldgen', state: 'done' }, { t: 'stage', name: 'Turrets' },
-      { t: 'say', who: COACH, text: 'Generator down. Now her turrets. Send your wing in with {turrets}.' }] },
+      { t: 'hint', ctl: 'turrets' }, { t: 'say', who: COACH, text: 'Generator down. Now her turrets. Send your wing in with {turrets}.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Turrets' }, { t: 'subDown', ship: HULK, kind: 'turret' }] }, do: [
       { t: 'objective', id: 'turrets', state: 'done' }, { t: 'stage', name: 'Beam' },
       { t: 'say', who: COACH, text: 'Her guns are quiet. Now the beam cannon at her bow.' }] },

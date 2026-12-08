@@ -64,8 +64,13 @@ export type Action =
   | { t: 'nav'; x?: number; y?: number; r?: number; label?: string }
   /** set a flag (time-stamped) */
   | { t: 'flag'; name: string }
-  /** start a tutorial step: logs the time (for the debrief), sets flag `name`, resets the `did` counts */
-  | { t: 'stage'; name: string };
+  /** start a tutorial step: logs the time (for the debrief), sets flag `name`, resets the `did` counts, clears the hint */
+  | { t: 'stage'; name: string }
+  /**
+   * Show which control to use: the phone button flashes, keyboard/controller get a pulsing key label by the
+   * ship. `n` + `act`: show progress ("1 / 2"). `secs`: a short flash over the step's own hint. No ctl: clear.
+   */
+  | { t: 'hint'; ctl?: string; n?: number; act?: Act; secs?: number };
 
 export interface Trigger {
   when: Cond;
@@ -110,6 +115,9 @@ export interface MissionState {
   nav?: { x: number; y: number; r: number; label: string };
   /** steps started: name and time */
   log: { name: string; t: number }[];
+  /** tutorial: the control to point out now (see the `hint` action), and a short-lived one over it */
+  hint?: { ctl: string; n?: number; act?: Act };
+  flash?: { ctl: string; until: number };
   /** for tuning: player shots, hits, damage taken */
   stats: { shots: number; hits: number; taken: number };
 }

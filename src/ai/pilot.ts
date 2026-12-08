@@ -3,7 +3,7 @@
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl, dist, lead, rnd, wrapA } from '../sim/math';
 import { hitR, hullValue, isCapital, subAlive, targetOf, type Target } from '../sim/targets';
-import { BEAM, GUN, MISSILE, SHIPS, STANDOFF, WARSHIP } from '../sim/tuning';
+import { BEAM, ENEMY_AI, GUN, MISSILE, SHIPS, STANDOFF, WARSHIP } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { nearestHostile } from '../sim/world';
 
@@ -72,6 +72,42 @@ function partFor(w: World, s: Ship, leader: Ship | undefined, mode: 'disable' | 
   return parts[(s.slot > 0 ? 1 : 0) % parts.length].id;
 }
 
+/**
+ * Wingmen on their own, with no fighters left to fight, follow the leader's lead against an enemy warship:
+ * once the leader is within `leaderNear` of it, they take it apart: guns (turrets, beam) first, then the
+ * shield generator, then the engines, each wingman on a different part. (Left to themselves they'd leave a
+ * convoy between fighter waves and die to the turrets: Ore Lane was lost 8/8 that way.)
+ */
+const WING_CAPITAL = { range: 5000, order: [['turret', 'beam'], ['shieldgen'], ['engine']] as const, minHull: 0.45, minShield: 0.5, leaderNear: 2500 };
+/** Healthy enough to take on a warship's guns; otherwise regroup on the leader while shields recharge. */
+const fitForCapital = (s: Ship) => s.hull > SHIPS[s.kind].hull * WING_CAPITAL.minHull && s.shield >= SHIPS[s.kind].shield * WING_CAPITAL.minShield;
+function warshipPart(w: World, s: Ship, leader: Ship): Target | undefined {
+  const cap = nearestCapital(w, leader, false);
+  if (!cap?.subs || dist(cap, s) > WING_CAPITAL.range || dist(cap, leader) - hitR(cap) > WING_CAPITAL.leaderNear) return undefined;
+  for (const kinds of WING_CAPITAL.order) {
+    const parts = cap.subs.filter((x) => subAlive(x) && (kinds as readonly string[]).includes(x.kind));
+    if (parts.length) return targetOf(w, parts[(s.slot > 0 ? 1 : 0) % parts.length].id);
+  }
+  return targetOf(w, cap.id);
+}
+
+/** A hostile beam is charging or firing along a line through this ship: which way to break (radians), or undefined. */
+function beamDodge(w: World, s: Ship): number | undefined {
+  for (const o of w.ships) {
+    if (o.dead || o.team === s.team) continue;
+    for (const b of o.subs ?? []) {
+      if (b.kind !== 'beam' || !subAlive(b) || b.st === 0) continue;
+      const c = Math.cos(o.a), n = Math.sin(o.a), bx = o.x + c * b.ox - n * b.oy, by = o.y + n * b.ox + c * b.oy;
+      const dx = s.x - bx, dy = s.y - by, ca = Math.cos(b.a), sa = Math.sin(b.a), along = dx * ca + dy * sa;
+      if (along < 0 || along > BEAM.range) continue;
+      const side = -dx * sa + dy * ca;
+      // charging at me, or firing right through me
+      if ((b.st === 1 && b.tgt === s.id) || (b.st === 2 && Math.abs(side) < 160)) return b.a + (side >= 0 ? Math.PI / 2 : -Math.PI / 2);
+    }
+  }
+  return undefined;
+}
+
 function chooseTarget(w: World, s: Ship, leader: Ship | undefined): Target | undefined {
   let t = targetOf(w, s.tgt);
   if (t && t.team !== s.team) return t;
@@ -80,8 +116,13 @@ function chooseTarget(w: World, s: Ship, leader: Ship | undefined): Target | und
     if (id >= 0) { s.tgt = id; return targetOf(w, id); }
     s.mode = 'attack';
   }
-  // bombers hunt big ships; raiders screen escorts before going for haulers; our wingmen only fight
-  // fighters on their own (capital ships need an order: disable / turrets, or attack your target)
+  // bombers hunt big ships; raiders screen escorts before going for haulers; our wingmen fight fighters
+  // first, then take the nearest enemy warship apart part by part (owner: they "just sit there")
+  if (s.team === leader?.team && !nearestFighter(w, s, Infinity)) {
+    const part = fitForCapital(s) ? warshipPart(w, s, leader!) : undefined;
+    s.tgt = part ? part.id : -1;
+    return part;
+  }
   const pick = s.kind === 'bomber' ? nearestCapital(w, s, true) ?? nearestHostile(w, s)
     : s.kind === 'raider' ? nearestFighter(w, s, RAIDER_SCREEN) ?? nearestHostile(w, s)
     : s.team === leader?.team ? nearestFighter(w, s, Infinity)
@@ -196,7 +237,9 @@ function fighterThink(w: World, s: Ship, leader: Ship | undefined, dt: number): 
     if (m.k === 'm' && m.tg === s.id && (m.x - s.x) ** 2 + (m.y - s.y) ** 2 < 250 ** 2 && rnd(w) < 0.05) c.cm = true;
   }
   const friendlyWing = !!leader && s.team === leader.team;
-  if (friendlyWing && s.mode === 'form') return { ...formUp(s, leader!), cm: c.cm };
+  // get off a charging/firing beam's line (wingmen read the red warning line like the player does)
+  if (s.ev <= 0) { const br = beamDodge(w, s); if (br !== undefined) { s.ev = 1.3; s.evA = br; } }
+  if (friendlyWing && s.mode === 'form' && s.ev <= 0) return { ...formUp(s, leader!), cm: c.cm };
 
   const t = chooseTarget(w, s, leader);
   if (!t) return friendlyWing ? formUp(s, leader!) : c;
@@ -208,9 +251,10 @@ function fighterThink(w: World, s: Ship, leader: Ship | undefined, dt: number): 
     s.ev -= dt;
     return { ...c, turn: turnToward(s, s.evA), thrust: 1, ab: s.ev > 0.6 };
   }
+  const foe = !friendlyWing;
   if (d < 160 && rnd(w) < 0.04) { s.ev = 1 + rnd(w); s.evA = s.a + (rnd(w) < 0.5 ? 1.7 : -1.7); }
   if (s.hitT < 0.02 && rnd(w) < 0.12) { s.ev = 0.8; s.evA = s.a + (rnd(w) < 0.5 ? 2 : -2); }
-  if (rnd(w) < 0.02) s.jit = (rnd(w) - 0.5) * 0.12;
+  if (rnd(w) < 0.02) s.jit = (rnd(w) - 0.5) * (foe ? ENEMY_AI.jitter : 0.12);
 
   const L = lead(s, t, GUN.speed);
   const aim = Math.atan2(L.y - s.y, L.x - s.x) + s.jit;
@@ -218,8 +262,9 @@ function fighterThink(w: World, s: Ship, leader: Ship | undefined, dt: number): 
   c.turn = turnToward(s, aim);
   c.thrust = da < 1.3 ? (d < 260 ? 0.25 : 1) : 0.4;
   c.ab = d > 1100 && da < 0.4;
-  c.fire = da < 0.08 + Math.min(0.3, t.r / Math.max(60, d)) && d < 820;
-  c.missile = s.lock >= MISSILE.lockTime && rnd(w) < 0.006;
-  c.strafe = d < 500 ? cl(Math.sin(w.t * 0.9 + s.id) * 0.6, -1, 1) : 0;
+  c.fire = da < (foe ? ENEMY_AI.fireCone : 0.08) + Math.min(0.3, t.r / Math.max(60, d)) && d < (foe ? ENEMY_AI.fireRange : 820);
+  c.missile = s.lock >= MISSILE.lockTime && rnd(w) < (foe ? ENEMY_AI.missile : 0.006);
+  const sr = foe ? ENEMY_AI.strafeRange : 500, sa = foe ? ENEMY_AI.strafe : 0.6;
+  c.strafe = d < sr ? cl(Math.sin(w.t * 0.9 + s.id) * sa, -1, 1) : 0;
   return c;
 }

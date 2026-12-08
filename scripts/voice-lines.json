@@ -1,0 +1,146 @@
+[
+ {
+  "key": "51d27c59",
+  "text": "Welcome to flight school, Kestrel. W A S D to fly. Head for the blue marker."
+ },
+ {
+  "key": "fdb80b7c",
+  "text": "Welcome to flight school, Kestrel. Drag the left stick to fly. Head for the blue marker."
+ },
+ {
+  "key": "555e601f",
+  "text": "Welcome to flight school, Kestrel. Use the left stick to fly. Head for the blue marker."
+ },
+ {
+  "key": "334067a1",
+  "text": "Good. The next marker is behind you. Move the mouse to bring the nose round."
+ },
+ {
+  "key": "77bc8e01",
+  "text": "Good. The next marker is behind you. Point the stick that way to bring the nose round."
+ },
+ {
+  "key": "9a902f7e",
+  "text": "Good. The next marker is behind you. Use the right stick to bring the nose round."
+ },
+ {
+  "key": "fc2c1d37",
+  "text": "A long leg now. Hold Shift to burn most of the way."
+ },
+ {
+  "key": "cad3af5e",
+  "text": "A long leg now. Hold Boost to burn most of the way."
+ },
+ {
+  "key": "d96abbd3",
+  "text": "A long leg now. Hold L2 to burn most of the way."
+ },
+ {
+  "key": "217d017f",
+  "text": "Q throws you sideways out of trouble. It costs a little boost fuel. Dodge twice."
+ },
+ {
+  "key": "27f2b61b",
+  "text": "Dodge throws you sideways out of trouble. It costs a little boost fuel. Dodge twice."
+ },
+ {
+  "key": "ecc630b4",
+  "text": "Circle throws you sideways out of trouble. It costs a little boost fuel. Dodge twice."
+ },
+ {
+  "key": "782be712",
+  "text": "Your ship keeps its momentum. Let go of W A S D and the retro thrusters brake you. Fly to the marker and come to a stop inside it."
+ },
+ {
+  "key": "bbdf15a6",
+  "text": "Your ship keeps its momentum. Let go of the stick and the retro thrusters brake you. Fly to the marker and come to a stop inside it."
+ },
+ {
+  "key": "cd6d8447",
+  "text": "Your ship keeps its momentum. Let go of the left stick and the retro thrusters brake you. Fly to the marker and come to a stop inside it."
+ },
+ {
+  "key": "1c9d848b",
+  "text": "Last one: land on the Halcyon. Fly slowly into the glowing ring behind her stern; that is where you repair and rearm in a fight."
+ },
+ {
+  "key": "eabe06b4",
+  "text": "Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. Left click to shoot."
+ },
+ {
+  "key": "e832be5f",
+  "text": "Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. Hold Guns to shoot."
+ },
+ {
+  "key": "5ff06595",
+  "text": "Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. R2 to shoot."
+ },
+ {
+  "key": "7105307f",
+  "text": "Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then hold right click."
+ },
+ {
+  "key": "5534131b",
+  "text": "Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then tap Missile (it fires once locked)."
+ },
+ {
+  "key": "7e2a6124",
+  "text": "Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then hold R1."
+ },
+ {
+  "key": "30a1df49",
+  "text": "These two shoot back. Keep your guns on them while you slide out of their fire: A and D slide you sideways while the mouse aims. Lark and Vane are with you: C sends them after your target. If a missile comes at you, X."
+ },
+ {
+  "key": "7ceb24e6",
+  "text": "These two shoot back. Keep your guns on them while you slide out of their fire: Hold Guns, and the stick slides you any way while the nose stays on target. Lark and Vane are with you: Wing, then Attack my target sends them after your target. If a missile comes at you, Flare (they also drop by themselves)."
+ },
+ {
+  "key": "990e46d9",
+  "text": "These two shoot back. Keep your guns on them while you slide out of their fire: The left stick moves you while the right stick aims. Lark and Vane are with you: L3 sends them after your target. If a missile comes at you, Square."
+ },
+ {
+  "key": "9de3366b",
+  "text": "Capital ships are taken apart, not shot down. T cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage. Lark and Vane hold formation until you give them orders."
+ },
+ {
+  "key": "0b552a72",
+  "text": "Capital ships are taken apart, not shot down. Tapping a part cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage. Lark and Vane hold formation until you give them orders."
+ },
+ {
+  "key": "5ab0b16b",
+  "text": "Capital ships are taken apart, not shot down. Triangle cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage. Lark and Vane hold formation until you give them orders."
+ },
+ {
+  "key": "3e64b495",
+  "text": "Red line! That is her beam charging. Get off the line before it fires: Q."
+ },
+ {
+  "key": "b6b5e089",
+  "text": "Red line! That is her beam charging. Get off the line before it fires: Dodge."
+ },
+ {
+  "key": "42f3bf8c",
+  "text": "Red line! That is her beam charging. Get off the line before it fires: Circle."
+ },
+ {
+  "key": "e9b7ae68",
+  "text": "Generator down. Now her turrets. Send your wing in with G."
+ },
+ {
+  "key": "400f624b",
+  "text": "Generator down. Now her turrets. Send your wing in with Wing, then Hit turrets."
+ },
+ {
+  "key": "c46586b6",
+  "text": "Generator down. Now her turrets. Send your wing in with the touchpad."
+ },
+ {
+  "key": "23eae632",
+  "text": "Her guns are quiet. Now the beam cannon at her bow."
+ },
+ {
+  "key": "4069c0eb",
+  "text": "Last, her engines at the stern. No engines, no escape."
+ }
+]

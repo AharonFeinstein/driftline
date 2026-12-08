@@ -266,23 +266,36 @@ function drawRadar(ctx: CanvasRenderingContext2D, g: Game, p: Ship, rx: number, 
  */
 function drawCompact(v: View, g: Game, p: Ship, dev: Device): void {
   const ctx = v.ctx, w = g.world, W = v.W, H = v.H, k = SHIPS[p.kind];
+  const tall = H > W; // portrait: status + objective beside the radar, comms full width under them
+  const R = 40, rx = W - 12 - R, ry = 12 + R;
+  // layout
+  const sw = tall ? Math.min(220, rx - R - 10 - 62) : 190, sx = tall ? 62 : W / 2 - sw / 2, sy = tall ? 10 : 46;
+  const ow = tall ? rx - R - 10 - 10 : 170, ox = tall ? 10 : rx - R - 10 - ow, oy = tall ? 66 : 12;
+  const cx0 = 10, cw = tall ? W - 20 : Math.min(340, W * 0.36);
+  // objective (measured first: in portrait comms go under it)
+  const def = missionDef(g), m = g.mission;
+  const obj = def && m ? def.objectives.find((o) => o.kind === 'primary' && m.objectives[o.id] !== 'done') ?? def.objectives.find((o) => m.objectives[o.id] === 'open') : undefined;
+  const head = obj ? obj.text : def ? def.title : `Wave ${g.wave}`;
+  const ol = wrapText(ctx, head, ow - 16, 11).slice(0, 2);
+  const oh = 14 + ol.length * 14;
+  const cy0 = tall ? Math.max(oy + oh, ry + R) + 8 : 10;
   // comms
-  const cw = Math.min(340, W * 0.36);
   const msgs = g.comms.filter((m) => w.t >= m.t && w.t - m.t < COMMS_SECONDS).slice(-2);
+  let commsBottom = cy0;
   if (msgs.length) {
-    const lines = msgs.map((m) => ({ m, l: wrapText(ctx, prompt(m.text, dev), cw - 18, 12).slice(0, 3) }));
+    const lines = msgs.map((m) => ({ m, l: wrapText(ctx, prompt(m.text, dev), cw - 18, 12).slice(0, tall ? 4 : 3) }));
     const h = lines.reduce((a, o) => a + 15 + o.l.length * 15, 0) + 8;
-    panel(ctx, 10, 10, cw, h);
-    let cy = 20;
+    panel(ctx, cx0, cy0, cw, h);
+    commsBottom = cy0 + h;
+    let cy = cy0 + 10;
     for (const { m, l } of lines) {
       const col = m.who === CONTROL ? C.control : m.who === 'Warning' ? C.mg : m.who === 'System' ? C.ink2 : C.fr;
-      txt(ctx, m.who, 19, cy + 6, col, 11);
+      txt(ctx, m.who, cx0 + 9, cy + 6, col, 11);
       cy += 15;
-      for (const s of l) { txt(ctx, s, 19, cy + 6, C.ink, 12, 'left', 500); cy += 15; }
+      for (const s of l) { txt(ctx, s, cx0 + 9, cy + 6, C.ink, 12, 'left', 500); cy += 15; }
     }
   }
-  // status strip, top centre under the II / Assist buttons
-  const sw = 190, sx = W / 2 - sw / 2, sy = 46;
+  // status strip
   panel(ctx, sx, sy, sw, 50);
   const thin = (y: number, f: number, col: string, label: string) => {
     txt(ctx, label, sx + 10, y + 5, C.ink2, 10);
@@ -293,20 +306,14 @@ function drawCompact(v: View, g: Game, p: Ship, dev: Device): void {
   thin(sy + 22, p.shield / k.shield, C.shield, 'Shield');
   const dcd = p.dcd ?? 0, canDodge = dcd <= 0 && p.ab >= DODGE.cost;
   txt(ctx, `M ${p.mis}  F ${p.cms}  ${canDodge ? 'Dodge ✓' : 'Dodge …'}`, sx + 10, sy + 42, C.ink2, 10);
-  // radar + objective, top right
-  const R = 40, rx = W - 12 - R, ry = 12 + R;
+  // radar + objective
   drawRadar(ctx, g, p, rx, ry, R);
-  const def = missionDef(g), m = g.mission;
-  const obj = def && m ? def.objectives.find((o) => o.kind === 'primary' && m.objectives[o.id] !== 'done') ?? def.objectives.find((o) => m.objectives[o.id] === 'open') : undefined;
-  const head = obj ? obj.text : def ? def.title : `Wave ${g.wave}`;
-  const ow = 170, ox = rx - R - 10 - ow;
-  const ol = wrapText(ctx, head, ow - 16, 11).slice(0, 2);
-  panel(ctx, ox, 12, ow, 14 + ol.length * 14);
-  ol.forEach((s, i) => txt(ctx, s, ox + 8, 26 + i * 14, C.ink, 11, 'left', 500));
+  panel(ctx, ox, oy, ow, oh);
+  ol.forEach((s, i) => txt(ctx, s, ox + 8, oy + 14 + i * 14, C.ink, 11, 'left', 500));
   // target card
   const t = targetOf(w, p.tgt);
   if (t) {
-    const s = t.ship, tk = SHIPS[s.kind], col = t.team ? C.ho : C.fr, ty = ry + R + 8, tw = 150, tx = W - 12 - tw;
+    const s = t.ship, tk = SHIPS[s.kind], col = t.team ? C.ho : C.fr, ty = tall ? commsBottom + 8 : ry + R + 8, tw = 150, tx = W - 12 - tw;
     panel(ctx, tx, ty, tw, 40);
     txt(ctx, t.sub ? `${t.sub.name} · ${s.name}` : s.name, tx + 8, ty + 15, col, 11);
     txt(ctx, `${Math.round(dist(p, t))} m`, tx + tw - 8, ty + 15, C.ink2, 10, 'right');

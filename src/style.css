@@ -52,18 +52,23 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #pad .acts .big button.fire { width: 104px; height: 104px; background: rgba(63, 224, 192, .22); border-color: var(--fr); }
 #pad .acts .big button.mis { background: rgba(255, 170, 80, .16); border-color: rgba(255, 190, 120, .7); }
 #pad .top { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+/* portrait: pause goes top-left, beside the status strip */
+@media (orientation: portrait) { #pad .top { left: max(10px, env(safe-area-inset-left)); transform: none; } }
 #pad .top button.sm { width: auto; min-width: 40px; height: 30px; padding: 0 10px; border-radius: 15px; }
 #pad .menu { display: none; position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 178px); flex-direction: column; gap: 6px; }
 #pad .menu.open { display: flex; }
 #pad .menu button { border-radius: 10px; height: 40px; padding: 0 14px; font-size: 13px; text-align: left; background: rgba(10, 18, 32, .85); }
 body.touch #pad { display: block; }
 #rotate { display: none; position: fixed; inset: 0; z-index: 50; background: #05070d; color: var(--ink); align-items: center; justify-content: center; font: 600 18px "Chakra Petch", sans-serif; text-align: center; padding: 24px; }
-@media (pointer: coarse) and (orientation: portrait) { #rotate { display: flex; } }
+
 
 /* context buttons: Flare only shows with a missile inbound; Dodge pulses when the beam is on you */
 #pad button.ctx.hide { display: none; }
 #pad button.pulse { animation: pulse .5s ease-in-out infinite alternate; border-color: #ff5050; }
 #pad button.armed { background: rgba(255, 170, 80, .45); }
+/* tutorial: the control to use now */
+#pad button.hint, #wing button.hint { animation: hint .45s ease-in-out infinite alternate; border-color: #ffbe5a; color: #fff6e6; }
+@keyframes hint { from { background: rgba(255, 190, 90, .12); box-shadow: 0 0 0 0 rgba(255, 190, 90, 0); } to { background: rgba(255, 190, 90, .5); box-shadow: 0 0 18px 4px rgba(255, 190, 90, .55); } }
 @keyframes pulse { from { background: rgba(255, 80, 80, .15); } to { background: rgba(255, 80, 80, .55); } }
 
 table.steps { border-collapse: collapse; margin: 6px 0; font: 500 14px Inter, sans-serif; }

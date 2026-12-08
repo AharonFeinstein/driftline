@@ -70,7 +70,7 @@ const KITE = 'M24 0L10-3 2-4-4-13-11-13-9-4-12-3-12 3-9 4-11 13-4 13 2 4 10 3Z';
 export const SHIPS: Record<ShipKind, ShipClass> = {
   fighter: { r: 15, hull: 120, shield: 80, cruise: 370, fwd: 320, rev: 290, side: 300, maxTurn: 4.6, angAcc: 30, gunCd: 0.12, dmg: 9, mis: 8, cms: 6, pts: 0, cls: 'Heron interceptor', path: HERON },
   wing: { r: 15, hull: 110, shield: 70, cruise: 340, fwd: 300, rev: 250, side: 250, maxTurn: 3.0, angAcc: 13, gunCd: 0.14, dmg: 8, mis: 4, cms: 3, pts: 0, cls: 'Kite fighter', path: KITE },
-  raider: { r: 14, hull: 82, shield: 34, cruise: 340, fwd: 300, rev: 210, side: 190, maxTurn: 3.3, angAcc: 14, gunCd: 0.18, dmg: 7, mis: 0, cms: 1, pts: 100, cls: 'Ashen raider', path: 'M21 0L7-3-1-11-10-12-7-4-11 0-7 4-10 12-1 11 7 3Z' },
+  raider: { r: 14, hull: 82, shield: 34, cruise: 340, fwd: 300, rev: 210, side: 190, maxTurn: 3.3, angAcc: 14, gunCd: 0.18, dmg: 7, mis: 2, cms: 1, pts: 100, cls: 'Ashen raider', path: 'M21 0L7-3-1-11-10-12-7-4-11 0-7 4-10 12-1 11 7 3Z' },
   destroyer: { r: 408, len: 817, wid: 213, hull: 3400, shield: 0, cruise: 50, fwd: 14, rev: 10, side: 5, maxTurn: 0.1, angAcc: 0.07, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 2000, cls: 'Pyre-class destroyer', subs: scaleSubs(DESTROYER_SUBS, CAPITAL_SCALE.destroyer),
     path: scalePath('M215 0L160-26 120-30 70-50-30-56-150-52-205-38-215-20-215 20-205 38-150 52-30 56 70 50 120 30 160 26Z', CAPITAL_SCALE.destroyer) },
   carrier: { r: 477, len: 954, wid: 317, hull: 6000, shield: 0, cruise: 90, fwd: 16, rev: 12, side: 6, maxTurn: 0.12, angAcc: 0.08, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Haven-class carrier', subs: scaleSubs(CARRIER_SUBS, CAPITAL_SCALE.carrier),
@@ -150,3 +150,21 @@ export const DODGE = { speed: 380, cooldown: 1.6, cost: 15 };
 export const FLARE = { cooldown: 1, spoof: 0.75 };
 export const SHIELD = { delay: 1.5, regen: 9 };
 export const WEAPON_REGEN = 16;
+
+/**
+ * Enemy pilots (owner: "the time it takes to destroy enemies is ok, but they should be better at fighting
+ * back"): steadier aim, open fire a little earlier and from a wider cone, and use missiles. Measured in a
+ * scripted 1v2 duel: damage they deal per second +~50%, time to kill them unchanged. (Dodging bolts and
+ * harder strafing were tried: both made them much slower to kill, so they're out.)
+ * Friendly wingmen keep the older numbers (jitter 0.12, missile 0.006, range 820, cone 0.08).
+ */
+export const ENEMY_AI = {
+  /** aim wobble (rad) */
+  jitter: 0.05,
+  /** chance per step (60/s) to launch once locked: ~one missile every 4 s of lock */
+  missile: 0.004,
+  /** strafe strength while close, and the ranges they strafe / open fire from */
+  strafe: 0.6, strafeRange: 500, fireRange: 880,
+  /** fire when the nose is this close to the lead point (rad) */
+  fireCone: 0.12,
+};
