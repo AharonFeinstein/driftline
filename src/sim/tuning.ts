@@ -39,7 +39,7 @@ export interface SubSpec {
 }
 
 /** Capital hulls are authored small and scaled up here (owner asked for bigger capital ships). */
-export const CAPITAL_SCALE = { destroyer: 2.6, carrier: 2.8, freighter: 1.6 };
+export const CAPITAL_SCALE = { destroyer: 2.6, carrier: 2.8, freighter: 1.6, station: 2.4 };
 /** Multiply every coordinate in an SVG path (M/L/Z polygons only). */
 export const scalePath = (path: string, k: number): string => path.replace(/-?\d+(\.\d+)?/g, (n) => String(+(Number(n) * k).toFixed(1)));
 /** Parts move out with the hull; their size grows a bit less so they stay a precise target. */
@@ -54,6 +54,14 @@ const DESTROYER_SUBS: SubSpec[] = [
   { kind: 'turret', name: 'Turret 4', ox: -70, oy: 46, r: 17, hp: 220 },
   { kind: 'shieldgen', name: 'Shield generator', ox: 10, oy: 0, r: 24, hp: 400 },
   { kind: 'engine', name: 'Engines', ox: -192, oy: 0, r: 32, hp: 500 },
+];
+const STATION_SUBS: SubSpec[] = [
+  { kind: 'mast', name: 'Sensor mast', ox: 55, oy: -55, r: 26, hp: 380 },
+  { kind: 'shieldgen', name: 'Shield generator', ox: -55, oy: 55, r: 24, hp: 400 },
+  { kind: 'turret', name: 'Turret 1', ox: 112, oy: 0, r: 17, hp: 220 },
+  { kind: 'turret', name: 'Turret 2', ox: -112, oy: 0, r: 17, hp: 220 },
+  { kind: 'turret', name: 'Turret 3', ox: 0, oy: 112, r: 17, hp: 220 },
+  { kind: 'turret', name: 'Turret 4', ox: 0, oy: -112, r: 17, hp: 220 },
 ];
 const CARRIER_SUBS: SubSpec[] = [
   { kind: 'turret', name: 'Turret 1', ox: 160, oy: -62, r: 17, hp: 260 },
@@ -77,6 +85,9 @@ export const SHIPS: Record<ShipKind, ShipClass> = {
     path: scalePath('M265 0L230-40 150-80-200-88-265-60-265 60-200 88 150 80 230 40Z', CAPITAL_SCALE.carrier) },
   freighter: { r: 122, len: 243, wid: 83, hull: 1600, shield: 0, cruise: 70, fwd: 18, rev: 14, side: 8, maxTurn: 0.3, angAcc: 0.25, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Ore hauler',
     path: scalePath('M76 0L62-18 30-26-60-26-76-18-76 18-60 26 30 26 62 18Z', CAPITAL_SCALE.freighter) },
+  // listening post: a slowly turning octagonal hub; stationary (no thrust)
+  station: { r: Math.round(150 * CAPITAL_SCALE.station), len: Math.round(300 * CAPITAL_SCALE.station), wid: Math.round(300 * CAPITAL_SCALE.station), hull: 2400, shield: 0, cruise: 0, fwd: 0, rev: 0, side: 0, maxTurn: 0.03, angAcc: 0.02, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 2500, cls: 'Ashen listening post', subs: scaleSubs(STATION_SUBS, CAPITAL_SCALE.station),
+    path: scalePath('M139 57L57 139L-57 139L-139 57L-139 -57L-57 -139L57 -139L139 -57Z', CAPITAL_SCALE.station) },
   interceptor: { r: 13, hull: 60, shield: 36, cruise: 420, fwd: 360, rev: 280, side: 280, maxTurn: 4.4, angAcc: 22, gunCd: 0.15, dmg: 6, mis: 0, cms: 2, pts: 150, cls: 'Ashen interceptor', path: 'M22 0L10-3 4-6-2-14-8-15-5-5-12-3-12 3-5 5-8 15-2 14 4 6 10 3Z' },
   gunship: { r: 28, hull: 320, shield: 130, cruise: 210, fwd: 150, rev: 120, side: 100, maxTurn: 1.3, angAcc: 3.5, gunCd: 0.35, dmg: 10, mis: 14, cms: 3, pts: 400, cls: 'Ashen lancer gunship', path: 'M30 0L22-7 10-9 6-22-6-24-10-12-24-12-30-6-30 6-24 12-10 12-6 24 6 22 10 9 22 7Z' },
   bomber: { r: 22, hull: 230, shield: 92, cruise: 250, fwd: 180, rev: 140, side: 110, maxTurn: 1.85, angAcc: 5.5, gunCd: 0.3, dmg: 14, mis: 4, cms: 2, pts: 300, cls: 'Ashen bomber', path: 'M23 0L12-8 2-9-10-20-22-14-19-6-23 0-19 6-22 14-10 20 2 9 12 8Z' },

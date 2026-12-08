@@ -1,9 +1,10 @@
 // Mission scripting. A mission is plain data: spawn groups, objectives, and triggers
 // ("when this condition holds, do these actions"). The engine below evaluates triggers each step.
 // Mission *state* lives in Game.mission (JSON); the definition is looked up by id.
+import { rnd } from '../sim/math';
 import { subAlive } from '../sim/targets';
 import type { ShipKind, SubKind, Team, WingOrder, World } from '../sim/types';
-import { makeAce, spawnShip } from '../sim/world';
+import { makeAce, maxHull, spawnShip } from '../sim/world';
 
 export interface SpawnSpec {
   kind: ShipKind;
@@ -29,6 +30,8 @@ export interface SpawnSpec {
   minHull?: number;
   /** a named enemy ace (tougher, dodges, breaks off when beaten) */
   ace?: boolean;
+  /** scale this ship's hull (e.g. a sturdier survey ship) */
+  hullMult?: number;
 }
 
 /** Things the player does that a tutorial can wait for (counted per mission, see `did`). */
@@ -54,7 +57,13 @@ export type Cond =
   /** the player is moving slower than this (m/s) */
   | { t: 'slow'; below: number }
   /** a flag was set at least `secs` ago (default 0) */
-  | { t: 'flag'; name: string; secs?: number };
+  | { t: 'flag'; name: string; secs?: number }
+  /** the option picked on the briefing card (see MissionDef.choice) */
+  | { t: 'choice'; is: string }
+  /** an outcome carried over from an earlier mission (see the `story` action) */
+  | { t: 'story'; key: string; is: string }
+  /** a named ship is below this fraction of its hull */
+  | { t: 'hullBelow'; name: string; frac: number };
 
 export type Action =
   | { t: 'say'; who: string; text: string; delay?: number }
@@ -72,7 +81,11 @@ export type Action =
    * Show which control to use: the phone button flashes, keyboard/controller get a pulsing key label by the
    * ship. `n` + `act`: show progress ("1 / 2"). `secs`: a short flash over the step's own hint. No ctl: clear.
    */
-  | { t: 'hint'; ctl?: string; n?: number; act?: Act; secs?: number };
+  | { t: 'hint'; ctl?: string; n?: number; act?: Act; secs?: number }
+  /** record an outcome for later missions (kept on the device) */
+  | { t: 'story'; key: string; value: string }
+  /** send a named ship along a route (e.g. a crippled ship whose engines come back) */
+  | { t: 'route'; name: string; route: [number, number][]; speed?: number };
 
 export interface Trigger {
   when: Cond;
@@ -96,6 +109,15 @@ export interface MissionDef {
   menu: { group: 'Training' | 'Missions'; blurb: string };
   /** training: the debrief shows step times and accuracy (for tuning) */
   training?: boolean;
+  /** asteroid fields: `n` rocks of radius min..max scattered in a disc, kept clear of `clear` points */
+  rocks?: { x: number; y: number; r: number; n: number; min: number; max: number; clear?: [number, number, number][] }[];
+  /** move the planet for this mission */
+  planet?: { x: number; y: number };
+  /**
+   * A decision on the briefing card. The pick spawns group `start_<option id>` next to `start`, can be
+   * tested with the `choice` condition, and is remembered as story key `<id>`.
+   */
+  choice?: { id: string; title: string; options: { id: string; label: string; blurb: string }[] };
 }
 
 export interface MissionState {
@@ -122,6 +144,10 @@ export interface MissionState {
   flash?: { ctl: string; until: number };
   /** for tuning: player shots, hits, damage taken */
   stats: { shots: number; hits: number; taken: number };
+  /** the briefing pick, outcomes from earlier missions, and outcomes this mission records */
+  choice?: string;
+  known: Record<string, string>;
+  story: Record<string, string>;
 }
 
 export function newMissionState(def: MissionDef): MissionState {
@@ -129,7 +155,7 @@ export function newMissionState(def: MissionDef): MissionState {
     id: def.id, status: 'active', endText: '',
     objectives: Object.fromEntries(def.objectives.map((o) => [o.id, 'open' as ObjectiveState])),
     fired: def.triggers.map(() => false), arrived: {}, lost: {}, dead: [], kills: 0,
-    flags: {}, count: {}, base: {}, log: [], stats: { shots: 0, hits: 0, taken: 0 },
+    flags: {}, count: {}, base: {}, log: [], stats: { shots: 0, hits: 0, taken: 0 }, known: {}, story: {},
   };
 }
 
@@ -147,6 +173,7 @@ export function spawnGroup(w: World, specs: SpawnSpec[]): number | undefined {
     if (p.trail) { s.trail = p.trail; s.trailDist = p.trailDist ?? 1200; }
     if (p.minHull !== undefined) s.minHull = p.minHull;
     if (p.ace) makeAce(s);
+    if (p.hullMult) { s.hm = p.hullMult; s.hull = maxHull(s); }
     if (p.player) { pid = s.id; s.assist = false; } // the player's one flight mode (AI pilots keep assist)
   }
   return pid;
@@ -179,5 +206,27 @@ export function check(c: Cond, w: World, m: MissionState, pid = -1): boolean {
     case 'did': return (m.count[c.what] ?? 0) - (m.base[c.what] ?? 0) >= (c.n ?? 1);
     case 'slow': return !!p && Math.hypot(p.vx, p.vy) < c.below;
     case 'flag': return m.flags[c.name] !== undefined && w.t - m.flags[c.name] >= (c.secs ?? 0);
+    case 'choice': return m.choice === c.is;
+    case 'story': return (m.story[c.key] ?? m.known[c.key]) === c.is;
+    case 'hullBelow': {
+      const s = w.ships.find((x) => x.name === c.name);
+      return !!s && s.hull < maxHull(s) * c.frac;
+    }
+  }
+}
+
+/** Scatter a mission's asteroid fields (seeded, so the same game seed gives the same field). */
+export function placeRocks(w: World, def: MissionDef): void {
+  if (!def.rocks) return;
+  const rocks = (w.rocks = w.rocks ?? []);
+  for (const f of def.rocks) {
+    for (let tries = 0, made = 0; made < f.n && tries < f.n * 30; tries++) {
+      const a = rnd(w) * Math.PI * 2, d = Math.sqrt(rnd(w)) * f.r, r = f.min + rnd(w) * (f.max - f.min);
+      const x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;
+      if (f.clear?.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr + r)) continue;
+      if (rocks.some((o) => Math.hypot(x - o.x, y - o.y) < o.r + r + 40)) continue;
+      rocks.push({ x: Math.round(x), y: Math.round(y), r: Math.round(r), seed: Math.floor(rnd(w) * 1e6) });
+      made++;
+    }
   }
 }

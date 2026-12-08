@@ -9,7 +9,7 @@ import type { Command } from '../src/sim/types';
 
 describe('training missions', () => {
   it('are listed before Ore Lane', () => {
-    expect(MISSION_LIST.map((m) => m.id)).toEqual(['tut-flight', 'tut-guns', 'tut-capital', 'ore-lane']);
+    expect(MISSION_LIST.map((m) => m.id)).toEqual(['tut-flight', 'tut-guns', 'tut-capital', 'ore-lane', 'lifeline', 'listening-post']);
   });
 
   it('Flight school can be flown start to finish by a simple scripted pilot', () => {

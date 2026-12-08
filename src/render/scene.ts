@@ -7,6 +7,7 @@ import { C, drawGlow, txt } from './draw';
 import { shipSprite, type Livery } from './shipArt';
 import { toScreen, type View } from './view';
 import { drawParts } from './parts';
+import { maxHull } from '../sim/world';
 
 /** Ships are drawn larger than their collision radius so heading reads at a glance. */
 export const SHIP_ART_SCALE = 1.35;
@@ -90,6 +91,53 @@ export function drawDust(v: View, vel: { vx: number; vy: number }): void {
         }
       }
     }
+  }
+}
+
+/** Asteroid outlines: a lumpy polygon per rock (by its seed), cached as unit offsets. */
+const rockShape = new Map<number, { pts: [number, number][]; craters: [number, number, number][] }>();
+function rockOf(seed: number) {
+  let sh = rockShape.get(seed);
+  if (!sh) {
+    let h = seed * 2654435761 >>> 0;
+    const r = () => ((h = (Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296);
+    const n = 13 + Math.floor(r() * 6), pts: [number, number][] = [];
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU, d = 0.82 + r() * 0.3; pts.push([Math.cos(a) * d, Math.sin(a) * d]); }
+    const craters: [number, number, number][] = [];
+    for (let i = 0; i < 4 + Math.floor(r() * 4); i++) { const a = r() * TAU, d = r() * 0.6; craters.push([Math.cos(a) * d, Math.sin(a) * d, 0.08 + r() * 0.16]); }
+    sh = { pts, craters };
+    rockShape.set(seed, sh);
+  }
+  return sh;
+}
+
+export function drawRocks(v: View, w: World): void {
+  const { ctx, W, H } = v, z = v.cam.z;
+  for (const rk of w.rocks ?? []) {
+    const [x, y] = toScreen(v, rk.x, rk.y), r = rk.r * z;
+    if (x + r < 0 || x - r > W || y + r < 0 || y - r > H) continue;
+    const sh = rockOf(rk.seed), rot = rk.seed * 0.7 + (w.t * 0.02 * ((rk.seed % 5) - 2)) / 3;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    sh.pts.forEach(([px, py], i) => (i ? ctx.lineTo(px * r, py * r) : ctx.moveTo(px * r, py * r)));
+    ctx.closePath();
+    const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r * 1.1);
+    g.addColorStop(0, '#6f675f'); g.addColorStop(0.55, '#3d3732'); g.addColorStop(1, '#16130f');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.6)';
+    ctx.lineWidth = Math.max(1, r * 0.03);
+    ctx.stroke();
+    for (const [cx, cy, cr] of sh.craters) {
+      ctx.fillStyle = 'rgba(0,0,0,.28)';
+      ctx.beginPath(); ctx.arc(cx * r, cy * r, cr * r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,240,220,.08)';
+      ctx.lineWidth = Math.max(0.5, cr * r * 0.2);
+      ctx.beginPath(); ctx.arc(cx * r, cy * r, cr * r, Math.PI * 0.9, Math.PI * 1.7); ctx.stroke();
+    }
+    ctx.restore();
   }
 }
 
@@ -258,7 +306,7 @@ function drawCapital(v: View, s: Ship): void {
   ctx.rotate(s.a);
   ctx.scale(z, z);
   // engine glow at the stern
-  if (enginesUp) {
+  if (enginesUp && s.kind !== 'station') {
     ctx.globalCompositeOperation = 'lighter';
     for (const side of s.kind === 'freighter' ? [0] : [-0.22, 0.22]) drawGlow(ctx, enemy ? '#ff8a4a' : '#6fd8ff', -len / 2, side * wid, wid * 0.32, 0.55);
     ctx.globalCompositeOperation = 'source-over';
@@ -352,7 +400,7 @@ export function drawGate(v: View, gate: [number, number] | undefined): void {
 
 /** Scorch marks and fires on a capital hull, more of them the more it's hurt. Positions are fixed per ship. */
 function drawDamage(ctx: CanvasRenderingContext2D, s: Ship, len: number, wid: number): void {
-  const k = SHIPS[s.kind], hurt = 1 - s.hull / k.hull;
+  const hurt = 1 - s.hull / maxHull(s);
   const n = Math.floor(hurt * 14);
   const now = performance.now();
   for (let i = 0; i < n; i++) {

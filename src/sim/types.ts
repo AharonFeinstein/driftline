@@ -2,14 +2,14 @@
 // the same world can run in the browser, in a Web Worker or on a Node server.
 
 export type Team = 0 | 1;
-export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber' | 'interceptor' | 'gunship' | 'destroyer' | 'carrier' | 'freighter';
+export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber' | 'interceptor' | 'gunship' | 'destroyer' | 'carrier' | 'freighter' | 'station';
 export type GunId = 'pulse' | 'flak' | 'rail' | 'ion';
 export type MslId = 'seeker' | 'swarm' | 'torpedo';
 export interface Loadout { gun: GunId; msl: MslId }
 /** attack: free/my target; form: on my wing; disable: go for a capital's engines; turrets: strip its guns */
 /** auto (default): wingmen pick their own fights; attack: your target until it dies, then auto. */
 export type WingOrder = 'auto' | 'attack' | 'form' | 'disable' | 'turrets';
-export type SubKind = 'engine' | 'turret' | 'beam' | 'shieldgen';
+export type SubKind = 'engine' | 'turret' | 'beam' | 'shieldgen' | 'mast';
 
 /** A part of a capital ship that can be targeted and destroyed on its own. */
 export interface Subsystem {
@@ -77,6 +77,8 @@ export interface Ship extends Body {
   /** named enemy ace: dodges, aims better, retreats when beaten */
   ace?: boolean;
   /** flying off the field (an ace breaking away); removed once far enough */
+  /** hull multiplier for a one-off sturdier ship (mission data) */
+  hm?: number;
   fleeing?: boolean;
   /** current target id, -1 for none */
   tgt: number;
@@ -145,6 +147,16 @@ export interface World {
   ships: Ship[];
   shots: Shot[];
   planet: Planet;
+  /** asteroids: fixed round obstacles that ships bounce off and shots break on (cover) */
+  rocks?: Rock[];
+}
+
+export interface Rock {
+  x: number;
+  y: number;
+  r: number;
+  /** shape seed for drawing */
+  seed: number;
 }
 
 /** Everything a pilot (human, AI or network peer) can ask of a ship in one step. */
@@ -172,6 +184,8 @@ export interface Command {
 export type SimEvent =
   | { t: 'fire'; x: number; y: number; id: number; team: Team; gun?: string }
   | { t: 'flee' | 'escaped'; id: number; name: string }
+  /** a shot broke on an asteroid */
+  | { t: 'rock'; x: number; y: number }
   | { t: 'hit' | 'shd'; x: number; y: number; id: number; dmg: number; by?: number }
   | { t: 'boom'; x: number; y: number; vx: number; vy: number; a: number; id: number; kind: ShipKind; team: Team; name: string; by: number; group?: string }
   | { t: 'lock'; id: number }

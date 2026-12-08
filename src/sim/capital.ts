@@ -83,6 +83,29 @@ export function collideHulls(w: World, ev: SimEvent[]): void {
   }
 }
 
+/** Asteroids: ships (not capitals) are pushed out and bounce, like a hull bump. */
+export function collideRocks(w: World, ev: SimEvent[]): void {
+  if (!w.rocks?.length) return;
+  for (const s of w.ships) {
+    if (s.dead || isCapital(s)) continue;
+    const sr = SHIPS[s.kind].r;
+    for (const r of w.rocks) {
+      const dx = s.x - r.x, dy = s.y - r.y, R = r.r + sr, d2 = dx * dx + dy * dy;
+      if (d2 >= R * R) continue;
+      const d = Math.sqrt(d2) || 1, nx = dx / d, ny = dy / d;
+      s.x = r.x + nx * R;
+      s.y = r.y + ny * R;
+      const vn = s.vx * nx + s.vy * ny;
+      if (vn < 0) {
+        s.vx -= (1 + HULL_BUMP.bounce) * vn * nx;
+        s.vy -= (1 + HULL_BUMP.bounce) * vn * ny;
+        ev.push({ t: 'bump', x: s.x, y: s.y, id: s.id, v: -vn });
+        if (-vn > HULL_BUMP.minDmgSpeed) hurt(s, -vn * HULL_BUMP.dmgPerSpeed, -1, ev);
+      }
+    }
+  }
+}
+
 /** Nearest hostile within range of a point. Capitals and haulers only when `big`. */
 function nearestHostileTo(w: World, team: number, x: number, y: number, range: number, big: boolean): Ship | undefined {
   let best: Ship | undefined, bd = range;

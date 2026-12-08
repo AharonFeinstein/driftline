@@ -2,7 +2,7 @@
 
 The living "where are we" file. Update it at the end of every task; replace stale lines, keep it short.
 
-_Last updated: 2026-12-08 (capital ships + Ore Lane, uncommitted on branch `capital-ships`)_
+_Last updated: 2026-12-09 (intro + campaign missions Lifeline and Listening Post, branch `capital-ships`)_
 
 ## Where the game is
 
@@ -220,6 +220,29 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   shield generator mid-deck. Ore Lane idle (invulnerable player, 12 seeds): 10/12 wins.
 - **Flight School legs longer** (owner: "distances not far enough in 1st tutorial"): ~1.4 km, ~1.9 km,
   ~5 km boost leg, ~4 km back to marker 4, ~2.6 km to the bay. Scripted pilot: ~67 s (was ~54 s).
+- **Intro and campaign start** (owner: "need some intro story before first mission too"; campaign
+  missions 1-2 of the plan):
+  - Intro: `src/game/story.ts` (6 narrated panels: the driftlines, Thessaly's driftstone, the Ashen Reach's
+    dark gates, the Halcyon, Kestrel, and something in the rings answering the gates). First visit shows
+    a title card (its tap lets audio play), then the panels; Next/Enter, Skip, auto-advance; menu button
+    "The story so far" replays it (`driftline-intro`). Narrator bf_emma, played clean (`VOICES.plain`, no radio chain).
+  - Story outcomes: mission action `story {key,value}`, cond `story {key,is}`; saved on a win to
+    `driftline-story` and passed into later missions. Recorded so far: `vesk` (dead / escaped, Ore Lane),
+    `wren` (saved), `approach` (quiet / loud), `alarm` (yes / no), `post` (destroyed).
+  - Briefing choice: `MissionDef.choice` -> buttons on the briefing card; spawns group `start_<option>`;
+    cond `choice`. Also new: cond `hullBelow`, action `route` (send a ship off), SpawnSpec `hullMult` (`Ship.hm`,
+    used by `maxHull`), `MissionDef.rocks` / `planet`.
+  - Asteroids (`World.rocks`): ships bounce off (like hull bumps), shots break on them (cover, 'rock'
+    event sparks), AI steers past, seeded fields per mission, grey radar dots, lumpy cratered rocks.
+  - **Lifeline**: the survey ship Wren (2x hull) crippled in a ring field; hold 90 s while her engines
+    restart (raiders, interceptors, bombers), then escort her home past the gunship Harrow. Idle player
+    parked by the Wren: 5/6 wins.
+  - **Listening Post**: destroy Watchpost Sere (new `station` class: hub with 4 turrets, shield gen and a
+    new `mast` part). Approach on the briefing: quiet (you + Vane in the rocks; once spotted, 20 s to kill
+    the mast) or loud (full wing + defenders, 45 s). Mast alive at the deadline -> help (gunship Bastion
+    + fighters), and Vesk returns if he escaped Ore Lane. Can't be won idle (you must kill the station).
+  - tests/campaign.test.ts. Shot hooks: `--intro N`, `--mission id --choice quiet`.
+  - Not yet: campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using `approach`/`alarm`.
 - **Loadouts and new enemies** (owner picked "2 and 3" from the fun list):
   - Guns (`GUNS` in tuning.ts): Pulse laser (default), Scatter cannon (4-bolt spread, short), Rail driver
     (slow heavy fast slug), Ion cannon (`WEAPON_FX.ion`: shields x2.2, hull x0.35, ship parts x1.8).

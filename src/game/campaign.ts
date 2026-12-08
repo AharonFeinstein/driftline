@@ -7,7 +7,7 @@ import { maxMissiles } from '../sim/capital';
 import { DEFAULT_LOADOUT, MISSILES, SHIPS } from '../sim/tuning';
 import type { Command, Loadout, Ship, SimEvent, World } from '../sim/types';
 import { byId, createWorld, makeAce, nearestHostile, spawnShip } from '../sim/world';
-import { type Act, check, newMissionState, spawnGroup, type MissionState } from './mission';
+import { check, newMissionState, placeRocks, spawnGroup, type Act, type MissionState } from './mission';
 import { MISSIONS } from './missions';
 
 export interface Msg {
@@ -86,12 +86,25 @@ export function equip(s: Ship, l: Loadout): void {
   s.mis = MISSILES[l.msl].count;
 }
 
-export function newGame(mode: Mode = 'skirmish', seed?: number, missionId = 'ore-lane', loadout: Loadout = DEFAULT_LOADOUT): Game {
+/** Campaign context for a mission: the briefing pick and what earlier missions recorded. */
+export interface StoryIn { choice?: string; known?: Record<string, string> }
+
+export function newGame(mode: Mode = 'skirmish', seed?: number, missionId = 'ore-lane', loadout: Loadout = DEFAULT_LOADOUT, story: StoryIn = {}): Game {
   const world = createWorld(seed);
   if (mode === 'mission') {
     const def = MISSIONS[missionId];
-    const g: Game = { mode, world, pid: -1, wave: 0, waveT: 0, score: 0, over: false, comms: [], mission: newMissionState(def) };
+    const ms = newMissionState(def);
+    ms.known = { ...(story.known ?? {}) };
+    if (def.choice) {
+      const pick = def.choice.options.find((o) => o.id === story.choice)?.id ?? def.choice.options[0].id;
+      ms.choice = pick;
+      ms.story[def.choice.id] = pick;
+    }
+    if (def.planet) { world.planet.x = def.planet.x; world.planet.y = def.planet.y; }
+    placeRocks(world, def);
+    const g: Game = { mode, world, pid: -1, wave: 0, waveT: 0, score: 0, over: false, comms: [], mission: ms };
     g.pid = spawnGroup(world, def.groups.start) ?? -1;
+    if (ms.choice && def.groups['start_' + ms.choice]) g.pid = spawnGroup(world, def.groups['start_' + ms.choice]) ?? g.pid;
     const p = player(g);
     if (p) equip(p, loadout);
     return g;
@@ -173,7 +186,7 @@ function applyRules(g: Game, ev: SimEvent[]): void {
       }
       if (e.team === 1) {
         g.score += SHIPS[e.kind].pts * (e.name === ACE_NAME ? 4 : 1);
-        if (e.name === ACE_NAME) say(g, CONTROL, ACE_DOWN);
+        if (e.name === ACE_NAME) { say(g, CONTROL, ACE_DOWN); if (m) m.story.vesk = 'dead'; }
         if (m) m.kills++;
         const killer = w.ships.find((s) => s.id === e.by);
         if (e.by === g.pid) { if (Math.random() < 0.45) say(g, CONTROL, pick(KILL_LINES)); }
@@ -184,7 +197,7 @@ function applyRules(g: Game, ev: SimEvent[]): void {
       } else if (e.kind === 'wing') say(g, CONTROL, wingDownLine(e.name));
       else if (e.kind === 'freighter') say(g, e.name, HAULER_BREACH);
     } else if (e.t === 'flee') say(g, e.name, ACE_FLEE);
-    else if (e.t === 'escaped') { say(g, CONTROL, aceEscaped(e.name)); if (m) m.dead.push(e.name); }
+    else if (e.t === 'escaped') { say(g, CONTROL, aceEscaped(e.name)); if (m) { m.dead.push(e.name); if (e.name === ACE_NAME) m.story.vesk = 'escaped'; } }
     else if (e.t === 'subDown' && e.by === g.pid) {
       g.score += 250;
       say(g, 'System', `${e.ship}: ${e.name.toLowerCase()} destroyed.`);
@@ -219,6 +232,11 @@ function runMission(g: Game): void {
       }
       else if (a.t === 'nav') m.nav = a.x === undefined || a.y === undefined ? undefined : { x: a.x, y: a.y, r: a.r ?? 150, label: a.label ?? 'Nav' };
       else if (a.t === 'flag') m.flags[a.name] = w.t;
+      else if (a.t === 'story') m.story[a.key] = a.value;
+      else if (a.t === 'route') {
+        const s = w.ships.find((x) => x.name === a.name);
+        if (s) { s.route = a.route.map(([x, y]) => [x, y]); s.wp = 0; if (a.speed !== undefined) s.routeSpeed = a.speed; }
+      }
       else if (a.t === 'stage') { m.flags[a.name] = w.t; m.base = { ...m.count }; m.log.push({ name: a.name, t: w.t }); m.hint = undefined; }
       else if (a.t === 'win' || a.t === 'lose') {
         m.status = a.t === 'win' ? 'won' : 'lost';

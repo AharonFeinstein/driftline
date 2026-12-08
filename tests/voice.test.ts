@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { VOICES, voiceKey } from '../src/audio/voiceKey';
 import { ACE_DOWN, ACE_FLEE, ACE_NAME, BAY_LINE, CONTROL, aceEscaped, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, ORDER_REPLIES, WING_KILL_LINES, beamWarning, wingDownLine } from '../src/game/campaign';
 import { MISSION_LIST } from '../src/game/missions';
+import { INTRO, NARRATOR } from '../src/game/story';
 import { type Device, prompt } from '../src/ui/prompts';
 
 /** Every voiced line, as spoken on each device: mission scripts plus the chatter campaign.ts can say. */
@@ -13,7 +14,8 @@ export function voiceLines(): { key: string; who: string; voice: string; speed: 
   for (const t of KILL_LINES) said.push([CONTROL, t]);
   for (const n of wing) said.push([CONTROL, wingDownLine(n)]);
   for (const n of wing) for (const t of [...WING_KILL_LINES, ...Object.values(ORDER_REPLIES).flat()]) said.push([n, t]);
-  for (const n of ['Hauler Tamsin', 'Hauler Brack', 'Hauler Oriel']) said.push([n, HAULER_BREACH]);
+  for (const n of ['Hauler Tamsin', 'Hauler Brack', 'Hauler Oriel', 'Wren']) said.push([n, HAULER_BREACH]);
+  for (const p of INTRO) said.push([NARRATOR, p.text]);
   said.push([CONTROL, ACE_DOWN], [CONTROL, aceEscaped(ACE_NAME)], [ACE_NAME, ACE_FLEE]);
   said.push(['Warning', MISSILE_WARNING], ['Warning', beamWarning('Cinderfall')], ['Warning', beamWarning('Old Ember')], ['Halcyon deck', BAY_LINE]);
   const out = new Map<string, { key: string; who: string; voice: string; speed: number; text: string }>();

@@ -360,14 +360,19 @@ export class Sound {
     return this.radio ? this.radio.probe(who, text) : Promise.resolve('no audio');
   }
 
+  /** Cut any voice now (e.g. skipping an intro panel). */
+  hush(): void {
+    this.radio?.stop();
+  }
+
   /** Speak a comms line over the radio (only lines that have a recording make a sound). */
   voice(who: string, text: string): void {
     if (this.ok()) this.radio?.say(who, text);
   }
 
-  update(w: World, pid: number, active: boolean): void {
+  update(w: World, pid: number, active: boolean, keepVoice = false): void {
     if (!this.ok() || !active) {
-      this.radio?.stop();
+      if (!keepVoice) this.radio?.stop();
       this.stopMissiles();
       if (this.ac) for (const [id, v] of this.engines) this.endEngine(id, v);
       return;

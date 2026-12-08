@@ -161,6 +161,27 @@ function wear(ctx: CanvasRenderingContext2D, p: Subsystem, f: number, lw: number
   }
 }
 
+/** Sensor mast: a dish on a mount, sweeping round, with a blinking beacon. */
+function mast(ctx: CanvasRenderingContext2D, p: Subsystem, P: Pal, lw: number, now: number): void {
+  const r = p.r;
+  mount(ctx, r * 0.98, P, lw);
+  const a = now / 1400 + p.id;
+  ctx.save(); ctx.rotate(a);
+  // dish: a shallow bowl and its feed arm
+  ctx.fillStyle = P.body; ctx.strokeStyle = P.dark; ctx.lineWidth = lw * 1.5;
+  ctx.beginPath(); ctx.ellipse(r * 0.1, 0, r * 0.32, r * 0.8, 0, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = P.body2;
+  ctx.beginPath(); ctx.ellipse(r * 0.1, 0, r * 0.16, r * 0.62, 0, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = P.trim; ctx.lineWidth = lw * 1.8;
+  ctx.beginPath(); ctx.moveTo(r * 0.1, 0); ctx.lineTo(r * 0.78, 0); ctx.stroke();
+  ctx.restore();
+  const on = Math.sin(now / 160 + p.id) > 0.3;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = on ? 'rgba(255,90,70,.95)' : 'rgba(255,90,70,.25)';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.14, 0, TAU); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+}
+
 /** A destroyed part: a charred, jagged crater with a broken stub and dying embers. */
 function wreck(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, lw: number, now: number): void {
   const r = p.r, pts: [number, number][] = [];
@@ -199,6 +220,7 @@ export function drawParts(ctx: CanvasRenderingContext2D, s: Ship, enemy: boolean
       const heat = p.kind === 'beam' ? (p.st === 1 ? 1 - p.stT / BEAM.charge : p.st === 2 ? 1 : 0) : 0;
       turret(ctx, p, la, P, lw, p.kind === 'beam', heat);
     } else if (p.kind === 'shieldgen') shieldGen(ctx, p, P, lw, f, now);
+    else if (p.kind === 'mast') mast(ctx, p, P, lw, now);
     else engines(ctx, p, P, lw, enemy);
     wear(ctx, p, f, lw, now);
     // hit: a brief white outline

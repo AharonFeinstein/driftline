@@ -97,3 +97,12 @@ button.lo { display: flex; flex-direction: column; align-items: flex-start; gap:
 button.lo span { font: 400 12px Inter, system-ui, sans-serif; opacity: .75; }
 button.lo.on { border-color: var(--fr); background: rgba(63, 224, 192, .16); }
 button.lo:disabled { opacity: .4; cursor: default; }
+
+/* intro story panels */
+.story { text-align: center; padding: 8px 4px; }
+.story h1.big { font-size: 46px; letter-spacing: .12em; text-transform: uppercase; margin: 10px 0 4px; }
+.story .tale { font-size: 21px; line-height: 1.55; max-width: 34em; margin: 14px auto 18px; }
+.story .row { justify-content: center; }
+.story .dots { display: flex; gap: 8px; justify-content: center; margin: 0 0 18px; }
+.story .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(216,230,240,.22); }
+.story .dots i.on { background: var(--fr); }

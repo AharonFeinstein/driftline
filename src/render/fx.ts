@@ -7,6 +7,7 @@ import { shipSprite } from './shipArt';
 import { blob, chunk, shatter, type Fragment } from './wreck';
 import { C, drawGlow } from './draw';
 import { toScreen, type View } from './view';
+import { maxHull } from '../sim/world';
 
 interface P {
   /** debris: a spinning shard; arc: a shield ripple segment centred on angle `a` */
@@ -216,6 +217,10 @@ export class Fx {
         case 'cm':
           this.sparks(e.x, e.y, 16, '#fff2b0', 220, 0.9, 0, 0, 4);
           break;
+        case 'rock':
+          this.sparks(e.x, e.y, 5, '#d8c8b0', 90, 0.35);
+          this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.12, size: 14, grow: 0, c: '#ffe8c8' });
+          break;
         case 'pop':
           this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.2, size: 40, grow: 0, c: C.mg });
           this.sparks(e.x, e.y, 10, '#ff8fc6', 140, 0.5);
@@ -227,7 +232,7 @@ export class Fx {
   /** Continuous emitters: missile smoke and thruster puffs. */
   emit(w: World, pid = -1): void {
     for (const s of w.ships) {
-      const k = SHIPS[s.kind], frac = Math.max(0, s.hull / k.hull), last = this.seen.get(s.id) ?? 1;
+      const k = SHIPS[s.kind], frac = Math.max(0, s.hull / maxHull(s)), last = this.seen.get(s.id) ?? 1;
       if (k.len !== undefined) {
         // every CHUNK_EVERY of hull lost, a slab of plating tears away near the hull's edge
         if (Math.floor(frac / CHUNK_EVERY) < Math.floor(last / CHUNK_EVERY) && frac > 0) {
@@ -256,7 +261,7 @@ export class Fx {
       const fx = Math.cos(s.a), fy = Math.sin(s.a), r = SHIPS[s.kind].r;
       const k = SHIPS[s.kind];
       if (k.len === undefined) {
-        const hurt = 1 - s.hull / k.hull;
+        const hurt = 1 - s.hull / maxHull(s);
         // past half damage a fighter trails smoke; past three quarters it's burning
         if (hurt > 0.5 && Math.random() < hurt * 0.6) this.smoke(s.x - fx * r * 0.5, s.y - fy * r * 0.5, 1, s.vx * 0.5, s.vy * 0.5, 4 + hurt * 5, 1.2);
         if (hurt > 0.75 && Math.random() < 0.5) this.add({ kind: 'spark', x: s.x + (Math.random() - 0.5) * r, y: s.y + (Math.random() - 0.5) * r, vx: s.vx * 0.7, vy: s.vy * 0.7, life: 0.3, size: 3.5, grow: 0, c: '#ff8a3a' });

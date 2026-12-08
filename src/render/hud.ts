@@ -238,6 +238,12 @@ function drawRadar(ctx: CanvasRenderingContext2D, g: Game, p: Ship, rx: number, 
   const P = w.planet, [plx, ply] = rp(P.x, P.y);
   ctx.fillStyle = 'rgba(100,120,220,.45)';
   ctx.beginPath(); ctx.arc(plx, ply, Math.max(3, (P.r / RANGE) * R), 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(150,140,130,.5)';
+  for (const rk of w.rocks ?? []) {
+    if (Math.hypot(rk.x - p.x, rk.y - p.y) > RANGE) continue;
+    const [ax, ay] = rp(rk.x, rk.y);
+    ctx.beginPath(); ctx.arc(ax, ay, Math.max(1.2, (rk.r / RANGE) * R), 0, TAU); ctx.fill();
+  }
   const gate = jumpGate(g);
   if (gate) {
     const [gx, gy] = rp(gate[0], gate[1]);
@@ -370,7 +376,7 @@ export function jumpGate(g: Game): [number, number] | undefined {
   return s ? s.route![s.route!.length - 1] : undefined;
 }
 
-const PART_STATE: Record<string, string> = { turret: 'Turret', engine: 'Engines', beam: 'Beam', shieldgen: 'Shield gen' };
+const PART_STATE: Record<string, string> = { turret: 'Turret', engine: 'Engines', beam: 'Beam', shieldgen: 'Shield gen', mast: 'Sensor mast' };
 
 function drawTargetPanel(ctx: CanvasRenderingContext2D, p: Ship, t: Target, tx: number, ty: number, tw: number): void {
   const s = t.ship, k = SHIPS[s.kind], col = t.team ? C.ho : C.fr;

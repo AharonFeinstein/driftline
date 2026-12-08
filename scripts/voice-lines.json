@@ -336,6 +336,132 @@
   "text": "First hauler is through the gate."
  },
  {
+  "key": "a092753e",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Wren's beacon is deep in the field, Kestrel. Rocks stop bolts as well as ships: use them. Find her and keep her alive."
+ },
+ {
+  "key": "824d7762",
+  "who": "Wren",
+  "voice": "af_sarah",
+  "speed": 1.05,
+  "text": "Halcyon fighters! Thank the gates. Our engines are cooked. Give us ninety seconds to get them lit."
+ },
+ {
+  "key": "d7b594a3",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Raiders, coming in from the far side of the field."
+ },
+ {
+  "key": "7e1f270c",
+  "who": "Wren",
+  "voice": "af_sarah",
+  "speed": 1.05,
+  "text": "They followed us in. Same ships that jumped us at the survey site."
+ },
+ {
+  "key": "5b36591a",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Bombers, and they want the Wren. Stop them."
+ },
+ {
+  "key": "ac9a7445",
+  "who": "Wren",
+  "voice": "af_sarah",
+  "speed": 1.05,
+  "text": "Engines are lit! Heading for the Halcyon. Stay with us, Kestrel."
+ },
+ {
+  "key": "1f8218e2",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Gunship Harrow, coming round the field to cut you off."
+ },
+ {
+  "key": "7dd3e850",
+  "who": "Wren",
+  "voice": "af_sarah",
+  "speed": 1.05,
+  "text": "Halcyon, we found something in the ring. A structure. It answered our scan, and then the Reach was on us."
+ },
+ {
+  "key": "89374c92",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Save it for the debrief, Wren. Just fly."
+ },
+ {
+  "key": "88bd851b",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Harrow is scrap. Nice shooting."
+ },
+ {
+  "key": "54283e17",
+  "who": "Wren",
+  "voice": "af_sarah",
+  "speed": 1.05,
+  "text": "We're taking a beating out here! We can't take much more."
+ },
+ {
+  "key": "2bde411a",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Quiet as you can, Kestrel. The rocks hide you from their sensors. Get close, and kill the mast the moment they see you."
+ },
+ {
+  "key": "55f146c0",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Straight down their throat. They have already seen you, so the uplink is warming up. Kill that mast, fast."
+ },
+ {
+  "key": "3b814b92",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "They have seen you. Their uplink is warming up: twenty seconds to kill that mast."
+ },
+ {
+  "key": "1472fe6f",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Their signal is out. Reach ships will be on you in thirty seconds."
+ },
+ {
+  "key": "4369fa70",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Mast is down. They never got a word out."
+ },
+ {
+  "key": "6355361d",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Reach ships jumping in. A gunship and fighters."
+ },
+ {
+  "key": "48eb82f1",
+  "who": "Vesk",
+  "voice": "bm_fable",
+  "speed": 0.95,
+  "text": "Kestrel. I told you this was not over."
+ },
+ {
   "key": "ca6ffd7f",
   "who": "Halcyon Control",
   "voice": "bm_george",
@@ -656,6 +782,55 @@
   "voice": "bf_isabella",
   "speed": 1.05,
   "text": "Hull breach! We are breaking up!"
+ },
+ {
+  "key": "b1583f0b",
+  "who": "Wren",
+  "voice": "af_sarah",
+  "speed": 1.05,
+  "text": "Hull breach! We are breaking up!"
+ },
+ {
+  "key": "dc857561",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "Between the stars run the driftlines: currents in space that a ship can ride from one system to the next. Only a jump gate can open one."
+ },
+ {
+  "key": "60436a02",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "Every gate burns driftstone. The richest seam ever found lies in the rings of Thessaly, a blue ice giant at the edge of the Compact."
+ },
+ {
+  "key": "44f75a57",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "Three years ago the gates of the Ashen Reach went dark, one after another, and their worlds were cut off. Since then they have taken driftstone wherever they can find it. Now they have come for Thessaly."
+ },
+ {
+  "key": "cff0ef76",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "The Compact has one carrier on this frontier: the Halcyon. An old ship, a squadron short of pilots, and too many convoys to protect."
+ },
+ {
+  "key": "1db0323b",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "You are Kestrel, fresh from the academy. Lark and Vane will fly on your wing. Instructor Venn has a few days to make you ready. The Reach will not wait that long."
+ },
+ {
+  "key": "5665b697",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "And deep in Thessaly's rings, something has started to answer the gates."
  },
  {
   "key": "a0fc38dd",

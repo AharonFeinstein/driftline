@@ -66,6 +66,8 @@ const objectivesHTML = (b: Brief) =>
   `<ul class="obj">${b.objectives.map((o) => `<li class="${o.state ?? 'open'}"><b>${MARK[o.state ?? 'open']}</b><span class="k">${o.kind}</span>${esc(o.text)}</li>`).join('')}</ul>`;
 
 /** Loadout chooser on the briefing card: what's unlocked, what's picked, and who to tell. */
+/** A decision on the briefing card (MissionDef.choice). */
+export interface ChoicePick { title: string; options: { id: string; label: string; blurb: string }[]; current: string; onChange: (id: string) => void }
 export interface LoadoutPick { current: Loadout; unlocked: Set<string>; unlockedBy: Record<string, string>; onChange: (l: Loadout) => void }
 function loadoutHTML(p: LoadoutPick): string {
   const opt = (attr: string, id: string, name: string, blurb: string, on: boolean) => {
@@ -95,25 +97,40 @@ export class Overlay {
     this.body.querySelector<HTMLButtonElement>('#go')?.focus();
   }
 
+  /** First visit: a title card (its button is the user gesture that lets the intro speak). */
+  title(onGo: () => void, onSkip: () => void): void {
+    this.render(`<div class="story"><h1 class="big">Driftline</h1><p>A story of the Thessaly frontier.</p>
+<div class="row"><button class="go" id="go">Begin</button><button class="alt" id="alt">Skip the intro</button></div></div>`, { go: onGo, alt: onSkip });
+  }
+
+  /** One panel of the intro; Next (Enter) goes on, Skip ends it. */
+  story(title: string, text: string, i: number, n: number, onNext: () => void, onSkip: () => void): void {
+    const dots = Array.from({ length: n }, (_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+    this.render(`<div class="story"><h2 class="sub">${esc(title)}</h2><p class="tale">${esc(text)}</p><div class="dots">${dots}</div>
+<div class="row"><button class="go" id="go">${i + 1 < n ? 'Next' : 'Begin'}</button><button class="alt" id="alt">Skip</button></div></div>`, { go: onNext, alt: onSkip });
+  }
+
   /** Main menu: missions grouped (Training, Missions), then Skirmish. `done`: ids completed on this device. */
-  start(list: MenuItem[], done: Set<string>, onPick: (id: string) => void, onSkirmish: () => void): void {
+  start(list: MenuItem[], done: Set<string>, onPick: (id: string) => void, onSkirmish: () => void, onIntro?: () => void): void {
     const next = list.find((m) => !done.has(m.id))?.id ?? list[list.length - 1].id;
     const groups = [...new Set(list.map((m) => m.group))];
     const btn = (m: MenuItem) => `<button class="${m.id === next ? 'go' : 'alt'}" ${m.id === next ? 'id="go"' : ''} data-mission="${m.id}"><b>${done.has(m.id) ? '✓ ' : ''}${esc(m.title)}</b><span>${esc(m.blurb)}</span></button>`;
     this.render(`<h1>Driftline</h1>
 <p>You're Kestrel, a fighter pilot for Halcyon Control. The Ashen Reach is choking the ore lanes over Thessaly, and now they've brought a destroyer.</p>
 ${groups.map((g) => `<h2 class="sub">${esc(g)}</h2><div class="row modes">${list.filter((m) => m.group === g).map(btn).join('')}</div>`).join('')}
-<h2 class="sub">Free play</h2><div class="row modes"><button class="alt" id="alt"><b>Skirmish</b><span>Endless waves of raiders and bombers</span></button></div>
+<h2 class="sub">Free play</h2><div class="row modes"><button class="alt" id="alt"><b>Skirmish</b><span>Endless waves of raiders and bombers</span></button>${onIntro ? '<button class="alt" id="intro"><b>The story so far</b><span>Replay the intro</span></button>' : ''}</div>
 ${FLIGHT_NOTE}${controlsHTML()}
-<p class="note">Prototype: placeholder ships, story and sound.</p>`, { alt: onSkirmish });
+<p class="note">Prototype: placeholder ships, story and sound.</p>`, { alt: onSkirmish, ...(onIntro ? { intro: onIntro } : {}) });
     for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-mission]')) b.onclick = () => onPick(b.dataset.mission!);
   }
 
-  briefing(b: Brief, onGo: () => void, onBack: () => void, pick?: LoadoutPick): void {
+  briefing(b: Brief, onGo: () => void, onBack: () => void, pick?: LoadoutPick, choice?: ChoicePick): void {
     this.render(`<h1>${b.objectives.length ? 'Briefing: ' : ''}${esc(b.title)}</h1>${b.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}
 ${b.objectives.length ? `<h2 class="sub">Objectives</h2>${objectivesHTML(b)}` : ''}
+${choice ? `<h2 class="sub">${esc(choice.title)}</h2><div class="lorow">${choice.options.map((o) => `<button class="lo${o.id === choice.current ? ' on' : ''}" data-choice="${o.id}"><b>${esc(o.label)}</b><span>${esc(o.blurb)}</span></button>`).join('')}</div>` : ''}
 ${pick ? loadoutHTML(pick) : ''}
 <div class="row"><button class="go" id="go">Launch</button><button class="alt" id="alt">Back</button></div>`, { go: onGo, alt: onBack });
+    for (const el of this.body.querySelectorAll<HTMLButtonElement>('[data-choice]')) el.onclick = () => choice!.onChange(el.dataset.choice!);
     if (!pick) return;
     for (const el of this.body.querySelectorAll<HTMLButtonElement>('[data-gun],[data-msl]')) {
       el.onclick = () => pick.onChange({ gun: (el.dataset.gun as GunId) ?? pick.current.gun, msl: (el.dataset.msl as MslId) ?? pick.current.msl });

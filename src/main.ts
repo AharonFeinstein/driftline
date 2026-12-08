@@ -13,13 +13,14 @@ import type { Command, Loadout, Ship, SimEvent } from './sim/types';
 import { Fx } from './render/fx';
 import { notePartHits } from './render/parts';
 import { beamThreat, drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
-import { clearScars, drawBays, drawBeams, drawGate, drawDust, drawPlanet, drawPrediction, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
+import { clearScars, drawBays, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
 import { CAPITAL_FRAME, createView, toScreen, updateCamera } from './render/view';
 import { DEFAULT_LOADOUT, GUNS, MISSILES, SHIPS, UNLOCKS } from './sim/tuning';
 import { Sound } from './audio/sound';
 import { VOICED } from './audio/voiceKey';
 import { type Brief, type LoadoutPick, Overlay, type TrainingReport } from './ui/overlay';
 import { MISSION_LIST, MISSIONS } from './game/missions';
+import { INTRO, NARRATOR } from './game/story';
 import { makeAce, spawnShip } from './sim/world';
 import { deviceOf, hintLabel, prompt } from './ui/prompts';
 import { gunSpec } from './sim/step';
@@ -84,7 +85,7 @@ function pause(): void {
 function launch(mode: Mode, id = missionId): void {
   missionId = id;
   const train = mode === 'mission' && MISSIONS[id]?.training;
-  game = newGame(mode, (Date.now() % 2147483646) + 1, id, train ? DEFAULT_LOADOUT : loadout());
+  game = newGame(mode, (Date.now() % 2147483646) + 1, id, train ? DEFAULT_LOADOUT : loadout(), { choice: choices[id], known: storyKnown() });
   fx.reset();
   clearScars();
   overShown = false;
@@ -95,8 +96,34 @@ function launch(mode: Mode, id = missionId): void {
 function menu(): void {
   running = false;
   started = false;
-  overlay.start(MISSION_LIST.map((m) => ({ id: m.id, title: m.title, blurb: m.menu.blurb, group: m.menu.group })), doneSet(), openBriefing, openSkirmish);
+  overlay.start(MISSION_LIST.map((m) => ({ id: m.id, title: m.title, blurb: m.menu.blurb, group: m.menu.group })), doneSet(), openBriefing, openSkirmish, () => playIntro(0));
 }
+
+/** The intro: narrated panels, shown once on a first visit (after a tap, so it can speak) and from the menu. */
+const INTRO_KEY = 'driftline-intro';
+let introOn = false, introTimer = 0;
+function seenIntro(): boolean { try { return !!localStorage.getItem(INTRO_KEY); } catch { return true; } }
+function markIntro(): void { try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* storage blocked */ } }
+function playIntro(i: number): void {
+  sound.start();
+  sound.hush();
+  clearTimeout(introTimer);
+  if (i >= INTRO.length) { introOn = false; markIntro(); menu(); return; }
+  introOn = true;
+  const p = INTRO[i];
+  overlay.story(p.title, p.text, i, INTRO.length, () => playIntro(i + 1), () => playIntro(INTRO.length));
+  sound.voice(NARRATOR, p.text);
+  // move on by itself once the line has had time to be heard (about 14 characters a second)
+  introTimer = window.setTimeout(() => playIntro(i + 1), 1800 + p.text.length * 62);
+}
+
+/** Campaign outcomes from finished missions (Vesk's fate, the approach you chose...), kept on this device. */
+const STORY_KEY = 'driftline-story';
+function storyKnown(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(STORY_KEY) ?? '{}') as Record<string, string>; } catch { return {}; }
+}
+/** The option picked on each mission's briefing card (this session). */
+const choices: Record<string, string> = {};
 
 /** Loadout: saved on this device; only gear unlocked by finished missions can be picked. */
 const LOADOUT_KEY = 'driftline-loadout';
@@ -127,9 +154,11 @@ function openBriefing(id: string): void {
   running = false;
   started = false;
   missionId = id;
-  game = newGame('mission', undefined, id);
+  game = newGame('mission', undefined, id, DEFAULT_LOADOUT, { choice: choices[id], known: storyKnown() });
   view.cam.init = false;
-  overlay.briefing(brief()!, () => launch('mission', id), menu, MISSIONS[id]?.training ? undefined : loadoutPick(() => openBriefing(id)));
+  const def = MISSIONS[id], ch = def?.choice;
+  const choice = ch ? { title: ch.title, options: ch.options, current: game.mission?.choice ?? ch.options[0].id, onChange: (c: string) => { choices[id] = c; openBriefing(id); } } : undefined;
+  overlay.briefing(brief()!, () => launch('mission', id), menu, def?.training ? undefined : loadoutPick(() => openBriefing(id)), choice);
 }
 
 /** Training: step times, accuracy and damage, kept on this device (last 30 runs) to compare while tuning. */
@@ -344,7 +373,10 @@ function tick(): void {
     try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* storage blocked */ }
     const m = game.mission, b = brief();
     const wasDone = !!m && doneSet().has(m.id);
-    if (m?.status === 'won') { const d = doneSet(); d.add(m.id); try { localStorage.setItem(DONE_KEY, JSON.stringify([...d])); } catch { /* storage blocked */ } }
+    if (m?.status === 'won') {
+      const d = doneSet(); d.add(m.id);
+      try { localStorage.setItem(DONE_KEY, JSON.stringify([...d])); localStorage.setItem(STORY_KEY, JSON.stringify({ ...storyKnown(), ...m.story })); } catch { /* storage blocked */ }
+    }
     const i = MISSION_LIST.findIndex((x) => x.id === m?.id), nextDef = i >= 0 ? MISSION_LIST[i + 1] : undefined;
     const fresh = m?.status === 'won' && !wasDone ? (UNLOCKS[m.id] ?? []).map((x) => (x in GUNS ? GUNS[x as keyof typeof GUNS].name : MISSILES[x as keyof typeof MISSILES].name)) : [];
     const debrief = m && b ? { ...b, won: m.status === 'won', text: m.endText + (fresh.length ? ` Unlocked for your loadout: ${fresh.join(', ')}.` : ''), report: trainingReport(), next: nextDef?.title } : undefined;
@@ -366,7 +398,7 @@ function frame(now: number): void {
   }
   render(now, dt);
   if (running) speakComms();
-  sound.update(game.world, game.pid, running);
+  sound.update(game.world, game.pid, running, introOn);
   requestAnimationFrame(frame);
 }
 
@@ -406,6 +438,7 @@ function render(now: number, dt: number): void {
     const aimed = aimSteered(scheme);
     drawPrediction(view, predictPath(p, aimed ? { ...lastCmd, turn: 0 } : lastCmd, w.planet, PREDICT_SECONDS), p.assist);
   }
+  drawRocks(view, w);
   drawGate(view, jumpGate(game));
   drawBays(view, w, game.pid);
   // capitals under fighters
@@ -459,9 +492,11 @@ if (new URLSearchParams(location.search).has('shot')) {
         if (k === 'ace') makeAce(s);
       });
     },
+    /** show an intro panel */
+    intro(i: number) { playIntro(i); clearTimeout(introTimer); },
     /** show a mission's briefing card (with the loadout chooser) */
     brief(id: string) { openBriefing(id); },
-    mission(id: string) { missionId = id; game = newGame('mission', 42, id); },
+    mission(id: string, choice?: string) { missionId = id; game = newGame('mission', 42, id, DEFAULT_LOADOUT, { choice }); },
     /** batter a ship for damage screenshots: drop its hull to `frac` in steps, wreck `parts` subsystems */
     batter(name: string, frac: number, parts = 0, partHp = 1) {
       const s = game.world.ships.find((o) => o.name === name);
@@ -500,6 +535,7 @@ function boot(d: unknown): void {
   const snap = d as { game?: Game; build?: string } | null;
   const saved = snap?.build === __BUILD_ID__ ? snap.game : undefined;
   if (saved?.world && saved.mode) { game = saved; if (saved.mission) missionId = saved.mission.id; started = true; overlay.pause(info(), brief(), resume, menu); }
+  else if (!seenIntro() && !new URLSearchParams(location.search).has('shot')) overlay.title(() => playIntro(0), () => { markIntro(); menu(); });
   else menu();
   requestAnimationFrame(frame);
 }

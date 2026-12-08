@@ -5,7 +5,7 @@ import { cl, dist, lead, rnd, wrapA } from '../sim/math';
 import { hitR, hullValue, isCapital, subAlive, targetOf, type Target } from '../sim/targets';
 import { ACE, BEAM, DODGE, DODGERS, ENEMY_AI, GUN, GUNSHIP_AI, SHIPS, STANDOFF, WARSHIP } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
-import { nearestHostile } from '../sim/world';
+import { maxHull, nearestHostile } from '../sim/world';
 import { lockTime } from '../sim/step';
 
 const FORM = { back: 70, side: 75, gain: 1.6 };
@@ -79,9 +79,9 @@ function partFor(w: World, s: Ship, leader: Ship | undefined, mode: 'disable' | 
  * shield generator, then the engines, each wingman on a different part. (Left to themselves they'd leave a
  * convoy between fighter waves and die to the turrets: Ore Lane was lost 8/8 that way.)
  */
-const WING_CAPITAL = { range: 5000, order: [['turret', 'beam'], ['shieldgen'], ['engine']] as const, minHull: 0.45, minShield: 0.5, leaderNear: 2500 };
+const WING_CAPITAL = { range: 5000, order: [['turret', 'beam'], ['shieldgen', 'mast'], ['engine']] as const, minHull: 0.45, minShield: 0.5, leaderNear: 2500 };
 /** Healthy enough to take on a warship's guns; otherwise regroup on the leader while shields recharge. */
-const fitForCapital = (s: Ship) => s.hull > SHIPS[s.kind].hull * WING_CAPITAL.minHull && s.shield >= SHIPS[s.kind].shield * WING_CAPITAL.minShield;
+const fitForCapital = (s: Ship) => s.hull > maxHull(s) * WING_CAPITAL.minHull && s.shield >= SHIPS[s.kind].shield * WING_CAPITAL.minShield;
 function warshipPart(w: World, s: Ship, leader: Ship): Target | undefined {
   const cap = nearestCapital(w, leader, false);
   if (!cap?.subs || dist(cap, s) > WING_CAPITAL.range || dist(cap, leader) - hitR(cap) > WING_CAPITAL.leaderNear) return undefined;
@@ -174,6 +174,16 @@ const AVOID = { ahead: 0.9, margin: 70 };
 function avoidHulls(w: World, s: Ship, c: Command): Command {
   const r = SHIPS[s.kind].r + AVOID.margin;
   const px = s.x + s.vx * AVOID.ahead, py = s.y + s.vy * AVOID.ahead;
+  // asteroids: if we're headed into one, slide past it on the side we're already on
+  for (const o of w.rocks ?? []) {
+    const R = o.r + r;
+    if (Math.min((px - o.x) ** 2 + (py - o.y) ** 2, (s.x - o.x) ** 2 + (s.y - o.y) ** 2) >= R * R) continue;
+    const dx = s.x - o.x, dy = s.y - o.y, d = Math.hypot(dx, dy) || 1;
+    const vx = s.vx, vy = s.vy, side = Math.sign(dx * vy - dy * vx) || 1;
+    const nx = dx / d, ny = dy / d, tx = -ny * side, ty = nx * side; // outward + along the rim
+    const sp = SHIPS[s.kind].cruise * 0.8;
+    return { ...c, ...commandForVelocity(s, (nx * 0.6 + tx * 0.8) * sp, (ny * 0.6 + ty * 0.8) * sp), ab: false };
+  }
   for (const o of w.ships) {
     if (o === s || o.dead || !isCapital(o)) continue;
     if (Math.abs(px - o.x) > SHIPS[o.kind].r + r && Math.abs(s.x - o.x) > SHIPS[o.kind].r + r) continue;
@@ -262,6 +272,7 @@ export function warship(w: World, s: Ship): Command {
 export function think(w: World, s: Ship, leader: Ship | undefined, dt: number): Command {
   if (s.route) return followRoute(s).cmd;
   if (s.trail) return followTrail(w, s);
+  if (s.kind === 'station') return { turn: 1 }; // a listening post just turns slowly
   if (isCapital(s)) return s.subs?.some((x) => x.kind === 'beam' || x.kind === 'turret') && s.team !== leader?.team ? warship(w, s) : {};
   if (s.fleeing) return flee(w, s);
   return avoidHulls(w, s, fighterThink(w, s, leader, dt));

@@ -34,7 +34,7 @@ export function nearestHostile(w: World, s: Ship): Ship | undefined {
 }
 
 /** Hull a ship starts with (an ace is tougher than its class). */
-export const maxHull = (s: Ship): number => SHIPS[s.kind].hull * (s.ace ? ACE.hullMult : 1);
+export const maxHull = (s: Ship): number => SHIPS[s.kind].hull * (s.ace ? ACE.hullMult : 1) * (s.hm ?? 1);
 /** Turn a freshly spawned enemy into a named ace. */
 export function makeAce(s: Ship): void {
   s.ace = true;

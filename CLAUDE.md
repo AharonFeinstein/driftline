@@ -47,7 +47,8 @@ src/sim/          THE SIMULATION. Pure TypeScript, no DOM. Must stay runnable in
 src/ai/pilot.ts   AI pilots: think() and formUp() return the same Command a human produces
 src/game/campaign.ts  game rules over the sim: Game state, modes (mission/skirmish), waves, comms, scoring, tickGame()
 src/game/mission.ts   mission scripting: MissionDef (spawn groups, objectives, triggers = condition -> actions), check()
-src/game/missions/    mission data: training.ts (3 tutorials), oreLane.ts; index.ts lists them in menu order (MISSION_LIST).
+src/game/missions/    mission data: training.ts (3 tutorials), oreLane.ts, lifeline.ts, listeningPost.ts; index.ts lists them in menu order.
+src/game/story.ts     the narrated intro panels
 src/ui/prompts.ts     {dodge}-style control names in mission text, per device (keys / touch / pad)
 src/input/assist.ts   phone assists (auto-target, auto-fire, one-tap missile, auto-flares)
 src/input/        devices.ts (keyboard, mouse, touch, DualSense polling), command.ts (devices -> Command)

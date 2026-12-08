@@ -1,7 +1,7 @@
 // Radio voice-overs: a recorded line (public/voice/<key>.m4a, made by scripts/voice.py) played through a
 // cockpit-radio chain: band-limited, a nasal metallic ring, quantised "digital" crunch, faint static and
 // crackle behind it, a squelch to open, and a closing beep after which the static cuts out.
-import { voiceKey } from './voiceKey';
+import { VOICES, voiceKey } from './voiceKey';
 
 declare global { interface Window { __DRIFTLINE_VOICE?: Record<string, string> } }
 
@@ -46,7 +46,7 @@ export class Radio {
   say(who: string, text: string): void {
     const key = voiceKey(who, text);
     void this.load(key); // start fetching/decoding now
-    this.queue.push(key);
+    this.queue.push((VOICES[who]?.plain ? '!' : '') + key);
     while (this.queue.length > RADIO.queue) this.queue.shift();
     if (!this.busy) void this.next();
   }
@@ -68,13 +68,14 @@ export class Radio {
   }
 
   private async next(): Promise<void> {
-    const key = this.queue.shift();
-    if (!key) { this.busy = false; return; }
+    const item = this.queue.shift();
+    if (!item) { this.busy = false; return; }
     this.busy = true;
+    const plain = item.startsWith('!'), key = plain ? item.slice(1) : item;
     const buf = await this.load(key);
     if (!this.busy) return; // stopped while loading
     if (!buf) { void this.next(); return; }
-    const end = this.play(buf);
+    const end = plain ? this.playPlain(buf) : this.play(buf);
     setTimeout(() => { if (this.busy) void this.next(); }, end * 1000 + 250);
   }
 
@@ -88,6 +89,18 @@ export class Radio {
       this.crunch = c;
     }
     return this.crunch;
+  }
+
+  /** Narration: the clean voice with a touch of warmth, no radio effects. */
+  private playPlain(buf: AudioBuffer): number {
+    const ac = this.ac, t0 = ac.currentTime + 0.05;
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const lo = ac.createBiquadFilter(); lo.type = 'lowshelf'; lo.frequency.value = 220; lo.gain.value = 2.5;
+    const vol = ac.createGain(); vol.gain.value = 1.1;
+    src.connect(lo).connect(vol).connect(this.out);
+    src.start(t0);
+    this.live = { stop: () => { try { src.stop(); } catch { /* already stopped */ } } };
+    return buf.duration + 0.05;
   }
 
   /** Play one line now; returns how long until it's over (s). */

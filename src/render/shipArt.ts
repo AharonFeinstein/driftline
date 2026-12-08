@@ -225,6 +225,35 @@ function paintCapital(ctx: CanvasRenderingContext2D, kind: ShipKind, P: Palette,
     ctx.textBaseline = 'middle';
     ctx.save(); ctx.translate(-ex * 0.5, 0); ctx.rotate(Math.PI / 2); ctx.fillText('CF-11', 0, 0); ctx.restore();
   }
+  if (kind === 'station') {
+    // hub: two armoured rings, eight spokes, docking lights, a dark core and its code
+    const R = Math.min(ex, ey);
+    ctx.strokeStyle = 'rgba(0,0,0,.45)';
+    ctx.lineWidth = R * 0.07;
+    for (const f of [0.78, 0.46]) { ctx.beginPath(); ctx.arc(0, 0, R * f, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.strokeStyle = P.trim;
+    ctx.lineWidth = R * 0.018;
+    for (const f of [0.78, 0.46]) { ctx.beginPath(); ctx.arc(0, 0, R * f, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(0,0,0,.35)';
+    ctx.lineWidth = R * 0.05;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; ctx.moveTo(Math.cos(a) * R * 0.46, Math.sin(a) * R * 0.46); ctx.lineTo(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9); }
+    ctx.stroke();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      ctx.fillStyle = i % 3 ? 'rgba(255,120,90,.85)' : 'rgba(255,220,160,.9)';
+      ctx.fillRect(Math.cos(a) * R * 0.93 - 3, Math.sin(a) * R * 0.93 - 3, 6, 6);
+    }
+    const cg = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.3);
+    cg.addColorStop(0, 'rgba(10,8,12,.95)'); cg.addColorStop(1, 'rgba(10,8,12,.2)');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.arc(0, 0, R * 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.font = `700 ${R * 0.14}px "Chakra Petch", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('LP-3', 0, R * 0.62);
+  }
   if (kind === 'freighter') {
     // ore containers in two rows, each with ribs and a rust tint
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {

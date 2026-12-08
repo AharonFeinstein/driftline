@@ -2,7 +2,10 @@
 // are filled in for the device), so a changed line simply has no recording until scripts/voice.py records it.
 
 /** Who speaks over the radio, and with which Kokoro voice (scripts/voice.py). Anyone else stays text-only. */
-export const VOICES: Record<string, { voice: string; speed?: number }> = {
+export const VOICES: Record<string, { voice: string; speed?: number; plain?: boolean }> = {
+  // the intro: a clean narrator, not over the radio
+  Narrator: { voice: 'bf_emma', speed: 0.95, plain: true },
+  Wren: { voice: 'af_sarah' },
   'Instructor Venn': { voice: 'af_heart' },
   'Halcyon Control': { voice: 'bm_george' },
   'Halcyon deck': { voice: 'bm_lewis' },
