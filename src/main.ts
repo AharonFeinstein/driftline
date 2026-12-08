@@ -211,6 +211,7 @@ function drawHint(p: Ship): void {
   const ctx = view.ctx, [sx, sy] = toScreen(view, p.x, p.y);
   const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 180);
   const prog = h.n ? `  ${Math.min(h.done ?? 0, h.n)} / ${h.n}` : '';
+  if (lab.key === lab.what) lab.what = ''; // "Dodge  Dodge" on phones: the button name says it all
   ctx.save();
   ctx.font = '700 15px "Chakra Petch", sans-serif';
   const kw = ctx.measureText(lab.key).width + 18;

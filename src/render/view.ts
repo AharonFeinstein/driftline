@@ -32,7 +32,7 @@ export interface View {
 export const CAPITAL_FRAME = { range: 1300, lean: 0.2, margin: 1.15, maxPullback: 0.8, touchPullback: 0.6 };
 
 /** portraitZoom: a tall phone only sees ~390 px across, so it zooms out further to show the sides. */
-export const CAMERA = { portraitZoom: 0.72, touchZoom: 0.78, lookAhead: 0.18, follow: 3, zoomFollow: 0.6, speedFollow: 1.2, baseDiv: 720, minZoom: 0.72, zoomPerSpeed: 1 / 2200, shakeDecay: 6 };
+export const CAMERA = { portraitZoom: 0.72, touchZoom: 0.95, lookAhead: 0.18, follow: 3, zoomFollow: 0.6, speedFollow: 1.2, baseDiv: 720, minZoom: 0.72, zoomPerSpeed: 1 / 2200, shakeDecay: 6 };
 
 export function createView(cv: HTMLCanvasElement): View {
   const ctx = cv.getContext('2d');

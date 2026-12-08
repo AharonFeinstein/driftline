@@ -39,7 +39,7 @@ export interface SubSpec {
 }
 
 /** Capital hulls are authored small and scaled up here (owner asked for bigger capital ships). */
-export const CAPITAL_SCALE = { destroyer: 1.9, carrier: 2.8, freighter: 1.6 };
+export const CAPITAL_SCALE = { destroyer: 2.6, carrier: 2.8, freighter: 1.6 };
 /** Multiply every coordinate in an SVG path (M/L/Z polygons only). */
 export const scalePath = (path: string, k: number): string => path.replace(/-?\d+(\.\d+)?/g, (n) => String(+(Number(n) * k).toFixed(1)));
 /** Parts move out with the hull; their size grows a bit less so they stay a precise target. */
@@ -71,7 +71,7 @@ export const SHIPS: Record<ShipKind, ShipClass> = {
   fighter: { r: 15, hull: 120, shield: 80, cruise: 370, fwd: 320, rev: 290, side: 300, maxTurn: 4.6, angAcc: 30, gunCd: 0.12, dmg: 9, mis: 8, cms: 6, pts: 0, cls: 'Heron interceptor', path: HERON },
   wing: { r: 15, hull: 110, shield: 70, cruise: 340, fwd: 300, rev: 250, side: 250, maxTurn: 3.0, angAcc: 13, gunCd: 0.14, dmg: 8, mis: 4, cms: 3, pts: 0, cls: 'Kite fighter', path: KITE },
   raider: { r: 14, hull: 82, shield: 34, cruise: 340, fwd: 300, rev: 210, side: 190, maxTurn: 3.3, angAcc: 14, gunCd: 0.18, dmg: 7, mis: 2, cms: 1, pts: 100, cls: 'Ashen raider', path: 'M21 0L7-3-1-11-10-12-7-4-11 0-7 4-10 12-1 11 7 3Z' },
-  destroyer: { r: 408, len: 817, wid: 213, hull: 3400, shield: 0, cruise: 50, fwd: 14, rev: 10, side: 5, maxTurn: 0.1, angAcc: 0.07, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 2000, cls: 'Pyre-class destroyer', subs: scaleSubs(DESTROYER_SUBS, CAPITAL_SCALE.destroyer),
+  destroyer: { r: Math.round(215 * CAPITAL_SCALE.destroyer), len: Math.round(430 * CAPITAL_SCALE.destroyer), wid: Math.round(112 * CAPITAL_SCALE.destroyer), hull: 3400, shield: 0, cruise: 50, fwd: 14, rev: 10, side: 5, maxTurn: 0.1, angAcc: 0.07, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 2000, cls: 'Pyre-class destroyer', subs: scaleSubs(DESTROYER_SUBS, CAPITAL_SCALE.destroyer),
     path: scalePath('M215 0L160-26 120-30 70-50-30-56-150-52-205-38-215-20-215 20-205 38-150 52-30 56 70 50 120 30 160 26Z', CAPITAL_SCALE.destroyer) },
   carrier: { r: Math.round(265 * CAPITAL_SCALE.carrier), len: Math.round(530 * CAPITAL_SCALE.carrier), wid: Math.round(176 * CAPITAL_SCALE.carrier), hull: 6000, shield: 0, cruise: 90, fwd: 16, rev: 12, side: 6, maxTurn: 0.12, angAcc: 0.08, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Haven-class carrier', subs: scaleSubs(CARRIER_SUBS, CAPITAL_SCALE.carrier),
     path: scalePath('M265 0L230-40 150-80-200-88-265-60-265 60-200 88 150 80 230 40Z', CAPITAL_SCALE.carrier) },
@@ -140,7 +140,7 @@ export const STANDOFF = { extra: 900 };
  * hull and strikes the first subsystem it passes over, or the hull plating if there's none in the way.
  * This lets you hit parts you haven't targeted, including ones in the middle like the shield generator.
  */
-export const HULL_PEN = { bolt: 110, missile: 60 };
+export const HULL_PEN = { bolt: 160, missile: 60 };
 
 /** Fighters bouncing off capital hulls. */
 export const HULL_BUMP = { bounce: 0.4, dmgPerSpeed: 0.12, minDmgSpeed: 60 };

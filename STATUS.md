@@ -214,6 +214,10 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   target until it dies, then back to Auto. Ore Lane, idle invulnerable player, 12 seeds: 10/12 wins and
   3 wingmen lost (was 9/12 and 5).
 - **Camera frames the Halcyon too**: the capital zoom-out works for our own carrier, not only enemy warships.
+- **Phone zoom and bigger destroyers** (owner: "zoomed out too much in general on mobile, and Old Ember
+  is not big enough"): `CAMERA.touchZoom` 0.78 -> 0.95. `CAPITAL_SCALE.destroyer` 1.9 -> 2.6 (1118 m; Old
+  Ember and Cinderfall are both Pyre-class). `HULL_PEN.bolt` 110 -> 160 so a bolt still reaches the
+  shield generator mid-deck. Ore Lane idle (invulnerable player, 12 seeds): 10/12 wins.
 - **Enemies fight back harder** (owner: kill time is fine, "they should be better at fighting back"):
   `ENEMY_AI` in tuning.ts. Steadier aim (jitter 0.12 -> 0.05), open fire at 880 m (was 820) from a wider
   cone, raiders carry 2 missiles (~one per 4 s of lock). Scripted 1v2 duel: their damage per second +~50%,

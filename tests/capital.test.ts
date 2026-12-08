@@ -44,12 +44,12 @@ describe('capital ships', () => {
   it('the shield generator cuts hull damage until it is destroyed', () => {
     const w = arena(), d = destroyer(w);
     // a spot on the hull with no subsystem under it
-    shootAt(w, -130, 0, 100);
+    shootAt(w, -330, 0, 100);
     run(w, 0.2);
     expect(SHIPS.destroyer.hull - d.hull).toBeCloseTo(100 * SHIELDGEN.factor, 5);
     part(d, 'shieldgen').hp = 0;
     const before = d.hull;
-    shootAt(w, -130, 0, 100);
+    shootAt(w, -330, 0, 100);
     run(w, 0.2);
     expect(before - d.hull).toBeCloseTo(100, 5);
   });
@@ -202,7 +202,7 @@ describe('the carrier', () => {
     expect(Math.hypot(c.x - x0, c.y - y0)).toBeGreaterThan(1500); // it came along
     expect(closest).toBeGreaterThan(BEAM.range); // never inside beam reach
     expect(c.hull).toBe(SHIPS.carrier.hull);
-    expect(maxLag).toBeLessThan(5200); // hangs back past the destroyer, but isn't left behind
+    expect(maxLag).toBeLessThan(5800); // hangs back past the destroyer, but isn't left behind
   });
 });
 
