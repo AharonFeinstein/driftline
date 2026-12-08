@@ -273,11 +273,25 @@
   "text": "Bombers from the north, going for the haulers. Lock them up."
  },
  {
-  "key": "7dd9154f",
+  "key": "3de09597",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
-  "text": "More raiders at the gate. Clear the way."
+  "text": "Gunship to the north-east. It hangs back and throws missiles. Flares ready, then close in on it."
+ },
+ {
+  "key": "4ae48b60",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "More fighters at the gate, and one of them is Vesk. Their ace. Watch yourself."
+ },
+ {
+  "key": "329a8ad8",
+  "who": "Vesk",
+  "voice": "bm_fable",
+  "speed": 0.95,
+  "text": "Halcyon's little escort. Let us see how you fly, Kestrel."
  },
  {
   "key": "0e3dc0bf",
@@ -642,6 +656,27 @@
   "voice": "bf_isabella",
   "speed": 1.05,
   "text": "Hull breach! We are breaking up!"
+ },
+ {
+  "key": "a0fc38dd",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Vesk is down! That was their ace, Kestrel. Outstanding."
+ },
+ {
+  "key": "3548b07d",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Vesk broke off and jumped out. We will see that one again."
+ },
+ {
+  "key": "77dff9b7",
+  "who": "Vesk",
+  "voice": "bm_fable",
+  "speed": 0.95,
+  "text": "Not today. This is not over, Kestrel."
  },
  {
   "key": "37709848",

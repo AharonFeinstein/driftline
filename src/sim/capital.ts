@@ -1,16 +1,19 @@
 // Capital ships: subsystems, damage routing, turrets, the beam cannon, hull collisions, repair bay.
 import { cl, lead, wrapA } from './math';
-import { BAY, BEAM, HULL_BUMP, SHIELDGEN, SHIPS, TURRET, type SubSpec } from './tuning';
+import { BAY, BEAM, HULL_BUMP, MISSILES, SHIELDGEN, SHIPS, TURRET, WEAPON_FX, type SubSpec } from './tuning';
 import { hitR, hullValue, isCapital, subAlive, subPos, targetOf } from './targets';
 import type { Ship, SimEvent, Subsystem, World } from './types';
 
 /** Damage to a ship's hull/shield. `at` is where it landed (for effects). */
-export function hurt(s: Ship, dmg: number, src: number, ev: SimEvent[], at?: { x: number; y: number }): void {
+export function hurt(s: Ship, dmg: number, src: number, ev: SimEvent[], at?: { x: number; y: number }, wp?: string): void {
   if (s.dead) return;
   s.hitT = 0;
-  const absorbed = Math.min(s.shield, dmg);
+  // weapon multipliers (ion strips shields, barely scratches hull): the shield takes dmg*shield; whatever
+  // fraction of the hit it couldn't stop goes on to the hull at dmg*hull
+  const fx = wp ? WEAPON_FX[wp] : undefined, ds = dmg * (fx?.shield ?? 1);
+  const absorbed = Math.min(s.shield, ds);
   s.shield -= absorbed;
-  const through = dmg - absorbed;
+  const through = dmg * (1 - (ds > 0 ? absorbed / ds : 0)) * (fx?.hull ?? 1);
   s.hull -= through;
   if (s.minHull !== undefined) s.hull = Math.max(s.minHull, s.hull);
   ev.push({ t: through > 0 ? 'hit' : 'shd', x: at?.x ?? s.x, y: at?.y ?? s.y, id: s.id, dmg, by: src });
@@ -37,13 +40,14 @@ function damageSub(s: Ship, sub: Subsystem, dmg: number, src: number, ev: SimEve
 }
 
 /** Route a hit at (x, y) on a capital: a live subsystem under it takes it, else the hull (reduced by a shield generator). */
-export function hitCapital(s: Ship, x: number, y: number, dmg: number, src: number, ev: SimEvent[]): void {
+export function hitCapital(s: Ship, x: number, y: number, dmg: number, src: number, ev: SimEvent[], wp?: string): void {
+  const fx = wp ? WEAPON_FX[wp] : undefined;
   for (const sub of s.subs ?? []) {
     if (!subAlive(sub)) continue;
     const [sx, sy] = subPos(s, sub);
-    if ((sx - x) ** 2 + (sy - y) ** 2 < (sub.r + 4) ** 2) { damageSub(s, sub, dmg, src, ev); return; }
+    if ((sx - x) ** 2 + (sy - y) ** 2 < (sub.r + 4) ** 2) { damageSub(s, sub, dmg * (fx?.part ?? 1), src, ev); return; }
   }
-  hurt(s, dmg * (hasLive(s, 'shieldgen') ? SHIELDGEN.factor : 1), src, ev, { x, y });
+  hurt(s, dmg * (fx?.plate ?? 1) * (hasLive(s, 'shieldgen') ? SHIELDGEN.factor : 1), src, ev, { x, y });
 }
 
 /** Push fighters out of capital hulls, with a bounce and some damage for hard hits. */
@@ -172,8 +176,11 @@ export function runBay(w: World, c: Ship, dt: number, ev: SimEvent[]): void {
     s.ab = Math.min(100, s.ab + 30 * dt);
     // rearm one missile and one flare every few seconds, timed off world time so it stays deterministic
     if (Math.floor(w.t / BAY.rearmEvery) !== Math.floor((w.t - dt) / BAY.rearmEvery)) {
-      s.mis = Math.min(k.mis, s.mis + 1);
+      s.mis = Math.min(maxMissiles(s), s.mis + 1);
       s.cms = Math.min(k.cms, s.cms + 1);
     }
   }
 }
+
+/** Missile launches a ship can carry: its loadout's count for the player, its class's otherwise. */
+export const maxMissiles = (s: Ship): number => (s.msl ? MISSILES[s.msl].count : SHIPS[s.kind].mis);

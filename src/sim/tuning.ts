@@ -77,6 +77,8 @@ export const SHIPS: Record<ShipKind, ShipClass> = {
     path: scalePath('M265 0L230-40 150-80-200-88-265-60-265 60-200 88 150 80 230 40Z', CAPITAL_SCALE.carrier) },
   freighter: { r: 122, len: 243, wid: 83, hull: 1600, shield: 0, cruise: 70, fwd: 18, rev: 14, side: 8, maxTurn: 0.3, angAcc: 0.25, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Ore hauler',
     path: scalePath('M76 0L62-18 30-26-60-26-76-18-76 18-60 26 30 26 62 18Z', CAPITAL_SCALE.freighter) },
+  interceptor: { r: 13, hull: 60, shield: 36, cruise: 420, fwd: 360, rev: 280, side: 280, maxTurn: 4.4, angAcc: 22, gunCd: 0.15, dmg: 6, mis: 0, cms: 2, pts: 150, cls: 'Ashen interceptor', path: 'M22 0L10-3 4-6-2-14-8-15-5-5-12-3-12 3-5 5-8 15-2 14 4 6 10 3Z' },
+  gunship: { r: 28, hull: 320, shield: 130, cruise: 210, fwd: 150, rev: 120, side: 100, maxTurn: 1.3, angAcc: 3.5, gunCd: 0.35, dmg: 10, mis: 14, cms: 3, pts: 400, cls: 'Ashen lancer gunship', path: 'M30 0L22-7 10-9 6-22-6-24-10-12-24-12-30-6-30 6-24 12-10 12-6 24 6 22 10 9 22 7Z' },
   bomber: { r: 22, hull: 230, shield: 92, cruise: 250, fwd: 180, rev: 140, side: 110, maxTurn: 1.85, angAcc: 5.5, gunCd: 0.3, dmg: 14, mis: 4, cms: 2, pts: 300, cls: 'Ashen bomber', path: 'M23 0L12-8 2-9-10-20-22-14-19-6-23 0-19 6-22 14-10 20 2 9 12 8Z' },
 };
 
@@ -168,3 +170,40 @@ export const ENEMY_AI = {
   /** fire when the nose is this close to the lead point (rad) */
   fireCone: 0.12,
 };
+
+/**
+ * Player guns (loadout screen). AI ships keep their class gun (`SHIPS[k].dmg`, `gunCd`, `GUN`).
+ * `n` bolts per shot spread over `spread` rad. Damage multipliers by target live in `WEAPON_FX`.
+ */
+export const GUNS = {
+  pulse: { name: 'Pulse laser', blurb: 'All-rounder. Fast, cheap on energy.', dmg: 9, cd: 0.12, cost: 3, speed: 950, life: 0.9, n: 1, spread: 0 },
+  flak: { name: 'Scatter cannon', blurb: 'Four-bolt spread, short range. Shreds fighters up close.', dmg: 5, cd: 0.24, cost: 6, speed: 820, life: 0.5, n: 4, spread: 0.16 },
+  rail: { name: 'Rail driver', blurb: 'Slow, very fast heavy slugs. Rewards careful aim.', dmg: 34, cd: 0.55, cost: 12, speed: 1750, life: 0.75, n: 1, spread: 0 },
+  ion: { name: 'Ion cannon', blurb: 'Strips shields and wrecks ship parts; weak on bare hull.', dmg: 9, cd: 0.15, cost: 4, speed: 900, life: 0.9, n: 1, spread: 0 },
+} as const;
+/** Player missiles. `n` per launch (swarm), `count` launches carried. */
+export const MISSILES = {
+  seeker: { name: 'Seeker', blurb: 'Reliable homing missile.', dmg: 55, n: 1, count: 8, lock: 1.2, speed: 640, accel: 520, turn: 3.4, life: 6, cd: 0.8, launch: 160 },
+  swarm: { name: 'Swarm pod', blurb: 'Four small missiles at once, quick lock. Hard to flare.', dmg: 18, n: 4, count: 6, lock: 0.7, speed: 720, accel: 700, turn: 4.6, life: 3.2, cd: 1.2, launch: 200 },
+  torpedo: { name: 'Breaker torpedo', blurb: 'Slow, long lock, huge hit. Made for warships.', dmg: 170, n: 1, count: 3, lock: 2.4, speed: 380, accel: 200, turn: 1.4, life: 11, cd: 2, launch: 120 },
+} as const;
+/** Damage multipliers: on shields, on fighter hull, on capital parts, on capital plating. */
+export const WEAPON_FX: Partial<Record<string, { shield: number; hull: number; part: number; plate: number }>> = {
+  ion: { shield: 2.2, hull: 0.35, part: 1.8, plate: 0.3 },
+  rail: { shield: 0.8, hull: 1.2, part: 1, plate: 1 },
+  torpedo: { shield: 1, hull: 1, part: 1.5, plate: 2.5 },
+};
+/** What each mission unlocks (ids from src/game/missions). Pulse + Seeker are always there. */
+export const UNLOCKS: Record<string, string[]> = {
+  'tut-guns': ['flak', 'swarm'],
+  'tut-capital': ['ion', 'torpedo'],
+  'ore-lane': ['rail'],
+};
+export const DEFAULT_LOADOUT = { gun: 'pulse', msl: 'seeker' } as const;
+
+/** Enemy ace (named interceptor): tougher, dodges bolts, breaks off and escapes when hurt. */
+export const ACE = { hullMult: 2.6, jitter: 0.02, dodgeChance: 0.5, fleeAt: 0.3, fleeDist: 6000 };
+/** Interceptors read incoming bolts and dodge sideways (`ENEMY_AI` numbers for the rest). */
+export const DODGERS = { miss: 2.2, look: 0.35, chance: 0.12 };
+/** Gunships hang back at this range and lob missiles. */
+export const GUNSHIP_AI = { standoff: 1100, missile: 0.008 };

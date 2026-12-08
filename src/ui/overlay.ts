@@ -1,4 +1,6 @@
 // Start, pause and game-over cards (HTML over the canvas). All text here is fixed copy.
+import { GUNS, MISSILES } from '../sim/tuning';
+import type { GunId, Loadout, MslId } from '../sim/types';
 
 const CONTROLS: [string, string?][] = [
   ['Keyboard and mouse'],
@@ -63,6 +65,18 @@ const MARK: Record<string, string> = { open: '○', done: '✓', failed: '✕' }
 const objectivesHTML = (b: Brief) =>
   `<ul class="obj">${b.objectives.map((o) => `<li class="${o.state ?? 'open'}"><b>${MARK[o.state ?? 'open']}</b><span class="k">${o.kind}</span>${esc(o.text)}</li>`).join('')}</ul>`;
 
+/** Loadout chooser on the briefing card: what's unlocked, what's picked, and who to tell. */
+export interface LoadoutPick { current: Loadout; unlocked: Set<string>; unlockedBy: Record<string, string>; onChange: (l: Loadout) => void }
+function loadoutHTML(p: LoadoutPick): string {
+  const opt = (attr: string, id: string, name: string, blurb: string, on: boolean) => {
+    const open = p.unlocked.has(id);
+    return `<button class="lo${on ? ' on' : ''}" ${open ? `data-${attr}="${id}"` : 'disabled'}><b>${esc(name)}</b><span>${esc(open ? blurb : `Unlocks after ${p.unlockedBy[id] ?? 'a later mission'}`)}</span></button>`;
+  };
+  const guns = (Object.keys(GUNS) as GunId[]).map((id) => opt('gun', id, GUNS[id].name, GUNS[id].blurb, p.current.gun === id)).join('');
+  const msls = (Object.keys(MISSILES) as MslId[]).map((id) => opt('msl', id, `${MISSILES[id].name} ×${MISSILES[id].count}`, MISSILES[id].blurb, p.current.msl === id)).join('');
+  return `<h2 class="sub">Loadout</h2><div class="lorow">${guns}</div><div class="lorow">${msls}</div>`;
+}
+
 /** HTML cards over the canvas. Enter/Cross clicks the #go button; Escape-free. */
 export class Overlay {
   constructor(private root: HTMLElement, private body: HTMLElement) {}
@@ -95,11 +109,15 @@ ${FLIGHT_NOTE}${controlsHTML()}
     for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-mission]')) b.onclick = () => onPick(b.dataset.mission!);
   }
 
-  briefing(b: Brief, onGo: () => void, onBack: () => void): void {
-    this.render(`<h1>Briefing: ${esc(b.title)}</h1>${b.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}
-<h2 class="sub">Objectives</h2>${objectivesHTML(b)}
-${b.training ? '' : '<p class="note">Target parts of a capital ship with T: engines, turrets, beam cannon, shield generator. Wing orders: C attack my target, B disable engines, G hit turrets, V form on me.</p>'}
+  briefing(b: Brief, onGo: () => void, onBack: () => void, pick?: LoadoutPick): void {
+    this.render(`<h1>${b.objectives.length ? 'Briefing: ' : ''}${esc(b.title)}</h1>${b.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}
+${b.objectives.length ? `<h2 class="sub">Objectives</h2>${objectivesHTML(b)}` : ''}
+${pick ? loadoutHTML(pick) : ''}
 <div class="row"><button class="go" id="go">Launch</button><button class="alt" id="alt">Back</button></div>`, { go: onGo, alt: onBack });
+    if (!pick) return;
+    for (const el of this.body.querySelectorAll<HTMLButtonElement>('[data-gun],[data-msl]')) {
+      el.onclick = () => pick.onChange({ gun: (el.dataset.gun as GunId) ?? pick.current.gun, msl: (el.dataset.msl as MslId) ?? pick.current.msl });
+    }
   }
 
   pause(info: Info, brief: Brief | undefined, onGo: () => void, onQuit: () => void): void {

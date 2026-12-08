@@ -3,11 +3,13 @@ import type { Game } from '../game/campaign';
 import { CONTROL, missionDef } from '../game/campaign';
 import { isCapital, targetOf, type Target } from '../sim/targets';
 import { cl, dist, lead, TAU } from '../sim/math';
-import { BEAM, DODGE, GUN, MISSILE, SHIPS } from '../sim/tuning';
+import { BEAM, DODGE, SHIPS } from '../sim/tuning';
+import { maxHull } from '../sim/world';
 import type { Ship } from '../sim/types';
 import { bar, C, panel, txt, wrapText } from './draw';
 import { deviceOf, prompt, type Device } from '../ui/prompts';
 import { toScreen, type View } from './view';
+import { gunSpec, lockTime } from '../sim/step';
 
 const COMMS_SECONDS = 14;
 const TOUCH_PAD_H = 150;
@@ -80,7 +82,7 @@ export function drawMarkers(v: View, g: Game, p: Ship): void {
   if (tx > -r && tx < W + r && ty > -r && ty < H + r) {
     bracket(ctx, tx, ty, r, col);
     if (dist(p, t) < 1100) {
-      const L = lead(p, t, GUN.speed), [lx, ly] = toScreen(v, L.x, L.y);
+      const L = lead(p, t, gunSpec(p).speed), [lx, ly] = toScreen(v, L.x, L.y);
       ctx.strokeStyle = col;
       ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(lx, ly, 6, 0, TAU); ctx.stroke();
@@ -91,8 +93,8 @@ export function drawMarkers(v: View, g: Game, p: Ship): void {
     if (p.lock > 0) {
       ctx.strokeStyle = C.mg;
       ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(tx, ty, r + 8, -Math.PI / 2, -Math.PI / 2 + (TAU * p.lock) / MISSILE.lockTime); ctx.stroke();
-      if (p.lock >= MISSILE.lockTime) txt(ctx, 'Locked', tx, ty + r + 24, C.mg, 13, 'center');
+      ctx.beginPath(); ctx.arc(tx, ty, r + 8, -Math.PI / 2, -Math.PI / 2 + (TAU * p.lock) / lockTime(p)); ctx.stroke();
+      if (p.lock >= lockTime(p)) txt(ctx, 'Locked', tx, ty + r + 24, C.mg, 13, 'center');
     }
   } else {
     // edge arrow toward an off-screen target
@@ -313,11 +315,11 @@ function drawCompact(v: View, g: Game, p: Ship, dev: Device): void {
   // target card
   const t = targetOf(w, p.tgt);
   if (t) {
-    const s = t.ship, tk = SHIPS[s.kind], col = t.team ? C.ho : C.fr, ty = tall ? commsBottom + 8 : ry + R + 8, tw = 150, tx = W - 12 - tw;
+    const s = t.ship, col = t.team ? C.ho : C.fr, ty = tall ? commsBottom + 8 : ry + R + 8, tw = 150, tx = W - 12 - tw;
     panel(ctx, tx, ty, tw, 40);
     txt(ctx, t.sub ? `${t.sub.name} · ${s.name}` : s.name, tx + 8, ty + 15, col, 11);
     txt(ctx, `${Math.round(dist(p, t))} m`, tx + tw - 8, ty + 15, C.ink2, 10, 'right');
-    const f = t.sub ? t.sub.hp / t.sub.max : s.hull / tk.hull;
+    const f = t.sub ? t.sub.hp / t.sub.max : s.hull / maxHull(s);
     ctx.fillStyle = 'rgba(216,230,240,.12)'; ctx.fillRect(tx + 8, ty + 26, tw - 16, 5);
     ctx.fillStyle = col; ctx.fillRect(tx + 8, ty + 26, (tw - 16) * Math.max(0, f), 5);
   }
@@ -376,7 +378,7 @@ function drawTargetPanel(ctx: CanvasRenderingContext2D, p: Ship, t: Target, tx: 
   const h = t.sub ? 84 : parts.length ? 110 + Math.ceil(parts.length / 2) * 17 : 104;
   panel(ctx, tx, ty, tw, h);
   txt(ctx, t.sub ? t.sub.name : s.name, tx + 14, ty + 24, col, 15);
-  txt(ctx, t.sub ? `on ${s.name}` : k.cls, tx + 14, ty + 42, C.ink2, 13, 'left', 500);
+  txt(ctx, t.sub ? `on ${s.name}` : s.ace ? `Ace · ${k.cls}` : k.cls, tx + 14, ty + 42, s.ace && !t.sub ? '#ffcf5a' : C.ink2, 13, 'left', 500);
   txt(ctx, `${Math.round(dist(p, t))} m`, tx + tw - 14, ty + 24, C.ink, 13, 'right');
   if (t.sub) {
     const b = t.sub;
@@ -384,7 +386,7 @@ function drawTargetPanel(ctx: CanvasRenderingContext2D, p: Ship, t: Target, tx: 
     if (b.kind === 'beam' && b.st) txt(ctx, b.st === 1 ? 'Charging' : 'Firing', tx + tw - 14, ty + 42, '#ff5050', 13, 'right');
     return;
   }
-  bar(ctx, tx + 14, ty + 66, 90, s.hull / k.hull, col, 'Hull', Math.ceil(s.hull));
+  bar(ctx, tx + 14, ty + 66, 90, s.hull / maxHull(s), col, 'Hull', Math.ceil(s.hull));
   if (parts.length) {
     const gen = parts.find((x) => x.kind === 'shieldgen');
     if (gen) txt(ctx, gen.hp > 0 ? 'Shield gen up: hull takes ¼ damage' : 'Shield generator down', tx + 14, ty + 88, gen.hp > 0 ? C.shield : C.ink2, 11, 'left', 500);

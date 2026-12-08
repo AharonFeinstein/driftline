@@ -3,9 +3,10 @@
 import { think, followRoute } from '../ai/pilot';
 import { rnd, TAU } from '../sim/math';
 import { step } from '../sim/step';
-import { SHIPS } from '../sim/tuning';
-import type { Command, Ship, SimEvent, World } from '../sim/types';
-import { byId, createWorld, nearestHostile, spawnShip } from '../sim/world';
+import { maxMissiles } from '../sim/capital';
+import { DEFAULT_LOADOUT, MISSILES, SHIPS } from '../sim/tuning';
+import type { Command, Loadout, Ship, SimEvent, World } from '../sim/types';
+import { byId, createWorld, makeAce, nearestHostile, spawnShip } from '../sim/world';
 import { type Act, check, newMissionState, spawnGroup, type MissionState } from './mission';
 import { MISSIONS } from './missions';
 
@@ -37,6 +38,7 @@ const WAVE_LINES = [
   'More raiders dropping in from the outer belt. Vectoring them to you.',
   'Heavy signature. That is a bomber, Kestrel. Lock it up and use your missiles.',
   'They are committing everything they have left. Hold the lane.',
+  'Ace on the board: that is Vesk. Everything they have, Kestrel. Hold on.',
 ];
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
@@ -58,9 +60,15 @@ export function spawnWave(g: Game, n: number, base?: number, d0 = 1600): void {
     let x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
     const pd = Math.hypot(x - w.planet.x, y - w.planet.y), R = w.planet.r + 200;
     if (pd < R) { x = w.planet.x + ((x - w.planet.x) * R) / pd; y = w.planet.y + ((y - w.planet.y) * R) / pd; }
-    const bomber = i >= raiders;
-    spawnShip(w, bomber ? 'bomber' : 'raider', 1, x, y, Math.atan2(cy - y, cx - x), bomber ? `Bomber ${i - raiders + 1}` : `Raider ${i + 1}`);
+    const bomber = i >= raiders, intc = !bomber && n >= 2 && i < Math.floor(n / 2);
+    spawnShip(w, bomber ? 'bomber' : intc ? 'interceptor' : 'raider', 1, x, y, Math.atan2(cy - y, cx - x), bomber ? `Bomber ${i - raiders + 1}` : intc ? `Interceptor ${i + 1}` : `Raider ${i + 1}`);
   }
+  const extra = (kind: 'gunship' | 'interceptor', name: string, da: number) => {
+    const a = b + da, x = cx + Math.cos(a) * (d0 + 600), y = cy + Math.sin(a) * (d0 + 600);
+    return spawnShip(w, kind, 1, x, y, Math.atan2(cy - y, cx - x), name);
+  };
+  if (n >= 4) extra('gunship', 'Lancer', 0.5);
+  if (n === 5) makeAce(extra('interceptor', ACE_NAME, -0.4));
   say(g, CONTROL, WAVE_LINES[n - 1] ?? `Wave ${n} inbound. ${raiders + bombers} contacts.`);
 }
 
@@ -71,17 +79,27 @@ function spawnWingman(g: Game, name: string, x: number, y: number, a: number): S
   return s;
 }
 
-export function newGame(mode: Mode = 'skirmish', seed?: number, missionId = 'ore-lane'): Game {
+/** Put the chosen guns and missiles on the player's ship (full missile load for that launcher). */
+export function equip(s: Ship, l: Loadout): void {
+  s.gun = l.gun;
+  s.msl = l.msl;
+  s.mis = MISSILES[l.msl].count;
+}
+
+export function newGame(mode: Mode = 'skirmish', seed?: number, missionId = 'ore-lane', loadout: Loadout = DEFAULT_LOADOUT): Game {
   const world = createWorld(seed);
   if (mode === 'mission') {
     const def = MISSIONS[missionId];
     const g: Game = { mode, world, pid: -1, wave: 0, waveT: 0, score: 0, over: false, comms: [], mission: newMissionState(def) };
     g.pid = spawnGroup(world, def.groups.start) ?? -1;
+    const p = player(g);
+    if (p) equip(p, loadout);
     return g;
   }
   const a = -0.35;
   const p = spawnShip(world, 'fighter', 0, -950, 450, a, 'Kestrel');
   p.assist = false; // the player's one flight mode: softened Newtonian (AI pilots keep assist)
+  equip(p, loadout);
   const g: Game = { mode, world, pid: p.id, wave: 1, waveT: 0, score: 0, over: false, comms: [] };
   spawnWingman(g, 'Lark', -1030, 380, a);
   spawnWingman(g, 'Vane', -1010, 540, a);
@@ -93,7 +111,7 @@ function resupply(g: Game): void {
   const p = player(g);
   if (!p) return;
   const k = SHIPS[p.kind];
-  p.mis = Math.min(k.mis, p.mis + 4);
+  p.mis = Math.min(maxMissiles(p), p.mis + Math.ceil(maxMissiles(p) / 2));
   p.cms = Math.min(k.cms, p.cms + 3);
   p.hull = Math.min(k.hull, p.hull + 30);
   const missing = WINGMEN.filter((n) => !g.world.ships.some((s) => s.name === n));
@@ -105,6 +123,10 @@ function resupply(g: Game): void {
 }
 
 // Radio chatter that can happen in any mission (exported so tests/voice.test.ts can list it for recording).
+export const ACE_NAME = 'Vesk';
+export const ACE_FLEE = 'Not today. This is not over, Kestrel.';
+export const ACE_DOWN = 'Vesk is down! That was their ace, Kestrel. Outstanding.';
+export const aceEscaped = (name: string) => `${name} broke off and jumped out. We will see that one again.`;
 export const KILL_LINES = ['Good kill, Kestrel.', 'Confirmed kill. Keep it up.', 'Splash one for Kestrel.'];
 export const WING_KILL_LINES = ['Splash one.', 'Got him.', 'That one is mine, Kestrel.', 'Scratch one raider.'];
 export const wingDownLine = (name: string) => `${name} is down. Ejection confirmed, SAR is on the way.`;
@@ -150,7 +172,8 @@ function applyRules(g: Game, ev: SimEvent[]): void {
         if (e.group) m.lost[e.group] = (m.lost[e.group] ?? 0) + 1;
       }
       if (e.team === 1) {
-        g.score += SHIPS[e.kind].pts;
+        g.score += SHIPS[e.kind].pts * (e.name === ACE_NAME ? 4 : 1);
+        if (e.name === ACE_NAME) say(g, CONTROL, ACE_DOWN);
         if (m) m.kills++;
         const killer = w.ships.find((s) => s.id === e.by);
         if (e.by === g.pid) { if (Math.random() < 0.45) say(g, CONTROL, pick(KILL_LINES)); }
@@ -160,7 +183,9 @@ function applyRules(g: Game, ev: SimEvent[]): void {
         if (m && m.status === 'active') { m.status = 'lost'; m.endText = missionDef(g)!.losePlayerText; }
       } else if (e.kind === 'wing') say(g, CONTROL, wingDownLine(e.name));
       else if (e.kind === 'freighter') say(g, e.name, HAULER_BREACH);
-    } else if (e.t === 'subDown' && e.by === g.pid) {
+    } else if (e.t === 'flee') say(g, e.name, ACE_FLEE);
+    else if (e.t === 'escaped') { say(g, CONTROL, aceEscaped(e.name)); if (m) m.dead.push(e.name); }
+    else if (e.t === 'subDown' && e.by === g.pid) {
       g.score += 250;
       say(g, 'System', `${e.ship}: ${e.name.toLowerCase()} destroyed.`);
     }

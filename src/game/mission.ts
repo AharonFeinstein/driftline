@@ -3,7 +3,7 @@
 // Mission *state* lives in Game.mission (JSON); the definition is looked up by id.
 import { subAlive } from '../sim/targets';
 import type { ShipKind, SubKind, Team, WingOrder, World } from '../sim/types';
-import { spawnShip } from '../sim/world';
+import { makeAce, spawnShip } from '../sim/world';
 
 export interface SpawnSpec {
   kind: ShipKind;
@@ -27,6 +27,8 @@ export interface SpawnSpec {
   trailDist?: number;
   /** training: hull never drops below this */
   minHull?: number;
+  /** a named enemy ace (tougher, dodges, breaks off when beaten) */
+  ace?: boolean;
 }
 
 /** Things the player does that a tutorial can wait for (counted per mission, see `did`). */
@@ -144,6 +146,7 @@ export function spawnGroup(w: World, specs: SpawnSpec[]): number | undefined {
     if (p.mode) s.mode = p.mode;
     if (p.trail) { s.trail = p.trail; s.trailDist = p.trailDist ?? 1200; }
     if (p.minHull !== undefined) s.minHull = p.minHull;
+    if (p.ace) makeAce(s);
     if (p.player) { pid = s.id; s.assist = false; } // the player's one flight mode (AI pilots keep assist)
   }
   return pid;

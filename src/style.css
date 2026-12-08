@@ -90,3 +90,10 @@ table.steps { border-collapse: collapse; margin: 6px 0; font: 500 14px Inter, sa
 table.steps td { padding: 3px 18px 3px 0; color: var(--ink); }
 table.steps td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
 table.steps tr.tot td { border-top: 1px solid rgba(216,230,240,.25); font-weight: 600; }
+
+/* loadout chooser on the briefing card */
+.lorow { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; margin: 0 0 10px; }
+button.lo { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 9px 12px; text-align: left; border: 1px solid rgba(216, 230, 240, .25); border-radius: 8px; background: rgba(216, 230, 240, .05); color: var(--ink); font: 600 14px "Chakra Petch", system-ui, sans-serif; cursor: pointer; }
+button.lo span { font: 400 12px Inter, system-ui, sans-serif; opacity: .75; }
+button.lo.on { border-color: var(--fr); background: rgba(63, 224, 192, .16); }
+button.lo:disabled { opacity: .4; cursor: default; }

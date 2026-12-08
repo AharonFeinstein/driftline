@@ -220,6 +220,23 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   shield generator mid-deck. Ore Lane idle (invulnerable player, 12 seeds): 10/12 wins.
 - **Flight School legs longer** (owner: "distances not far enough in 1st tutorial"): ~1.4 km, ~1.9 km,
   ~5 km boost leg, ~4 km back to marker 4, ~2.6 km to the bay. Scripted pilot: ~67 s (was ~54 s).
+- **Loadouts and new enemies** (owner picked "2 and 3" from the fun list):
+  - Guns (`GUNS` in tuning.ts): Pulse laser (default), Scatter cannon (4-bolt spread, short), Rail driver
+    (slow heavy fast slug), Ion cannon (`WEAPON_FX.ion`: shields x2.2, hull x0.35, ship parts x1.8).
+  - Missiles (`MISSILES`): Seeker x8 (default), Swarm pod x6 (4 small missiles per launch, quick lock),
+    Breaker torpedo x3 (long lock, 170 dmg, plating x2.5).
+  - Chosen on the briefing card (not training) and the new Skirmish card; saved on the device
+    (`driftline-loadout`). Unlocks (`UNLOCKS`): Live fire -> scatter + swarm, Capital ships -> ion +
+    torpedo, Ore Lane -> rail. Debrief names what a first win unlocked. AI ships keep their class guns.
+  - Each gun has its own bolt look and sound; torpedo = fat orange glow, swarm = small darts.
+  - Enemies: Ashen interceptor (fast, dodges bolts it sees coming: `DODGERS`), Ashen lancer gunship
+    (tough, holds ~1.1 km off and lobs missiles: `GUNSHIP_AI`); both hunt the escort fighters, not haulers
+    (when they went for haulers Ore Lane was lost 11/12). Ace Vesk (interceptor, `ACE`: 2.6x hull,
+    near-perfect aim, dodges a lot; breaks off at 30% hull and jumps out unless you finish him; gold name
+    + ring; voiced, bm_fable). Ore Lane: interceptor in the first wave, gunship at 75 s, Vesk + an
+    interceptor at 95 s. Skirmish: interceptors from wave 2, gunship from 4, Vesk on 5.
+  - Ore Lane idle invulnerable player, 12 seeds: 8/12 wins (was 10/12) - the player's help now matters.
+  - tests/weapons.test.ts. Screenshot hooks: `--brief ore-lane [--unlockAll]`, `--spawn interceptor,ace,gunship`.
 - **Enemies fight back harder** (owner: kill time is fine, "they should be better at fighting back"):
   `ENEMY_AI` in tuning.ts. Steadier aim (jitter 0.12 -> 0.05), open fire at 880 m (was 820) from a wider
   cone, raiders carry 2 missiles (~one per 4 s of lock). Scripted 1v2 duel: their damage per second +~50%,

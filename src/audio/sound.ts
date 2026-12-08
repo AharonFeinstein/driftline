@@ -91,7 +91,7 @@ export class Sound {
    * One gun shot, layered: a bright click (the "crack"), a pitched energy zap that drops fast,
    * a low thump for weight, and a filtered tail into the reverb. `heavy` is a capital turret.
    */
-  gun(kind: 'player' | 'friend' | 'enemy' | 'heavy', vol: number, pan: number): void {
+  gun(kind: 'player' | 'friend' | 'enemy' | 'heavy' | 'flak' | 'rail' | 'ion', vol: number, pan: number): void {
     if (!this.ok() || !this.noiseBuf || this.voices > 28) return;
     const ac = this.ac!, t = ac.currentTime, out = this.out!;
     const v = 1 + (Math.random() - 0.5) * 0.08; // small pitch variation so rapid fire doesn't drone
@@ -100,6 +100,10 @@ export class Sound {
       player: { f0: 620, f1: 70, dur: 0.1, body: 'sawtooth', lp: 2600, thump: 95, click: 0.3, tail: 900, sub: 52, subVol: 0.55 },
       friend: { f0: 540, f1: 65, dur: 0.095, body: 'sawtooth', lp: 2200, thump: 90, click: 0.25, tail: 800, sub: 50, subVol: 0.4 },
       enemy: { f0: 380, f1: 45, dur: 0.11, body: 'square', lp: 1500, thump: 75, click: 0.3, tail: 600, sub: 44, subVol: 0.45 },
+      // loadout guns: scatter = gritty chunky burst, rail = long hard crack with a deep slam, ion = buzzy fizz
+      flak: { f0: 300, f1: 55, dur: 0.13, body: 'square', lp: 1800, thump: 85, click: 0.5, tail: 700, sub: 48, subVol: 0.6 },
+      rail: { f0: 1400, f1: 40, dur: 0.22, body: 'sawtooth', lp: 4200, thump: 60, click: 0.7, tail: 1600, sub: 36, subVol: 0.9 },
+      ion: { f0: 900, f1: 600, dur: 0.12, body: 'triangle', lp: 3600, thump: 120, click: 0.15, tail: 500, sub: 70, subVol: 0.3 },
       heavy: { f0: 200, f1: 30, dur: 0.28, body: 'square', lp: 900, thump: 55, click: 0.45, tail: 380, sub: 34, subVol: 0.8 },
     }[kind];
     const bus = ac.createGain(), pn = ac.createStereoPanner();
@@ -433,7 +437,8 @@ export class Sound {
           if (v < 0.03 || (!mine && !heavy && Math.random() > 0.6)) break;
           // pan by where the shot is relative to the player (screen x)
           const pan = mine ? (this.barrel = -this.barrel) * 0.12 : p ? (e.x - p.x) / 900 : 0;
-          this.gun(mine ? 'player' : heavy ? 'heavy' : e.team ? 'enemy' : 'friend', v, pan);
+          const g = mine && (e.gun === 'flak' || e.gun === 'rail' || e.gun === 'ion') ? e.gun : 'player';
+          this.gun(mine ? g : heavy ? 'heavy' : e.team ? 'enemy' : 'friend', v, pan);
           break;
         }
         case 'hit': {

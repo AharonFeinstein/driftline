@@ -36,7 +36,8 @@ Everything must stay original: names, ships, factions, story, art, sound.
 ```
 src/sim/          THE SIMULATION. Pure TypeScript, no DOM. Must stay runnable in Node (server, tests).
   types.ts        World, Ship, Shot, Command, SimEvent. All plain JSON-serialisable data.
-  tuning.ts       every feel/balance number: ship classes (SHIPS), FLIGHT, GUN, MISSILE, FLARE, SHIELD
+  tuning.ts       every feel/balance number: ship classes (SHIPS), FLIGHT, GUN, MISSILE, FLARE, SHIELD,
+                  loadout weapons (GUNS, MISSILES, WEAPON_FX, UNLOCKS), ACE, ENEMY_AI
   flight.ts       flight model: fly(), turnToward(), commandForVelocity(), predictPath(), gravity()
   step.ts         step(world, cmds, dt) -> SimEvent[]: weapons, locks, missiles, flares, orders, damage
   capital.ts      capital ships: subsystems, hit routing (shield generator), turrets, beam, hull bumps, repair bay

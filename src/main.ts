@@ -9,18 +9,20 @@ import { lead } from './sim/math';
 import { predictPath } from './sim/flight';
 import { STEP } from './sim/step';
 import { hitCapital } from './sim/capital';
-import type { Command, Ship, SimEvent } from './sim/types';
+import type { Command, Loadout, Ship, SimEvent } from './sim/types';
 import { Fx } from './render/fx';
 import { notePartHits } from './render/parts';
 import { beamThreat, drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
 import { clearScars, drawBays, drawBeams, drawGate, drawDust, drawPlanet, drawPrediction, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
 import { CAPITAL_FRAME, createView, toScreen, updateCamera } from './render/view';
-import { GUN, SHIPS } from './sim/tuning';
+import { DEFAULT_LOADOUT, GUNS, MISSILES, SHIPS, UNLOCKS } from './sim/tuning';
 import { Sound } from './audio/sound';
 import { VOICED } from './audio/voiceKey';
-import { type Brief, Overlay, type TrainingReport } from './ui/overlay';
-import { MISSION_LIST } from './game/missions';
+import { type Brief, type LoadoutPick, Overlay, type TrainingReport } from './ui/overlay';
+import { MISSION_LIST, MISSIONS } from './game/missions';
+import { makeAce, spawnShip } from './sim/world';
 import { deviceOf, hintLabel, prompt } from './ui/prompts';
+import { gunSpec } from './sim/step';
 
 declare global {
   interface Window {
@@ -81,7 +83,8 @@ function pause(): void {
 
 function launch(mode: Mode, id = missionId): void {
   missionId = id;
-  game = newGame(mode, (Date.now() % 2147483646) + 1, id);
+  const train = mode === 'mission' && MISSIONS[id]?.training;
+  game = newGame(mode, (Date.now() % 2147483646) + 1, id, train ? DEFAULT_LOADOUT : loadout());
   fx.reset();
   clearScars();
   overShown = false;
@@ -92,7 +95,32 @@ function launch(mode: Mode, id = missionId): void {
 function menu(): void {
   running = false;
   started = false;
-  overlay.start(MISSION_LIST.map((m) => ({ id: m.id, title: m.title, blurb: m.menu.blurb, group: m.menu.group })), doneSet(), openBriefing, () => launch('skirmish'));
+  overlay.start(MISSION_LIST.map((m) => ({ id: m.id, title: m.title, blurb: m.menu.blurb, group: m.menu.group })), doneSet(), openBriefing, openSkirmish);
+}
+
+/** Loadout: saved on this device; only gear unlocked by finished missions can be picked. */
+const LOADOUT_KEY = 'driftline-loadout';
+function unlocked(): Set<string> {
+  const u = new Set<string>([DEFAULT_LOADOUT.gun, DEFAULT_LOADOUT.msl]);
+  for (const id of doneSet()) for (const x of UNLOCKS[id] ?? []) u.add(x);
+  return u;
+}
+function loadout(): Loadout {
+  let l: Loadout = { ...DEFAULT_LOADOUT };
+  try { l = { ...l, ...(JSON.parse(localStorage.getItem(LOADOUT_KEY) ?? '{}') as Partial<Loadout>) }; } catch { /* storage blocked */ }
+  const u = unlocked();
+  return { gun: u.has(l.gun) && l.gun in GUNS ? l.gun : DEFAULT_LOADOUT.gun, msl: u.has(l.msl) && l.msl in MISSILES ? l.msl : DEFAULT_LOADOUT.msl };
+}
+const UNLOCKED_BY: Record<string, string> = Object.fromEntries(Object.entries(UNLOCKS).flatMap(([id, xs]) => xs.map((x) => [x, MISSIONS[id]?.title ?? id])));
+function loadoutPick(reopen: () => void): LoadoutPick {
+  return { current: loadout(), unlocked: unlocked(), unlockedBy: UNLOCKED_BY, onChange: (l) => { try { localStorage.setItem(LOADOUT_KEY, JSON.stringify(l)); } catch { /* storage blocked */ } reopen(); } };
+}
+
+function openSkirmish(): void {
+  running = false;
+  started = false;
+  overlay.briefing({ title: 'Skirmish', paragraphs: ['Endless waves of Ashen Reach fighters over Thessaly. Interceptors join from wave 2, a gunship from wave 4, and on wave 5 their ace, Vesk.'], objectives: [] },
+    () => launch('skirmish'), menu, loadoutPick(openSkirmish));
 }
 
 function openBriefing(id: string): void {
@@ -101,7 +129,7 @@ function openBriefing(id: string): void {
   missionId = id;
   game = newGame('mission', undefined, id);
   view.cam.init = false;
-  overlay.briefing(brief()!, () => launch('mission', id), menu);
+  overlay.briefing(brief()!, () => launch('mission', id), menu, MISSIONS[id]?.training ? undefined : loadoutPick(() => openBriefing(id)));
 }
 
 /** Training: step times, accuracy and damage, kept on this device (last 30 runs) to compare while tuning. */
@@ -285,7 +313,7 @@ function strafeAim(p: Ship): number | undefined {
   if (!touch.active || pad.active || !keys.Space) { gunsHeading = undefined; return undefined; }
   const t = targetOf(game.world, p.tgt);
   if (t && Math.hypot(t.x - p.x, t.y - p.y) < STRAFE_LOCK.range) {
-    const L = lead(p, t, GUN.speed);
+    const L = lead(p, t, gunSpec(p).speed);
     return (gunsHeading = Math.atan2(L.y - p.y, L.x - p.x));
   }
   return (gunsHeading ??= p.a);
@@ -315,9 +343,11 @@ function tick(): void {
     best = Math.max(best, game.score);
     try { localStorage.setItem(BEST_KEY, String(best)); } catch { /* storage blocked */ }
     const m = game.mission, b = brief();
+    const wasDone = !!m && doneSet().has(m.id);
     if (m?.status === 'won') { const d = doneSet(); d.add(m.id); try { localStorage.setItem(DONE_KEY, JSON.stringify([...d])); } catch { /* storage blocked */ } }
     const i = MISSION_LIST.findIndex((x) => x.id === m?.id), nextDef = i >= 0 ? MISSION_LIST[i + 1] : undefined;
-    const debrief = m && b ? { ...b, won: m.status === 'won', text: m.endText, report: trainingReport(), next: nextDef?.title } : undefined;
+    const fresh = m?.status === 'won' && !wasDone ? (UNLOCKS[m.id] ?? []).map((x) => (x in GUNS ? GUNS[x as keyof typeof GUNS].name : MISSILES[x as keyof typeof MISSILES].name)) : [];
+    const debrief = m && b ? { ...b, won: m.status === 'won', text: m.endText + (fresh.length ? ` Unlocked for your loadout: ${fresh.join(', ')}.` : ''), report: trainingReport(), next: nextDef?.title } : undefined;
     const mode = game.mode, id = missionId;
     setTimeout(() => { running = false; overlay.over(info(), debrief, () => launch(mode, id), menu, nextDef ? () => openBriefing(nextDef.id) : undefined); }, 1600);
   }
@@ -419,6 +449,18 @@ if (new URLSearchParams(location.search).has('shot')) {
     /** move the player (screenshots of a specific spot) */
     place(x: number, y: number, a = 0) { const p = player(game); if (p) { p.x = x; p.y = y; p.a = a; p.vx = p.vy = 0; } },
     skirmish() { game = newGame('skirmish', 42); },
+    /** spawn enemies in front of the player for screenshots: 'interceptor', 'gunship', 'ace' */
+    spawn(kinds: string[]) {
+      const p = player(game);
+      if (!p) return;
+      kinds.forEach((k, i) => {
+        const a = p.a + (i - (kinds.length - 1) / 2) * 0.5, d = 380 + i * 40;
+        const s = spawnShip(game.world, k === 'ace' ? 'interceptor' : (k as 'interceptor' | 'gunship'), 1, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, p.a + Math.PI, k === 'ace' ? 'Vesk' : k);
+        if (k === 'ace') makeAce(s);
+      });
+    },
+    /** show a mission's briefing card (with the loadout chooser) */
+    brief(id: string) { openBriefing(id); },
     mission(id: string) { missionId = id; game = newGame('mission', 42, id); },
     /** batter a ship for damage screenshots: drop its hull to `frac` in steps, wreck `parts` subsystems */
     batter(name: string, frac: number, parts = 0, partHp = 1) {

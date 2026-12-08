@@ -2,8 +2,22 @@ import { collideHulls, hasLive, hitCapital, hurt, runBay, runSystems } from './c
 import { fly } from './flight';
 import { cl, lead, rnd, wrapA } from './math';
 import { hullValue, isCapital, subAlive, targetOf } from './targets';
-import { DODGE, FLARE, GIMBAL, GUN, HULL_PEN, MISSILE, SHIELD, SHIPS, WEAPON_REGEN } from './tuning';
+import { maxHull } from './world';
+import { ACE, DODGE, FLARE, GIMBAL, GUN, GUNS, HULL_PEN, MISSILE, MISSILES, SHIELD, SHIPS, WEAPON_REGEN } from './tuning';
 import type { Command, Ship, SimEvent, World } from './types';
+
+/** The gun a ship fires: its loadout gun (player), else its class gun as a pulse bolt. */
+export function gunSpec(s: Ship): { dmg: number; cd: number; cost: number; speed: number; life: number; n: number; spread: number } {
+  if (s.gun) return GUNS[s.gun];
+  const k = SHIPS[s.kind];
+  return { dmg: k.dmg, cd: k.gunCd, cost: GUN.cost, speed: GUN.speed, life: GUN.life, n: 1, spread: 0 };
+}
+/** Missile flight/launch numbers by weapon id (unset = the classic seeker, from MISSILE). */
+export function mslSpec(id?: string): { dmg: number; n: number; speed: number; accel: number; turn: number; life: number; cd: number; launch: number } {
+  if (id && id in MISSILES) return MISSILES[id as keyof typeof MISSILES];
+  return { dmg: MISSILE.dmg, n: 1, speed: MISSILE.speed, accel: MISSILE.accel, turn: MISSILE.turn, life: MISSILE.life, cd: MISSILE.cooldown, launch: MISSILE.launch };
+}
+export const lockTime = (s: Ship): number => (s.msl ? MISSILES[s.msl].lock : MISSILE.lockTime);
 
 export { hurt } from './capital';
 export const STEP = 1 / 60;
@@ -54,21 +68,25 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     s.cd -= dt; s.mcd -= dt; s.cmcd -= dt;
     const fx = Math.cos(s.a), fy = Math.sin(s.a);
 
-    if (c.fire && s.cd <= 0 && s.wep >= GUN.cost) {
+    const G = gunSpec(s);
+    if (c.fire && s.cd <= 0 && s.wep >= G.cost) {
       const sc = k.r / 15, oy = (s.gi++ % 2 ? 5 : -5) * sc, ox = 10 * sc;
       const x = s.x + fx * ox - fy * oy, y = s.y + fy * ox + fx * oy;
-      let bx = fx, by = fy;
+      let ba = s.a;
       if (c.gimbal) {
         const gt = targetOf(w, s.tgt);
         if (gt && gt.team !== s.team) {
-          const L = lead(s, gt, GUN.speed), ga = Math.atan2(L.y - s.y, L.x - s.x);
-          if (Math.abs(wrapA(ga - s.a)) < GIMBAL.cone) { bx = Math.cos(ga); by = Math.sin(ga); }
+          const L = lead(s, gt, G.speed), ga = Math.atan2(L.y - s.y, L.x - s.x);
+          if (Math.abs(wrapA(ga - s.a)) < GIMBAL.cone) ba = ga;
         }
       }
-      w.shots.push({ k: 'b', x, y, vx: s.vx + bx * GUN.speed, vy: s.vy + by * GUN.speed, team: s.team, o: s.id, dmg: k.dmg, life: GUN.life, tg: -1 });
-      s.wep -= GUN.cost;
-      s.cd = k.gunCd;
-      ev.push({ t: 'fire', x, y, id: s.id, team: s.team });
+      for (let i = 0; i < G.n; i++) {
+        const a = ba + (G.n > 1 ? (i / (G.n - 1) - 0.5) * G.spread * 2 + (rnd(w) - 0.5) * G.spread * 0.3 : 0);
+        w.shots.push({ k: 'b', x, y, vx: s.vx + Math.cos(a) * G.speed, vy: s.vy + Math.sin(a) * G.speed, team: s.team, o: s.id, dmg: G.dmg, life: G.life, tg: -1, ...(s.gun && s.gun !== 'pulse' ? { wp: s.gun } : {}) });
+      }
+      s.wep -= G.cost;
+      s.cd = G.cd;
+      ev.push({ t: 'fire', x, y, id: s.id, team: s.team, ...(s.gun ? { gun: s.gun } : {}) });
     }
 
     const t = targetOf(w, s.tgt);
@@ -77,14 +95,18 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
       const rx = t.x - s.x, ry = t.y - s.y;
       inCone = Math.hypot(rx, ry) < MISSILE.lockRange && Math.abs(wrapA(Math.atan2(ry, rx) - s.a)) < MISSILE.lockCone;
     }
-    const wasLocked = s.lock >= MISSILE.lockTime;
-    s.lock = inCone ? Math.min(MISSILE.lockTime, s.lock + dt) : Math.max(0, s.lock - dt * 2);
-    if (!wasLocked && s.lock >= MISSILE.lockTime) ev.push({ t: 'lock', id: s.id });
+    const M = mslSpec(s.msl), lockT = lockTime(s);
+    const wasLocked = s.lock >= lockT;
+    s.lock = inCone ? Math.min(lockT, s.lock + dt) : Math.max(0, s.lock - dt * 2);
+    if (!wasLocked && s.lock >= lockT) ev.push({ t: 'lock', id: s.id });
 
-    if (c.missile && t && s.mcd <= 0 && s.mis > 0 && s.lock >= MISSILE.lockTime) {
-      w.shots.push({ k: 'm', x: s.x + fx * k.r, y: s.y + fy * k.r, vx: s.vx + fx * MISSILE.launch, vy: s.vy + fy * MISSILE.launch, team: s.team, o: s.id, tg: t.id, dmg: MISSILE.dmg, life: MISSILE.life });
+    if (c.missile && t && s.mcd <= 0 && s.mis > 0 && s.lock >= lockT) {
+      for (let i = 0; i < M.n; i++) {
+        const a = s.a + (M.n > 1 ? (i / (M.n - 1) - 0.5) * 1.2 : 0); // a swarm fans out, then curls in
+        w.shots.push({ k: 'm', x: s.x + fx * k.r, y: s.y + fy * k.r, vx: s.vx + Math.cos(a) * M.launch, vy: s.vy + Math.sin(a) * M.launch, team: s.team, o: s.id, tg: t.id, dmg: M.dmg, life: M.life, ...(s.msl && s.msl !== 'seeker' ? { wp: s.msl } : {}) });
+      }
       s.mis--;
-      s.mcd = MISSILE.cooldown;
+      s.mcd = M.cd;
       ev.push({ t: 'mis', id: s.id, tg: t.id });
     }
 
@@ -114,9 +136,10 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     if (m.k === 'm') {
       const t = m.tg >= 0 ? targetOf(w, m.tg) : undefined;
       let h = Math.atan2(m.vy, m.vx), sp = Math.hypot(m.vx, m.vy);
-      if (t) h += cl(wrapA(Math.atan2(t.y - m.y, t.x - m.x) - h), -MISSILE.turn * dt, MISSILE.turn * dt);
+      const M = mslSpec(m.wp);
+      if (t) h += cl(wrapA(Math.atan2(t.y - m.y, t.x - m.x) - h), -M.turn * dt, M.turn * dt);
       else m.tg = -1;
-      sp = Math.min(MISSILE.speed, sp + MISSILE.accel * dt);
+      sp = Math.min(M.speed, sp + M.accel * dt);
       m.vx = Math.cos(h) * sp;
       m.vy = Math.sin(h) * sp;
     }
@@ -134,7 +157,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
           if (sub) {
             const c = Math.cos(s.a), n = Math.sin(s.a), sx = s.x + c * sub.ox - n * sub.oy, sy = s.y + n * sub.ox + c * sub.oy;
             if ((sx - m.x) ** 2 + (sy - m.y) ** 2 > (sub.r + 12) ** 2 && !inside) continue;
-            hitCapital(s, sx, sy, m.dmg, m.o, ev);
+            hitCapital(s, sx, sy, m.dmg, m.o, ev, m.wp);
             m.life = 0;
             break;
           }
@@ -144,14 +167,14 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
           const under = s.subs?.some((x) => subAlive(x) && (s.x + c * x.ox - n * x.oy - m.x) ** 2 + (s.y + n * x.ox + c * x.oy - m.y) ** 2 < (x.r + 4) ** 2);
           m.pen = (m.pen ?? 0) + Math.hypot(m.vx - s.vx, m.vy - s.vy) * dt;
           if (under || !inside || m.pen >= (m.k === 'm' ? HULL_PEN.missile : HULL_PEN.bolt)) {
-            hitCapital(s, m.x, m.y, m.dmg, m.o, ev);
+            hitCapital(s, m.x, m.y, m.dmg, m.o, ev, m.wp);
             m.life = 0;
           }
           break;
         } else {
           const rr = k.r + pad;
           if ((s.x - m.x) ** 2 + (s.y - m.y) ** 2 < rr * rr) {
-            hurt(s, m.dmg, m.o, ev);
+            hurt(s, m.dmg, m.o, ev, undefined, m.wp);
             m.life = 0;
             break;
           }
@@ -161,6 +184,12 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     if (m.life <= 0 && m.k === 'm') ev.push({ t: 'pop', x: m.x, y: m.y });
   }
 
+  // an ace breaks off when beaten (fleeing) and is gone once far from everyone
+  for (const s of w.ships) {
+    if (!s.ace || s.dead) continue;
+    if (!s.fleeing && s.hull < maxHull(s) * ACE.fleeAt) { s.fleeing = true; ev.push({ t: 'flee', id: s.id, name: s.name }); }
+    if (s.fleeing && !w.ships.some((o) => !o.dead && o.team !== s.team && Math.hypot(o.x - s.x, o.y - s.y) < ACE.fleeDist)) { s.dead = true; ev.push({ t: 'escaped', id: s.id, name: s.name }); }
+  }
   w.shots = w.shots.filter((m) => m.life > 0);
   w.ships = w.ships.filter((s) => !s.dead);
   return ev;

@@ -3,9 +3,10 @@
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl, dist, lead, rnd, wrapA } from '../sim/math';
 import { hitR, hullValue, isCapital, subAlive, targetOf, type Target } from '../sim/targets';
-import { BEAM, ENEMY_AI, GUN, MISSILE, SHIPS, STANDOFF, WARSHIP } from '../sim/tuning';
+import { ACE, BEAM, DODGE, DODGERS, ENEMY_AI, GUN, GUNSHIP_AI, SHIPS, STANDOFF, WARSHIP } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { nearestHostile } from '../sim/world';
+import { lockTime } from '../sim/step';
 
 const FORM = { back: 70, side: 75, gain: 1.6 };
 const ROUTE = { reach: 140 };
@@ -157,6 +158,8 @@ function chooseTarget(w: World, s: Ship, leader: Ship | undefined): Target | und
   }
   const pick = s.kind === 'bomber' ? nearestCapital(w, s, true) ?? nearestHostile(w, s)
     : s.kind === 'raider' ? nearestFighter(w, s, RAIDER_SCREEN) ?? nearestHostile(w, s)
+    // gunships and interceptors hunt the escort fighters, not the haulers
+    : s.kind === 'gunship' || s.kind === 'interceptor' ? nearestFighter(w, s, Infinity) ?? nearestHostile(w, s)
     : s.team === leader?.team ? nearestFighter(w, s, Infinity)
     : nearestHostile(w, s);
   s.tgt = pick ? pick.id : -1;
@@ -260,7 +263,30 @@ export function think(w: World, s: Ship, leader: Ship | undefined, dt: number): 
   if (s.route) return followRoute(s).cmd;
   if (s.trail) return followTrail(w, s);
   if (isCapital(s)) return s.subs?.some((x) => x.kind === 'beam' || x.kind === 'turret') && s.team !== leader?.team ? warship(w, s) : {};
+  if (s.fleeing) return flee(w, s);
   return avoidHulls(w, s, fighterThink(w, s, leader, dt));
+}
+
+/** An ace breaking off: full burn away from the fight; step.ts drops it once it's far enough. */
+function flee(w: World, s: Ship): Command {
+  let cx = 0, cy = 0, n = 0;
+  for (const o of w.ships) if (!o.dead && o.team !== s.team) { cx += o.x; cy += o.y; n++; }
+  const away = n ? Math.atan2(s.y - cy / n, s.x - cx / n) : s.a;
+  return { turn: turnToward(s, away), thrust: 1, ab: true };
+}
+
+/** A hostile bolt about to pass close to this ship (for dodging), or undefined. */
+function incoming(w: World, s: Ship): { vx: number; vy: number } | undefined {
+  const r = SHIPS[s.kind].r * DODGERS.miss;
+  for (const m of w.shots) {
+    if (m.k !== 'b' || m.team === s.team) continue;
+    const rx = m.x - s.x, ry = m.y - s.y, vx = m.vx - s.vx, vy = m.vy - s.vy, vv = vx * vx + vy * vy;
+    if (vv < 1) continue;
+    const tc = -(rx * vx + ry * vy) / vv; // time of closest approach
+    if (tc < 0 || tc > DODGERS.look) continue;
+    if (Math.hypot(rx + vx * tc, ry + vy * tc) < r) return m;
+  }
+  return undefined;
 }
 
 function fighterThink(w: World, s: Ship, leader: Ship | undefined, dt: number): Command {
@@ -286,7 +312,12 @@ function fighterThink(w: World, s: Ship, leader: Ship | undefined, dt: number): 
   const foe = !friendlyWing;
   if (d < 160 && rnd(w) < 0.04) { s.ev = 1 + rnd(w); s.evA = s.a + (rnd(w) < 0.5 ? 1.7 : -1.7); }
   if (s.hitT < 0.02 && rnd(w) < 0.12) { s.ev = 0.8; s.evA = s.a + (rnd(w) < 0.5 ? 2 : -2); }
-  if (rnd(w) < 0.02) s.jit = (rnd(w) - 0.5) * (foe ? ENEMY_AI.jitter : 0.12);
+  if (rnd(w) < 0.02) s.jit = (rnd(w) - 0.5) * (s.ace ? ACE.jitter : foe ? ENEMY_AI.jitter : 0.12);
+  // interceptors and aces read incoming bolts and dodge sideways out of their path
+  if (foe && (s.kind === 'interceptor' || s.ace) && (s.dcd ?? 0) <= 0 && s.ab >= DODGE.cost) {
+    const bolt = incoming(w, s);
+    if (bolt && rnd(w) < (s.ace ? ACE.dodgeChance : DODGERS.chance)) c.dodge = Math.atan2(bolt.vy, bolt.vx) + (rnd(w) < 0.5 ? Math.PI / 2 : -Math.PI / 2);
+  }
 
   const L = lead(s, t, GUN.speed);
   const aim = Math.atan2(L.y - s.y, L.x - s.x) + s.jit;
@@ -295,8 +326,10 @@ function fighterThink(w: World, s: Ship, leader: Ship | undefined, dt: number): 
   c.thrust = da < 1.3 ? (d < 260 ? 0.25 : 1) : 0.4;
   c.ab = d > 1100 && da < 0.4;
   c.fire = da < (foe ? ENEMY_AI.fireCone : 0.08) + Math.min(0.3, t.r / Math.max(60, d)) && d < (foe ? ENEMY_AI.fireRange : 820);
-  c.missile = s.lock >= MISSILE.lockTime && rnd(w) < (foe ? ENEMY_AI.missile : 0.006);
+  c.missile = s.lock >= lockTime(s) && rnd(w) < (s.kind === 'gunship' ? GUNSHIP_AI.missile : foe ? ENEMY_AI.missile : 0.006);
   const sr = foe ? ENEMY_AI.strafeRange : 500, sa = foe ? ENEMY_AI.strafe : 0.6;
   c.strafe = d < sr ? cl(Math.sin(w.t * 0.9 + s.id) * sa, -1, 1) : 0;
+  // gunships keep their distance and let missiles do the work
+  if (s.kind === 'gunship') { c.thrust = d < GUNSHIP_AI.standoff * 0.8 ? -0.6 : d > GUNSHIP_AI.standoff * 1.2 ? 0.7 : 0; c.ab = false; }
   return c;
 }

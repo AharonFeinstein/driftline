@@ -2,7 +2,10 @@
 // the same world can run in the browser, in a Web Worker or on a Node server.
 
 export type Team = 0 | 1;
-export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber' | 'destroyer' | 'carrier' | 'freighter';
+export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber' | 'interceptor' | 'gunship' | 'destroyer' | 'carrier' | 'freighter';
+export type GunId = 'pulse' | 'flak' | 'rail' | 'ion';
+export type MslId = 'seeker' | 'swarm' | 'torpedo';
+export interface Loadout { gun: GunId; msl: MslId }
 /** attack: free/my target; form: on my wing; disable: go for a capital's engines; turrets: strip its guns */
 /** auto (default): wingmen pick their own fights; attack: your target until it dies, then auto. */
 export type WingOrder = 'auto' | 'attack' | 'form' | 'disable' | 'turrets';
@@ -68,6 +71,13 @@ export interface Ship extends Body {
   cms: number;
   /** missile lock progress in seconds */
   lock: number;
+  /** player loadout (AI ships leave these unset: class gun, seeker missiles) */
+  gun?: GunId;
+  msl?: MslId;
+  /** named enemy ace: dodges, aims better, retreats when beaten */
+  ace?: boolean;
+  /** flying off the field (an ace breaking away); removed once far enough */
+  fleeing?: boolean;
   /** current target id, -1 for none */
   tgt: number;
   /** power split in twelfths: shields, weapons, engines */
@@ -116,6 +126,8 @@ export interface Shot extends Body {
   o: number;
   dmg: number;
   life: number;
+  /** weapon that fired it (damage multipliers, missile flight); unset = plain pulse bolt / seeker */
+  wp?: GunId | MslId;
   /** missile target id, -1 for none */
   tg: number;
 }
@@ -158,7 +170,8 @@ export interface Command {
 }
 
 export type SimEvent =
-  | { t: 'fire'; x: number; y: number; id: number; team: Team }
+  | { t: 'fire'; x: number; y: number; id: number; team: Team; gun?: string }
+  | { t: 'flee' | 'escaped'; id: number; name: string }
   | { t: 'hit' | 'shd'; x: number; y: number; id: number; dmg: number; by?: number }
   | { t: 'boom'; x: number; y: number; vx: number; vy: number; a: number; id: number; kind: ShipKind; team: Team; name: string; by: number; group?: string }
   | { t: 'lock'; id: number }

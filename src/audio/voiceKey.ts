@@ -12,6 +12,7 @@ export const VOICES: Record<string, { voice: string; speed?: number }> = {
   'Hauler Brack': { voice: 'bm_daniel' },
   'Hauler Oriel': { voice: 'bf_isabella' },
   Warning: { voice: 'af_nova', speed: 1.12 },
+  Vesk: { voice: 'bm_fable', speed: 0.95 },
 };
 export const VOICED = new Set(Object.keys(VOICES));
 

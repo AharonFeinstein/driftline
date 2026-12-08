@@ -2,8 +2,9 @@
 // only produce Command fields (tgt, fire, missile, cm, gimbal), so they work the same over the network.
 import { lead, wrapA } from '../sim/math';
 import { isCapital, targetOf } from '../sim/targets';
-import { GIMBAL, GUN } from '../sim/tuning';
+import { GIMBAL } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
+import { gunSpec } from '../sim/step';
 
 export const ASSIST = {
   /** auto-target: only enemies this close */
@@ -72,9 +73,9 @@ export function assist(st: AssistState, w: World, p: Ship, c: Command, heading: 
   const t = targetOf(w, c.tgt ?? p.tgt);
   // auto-fire: target in gun range and inside the gimbal cone
   if (t) {
-    const L = lead(p, t, GUN.speed), off = Math.abs(wrapA(Math.atan2(L.y - p.y, L.x - p.x) - p.a));
+    const G = gunSpec(p), L = lead(p, t, G.speed), off = Math.abs(wrapA(Math.atan2(L.y - p.y, L.x - p.x) - p.a));
     const d = Math.hypot(t.x - p.x, t.y - p.y) - (t.sub ? 0 : t.r);
-    if (ASSIST.autoFire && off < GIMBAL.cone && d < GUN.speed * GUN.life * ASSIST.fireRange) c.fire = true;
+    if (ASSIST.autoFire && off < GIMBAL.cone && d < G.speed * G.life * ASSIST.fireRange) c.fire = true;
   }
   // one-tap missile: hold the trigger for it until it launches (the sim fires once locked)
   if (st.armed > 0) {

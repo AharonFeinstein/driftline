@@ -21,6 +21,15 @@ const NEBULAE: [number, number, number, string][] = [
   [600, 2600, 800, 'rgba(200,70,110,.10)'],
 ];
 
+/** Bolt looks by weapon. */
+const BOLT_LOOK: Record<string, { len: number; w: number; glow: string; core: string }> = {
+  pulse: { len: 26, w: 6, glow: 'rgba(63,224,192,.35)', core: '#d8fff6' },
+  enemy: { len: 26, w: 6, glow: 'rgba(255,90,70,.35)', core: '#ffd0c4' },
+  flak: { len: 12, w: 5, glow: 'rgba(255,180,70,.45)', core: '#fff0c8' },
+  rail: { len: 70, w: 5, glow: 'rgba(220,235,255,.4)', core: '#ffffff' },
+  ion: { len: 22, w: 8, glow: 'rgba(140,120,255,.45)', core: '#e6e0ff' },
+};
+
 export function drawSpace(v: View, t: number): void {
   const { ctx, W, H, cam } = v;
   ctx.fillStyle = C.bg;
@@ -148,17 +157,20 @@ export function drawShots(v: View, w: World): void {
     } else if (m.k === 'b') {
       // on phones the view is zoomed out: draw hostile bolts bigger so they're easy to see and dodge
       const big = v.touch && m.team ? 1.6 : 1;
-      const sp = Math.hypot(m.vx, m.vy), l = 26 * z * big, ex = x - (m.vx / sp) * l, ey = y - (m.vy / sp) * l;
-      ctx.strokeStyle = m.team ? `rgba(255,90,70,${big > 1 ? 0.5 : 0.35})` : 'rgba(63,224,192,.35)';
-      ctx.lineWidth = 6 * big;
+      // loadout guns look different: scatter short and amber, rail a long white streak, ion violet-blue
+      const B = BOLT_LOOK[m.wp ?? ''] ?? (m.team ? BOLT_LOOK.enemy : BOLT_LOOK.pulse);
+      const sp = Math.hypot(m.vx, m.vy), l = B.len * z * big, ex = x - (m.vx / sp) * l, ey = y - (m.vy / sp) * l;
+      ctx.strokeStyle = m.team && big > 1 ? 'rgba(255,90,70,.5)' : B.glow;
+      ctx.lineWidth = B.w * big;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
-      ctx.strokeStyle = m.team ? '#ffd0c4' : '#d8fff6';
-      ctx.lineWidth = 1.8 * big;
+      ctx.strokeStyle = B.core;
+      ctx.lineWidth = B.w * 0.3 * big;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
     } else {
-      drawGlow(ctx, C.mg, x, y, 12);
+      const r = m.wp === 'torpedo' ? 2.2 : m.wp === 'swarm' ? 0.6 : 1; // torpedo: fat glow; swarm: small darts
+      drawGlow(ctx, m.wp === 'torpedo' ? '#ff8a3d' : C.mg, x, y, 12 * r);
       ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(x, y, 2, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, 2 * r, 0, TAU); ctx.fill();
     }
   }
   ctx.globalCompositeOperation = 'source-over';
@@ -203,6 +215,12 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
     ctx.beginPath(); ctx.arc(x, y, (k.r * SHIP_ART_SCALE + 8) * z, 0, TAU); ctx.stroke();
   }
   if (s.team === 0 && !isPlayer) txt(ctx, s.name + (s.mode === 'form' ? ' (on wing)' : ''), x, y - (k.r * SHIP_ART_SCALE + 16) * z, C.fr, 13, 'center');
+  // the enemy ace is always named, in gold, so you know who you're dueling
+  if (s.ace) {
+    txt(ctx, `★ ${s.name}${s.fleeing ? ' (breaking off)' : ''}`, x, y - (k.r * SHIP_ART_SCALE + 16) * z, '#ffcf5a', 13, 'center');
+    ctx.strokeStyle = 'rgba(255,207,90,.55)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x, y, (k.r * SHIP_ART_SCALE + 6) * z, 0, Math.PI * 2); ctx.stroke();
+  }
 }
 
 /** Dotted path: where the ship will be over the next seconds if the pilot keeps doing this. */

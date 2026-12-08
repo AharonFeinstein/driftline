@@ -1,6 +1,6 @@
 import { makeSubs } from './capital';
 import { dist } from './math';
-import { SHIPS } from './tuning';
+import { ACE, SHIPS } from './tuning';
 import type { Ship, ShipKind, Team, World } from './types';
 
 export function createWorld(seed = 982451653): World {
@@ -31,4 +31,12 @@ export function nearestHostile(w: World, s: Ship): Ship | undefined {
     if (d < bd) { bd = d; best = o; }
   }
   return best;
+}
+
+/** Hull a ship starts with (an ace is tougher than its class). */
+export const maxHull = (s: Ship): number => SHIPS[s.kind].hull * (s.ace ? ACE.hullMult : 1);
+/** Turn a freshly spawned enemy into a named ace. */
+export function makeAce(s: Ship): void {
+  s.ace = true;
+  s.hull = maxHull(s);
 }
