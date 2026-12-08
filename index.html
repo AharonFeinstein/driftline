@@ -19,12 +19,13 @@
 <div id="pad">
   <div class="top"><button data-t="KeyP" class="sm">II</button></div>
   <div class="acts">
-    <div class="small"><button data-t="KeyT">Next<br>target</button><button data-menu="wing">Wing</button><button data-t="KeyX" id="bFlare" class="ctx">Flare</button><button data-t="Dodge" id="bDodge">Dodge</button><button data-k="ShiftLeft">Boost</button></div>
+    <div class="small"><button data-t="KeyT">Next<br>target</button><button data-menu="wing" id="bWing">Wing</button><button data-t="KeyX" id="bFlare" class="ctx">Flare</button><button data-t="Dodge" id="bDodge">Dodge</button><button data-k="ShiftLeft">Boost</button></div>
     <div class="big"><button data-t="MissileTap" class="mis">Missile</button><button data-k="Space" class="fire">Guns</button></div>
   </div>
   <div class="menu" id="wing">
-    <button data-t="KeyC">Attack my target</button><button data-t="KeyB">Disable engines</button>
-    <button data-t="KeyG">Hit turrets</button><button data-t="KeyV">Form on me</button>
+    <p>Order your wingmen · slide or tap</p>
+    <button data-t="KeyC" data-o="attack"><b>Attack</b>my target</button><button data-t="KeyV" data-o="form"><b>Form up</b>on me</button>
+    <button data-t="KeyB" data-o="disable"><b>Engines</b>disable warship</button><button data-t="KeyG" data-o="turrets"><b>Turrets</b>hit warship guns</button>
   </div>
 </div>
 <script type="module" src="/src/main.ts"></script>

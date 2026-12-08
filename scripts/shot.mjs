@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2), opt = {};
 for (let i = 0; i < args.length; i++) {
   const k = args[i].replace(/^--/, '');
-  if (['phone', 'portrait', 'start'].includes(k)) opt[k] = true;
+  if (['phone', 'portrait', 'start', 'wing'].includes(k)) opt[k] = true;
   else { opt[k] = args[i + 1]; i++; }
 }
 const name = (opt.name || 'shot').replace(/[^\w-]/g, '_');
@@ -33,9 +33,10 @@ if (!fs.existsSync(bin) || fs.statSync(bin).mtimeMs < fs.statSync(src).mtimeMs) 
 const out = path.join(ROOT, 'shots');
 fs.mkdirSync(out, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(out, '.tmp-'));
-const setup = opt.start ? '__driftline.draw(); document.fonts.ready.then(() => __driftline.draw());'
+const openMenu = opt.wing ? 'document.getElementById("wing").classList.add("open");' : '';
+const setup0 = opt.start ? '__driftline.draw(); document.fonts.ready.then(() => __driftline.draw());'
   : `${opt.mission ? `__driftline.mission(${JSON.stringify(String(opt.mission))});` : ''}${opt.place ? `__driftline.place(${opt.place});` : ''}${opt.skirmish ? '__driftline.skirmish();' : ''}${opt.batter ? `__driftline.batter(${JSON.stringify(String(opt.batter).split(',')[0])}, ${String(opt.batter).split(',')[1] ?? 0.5}, ${String(opt.batter).split(',')[2] ?? 0}, ${String(opt.batter).split(',')[3] ?? 1});` : ''}${opt.sound ? 'console.log("SOUND " + __driftline.soundTest());' : ''}__driftline.run(${Number(opt.seconds ?? 3)}, ${opt.cmd || '{}'}); document.fonts.ready.then(() => __driftline.draw());`;
-fs.writeFileSync(path.join(tmp, 'setup.js'), setup);
+fs.writeFileSync(path.join(tmp, 'setup.js'), setup0 + openMenu);
 fs.writeFileSync(path.join(tmp, 'info.js'), '__driftline.info()');
 if (opt.portrait) opt.phone = true;
 const [w, h] = opt.portrait ? [390, 844] : opt.phone ? [844, 390] : [1280, 760];

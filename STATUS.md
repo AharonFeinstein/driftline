@@ -195,6 +195,13 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   nozzle bank. Wear builds up (scorch, cracks, embers; smoke under 40%); a hit flashes a white outline.
   Destroyed: charred jagged crater, bent barrel stub, embers (was a big glowing blob). Part blasts are
   smaller (flash 120->75, ring grow 200->120).
+- **Wing orders on phones** (owner: "wingman menu not easy in either mode"): a 2x2 panel of big labelled
+  buttons (Attack / Form up / Engines / Turrets). Press Wing and slide onto an order and let go, or tap
+  Wing then tap an order; closes itself after 5 s. The Wing button shows the current order. Landscape:
+  panel sits left of the thumb buttons (doesn't cover the HUD); portrait: centred above them.
+  `npm run shot -- --wing` opens it.
+- **Portrait thumb layout** (owner: "in portrait mode, stick in center"): move stick lives bottom-centre
+  (lower half of the screen starts it), Missile bottom-left, Guns bottom-right, small buttons in a row above.
 - **Enemies fight back harder** (owner: kill time is fine, "they should be better at fighting back"):
   `ENEMY_AI` in tuning.ts. Steadier aim (jitter 0.12 -> 0.05), open fire at 880 m (was 820) from a wider
   cone, raiders carry 2 missiles (~one per 4 s of lock). Scripted 1v2 duel: their damage per second +~50%,
@@ -204,6 +211,8 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
 - **Portrait on phones** (owner asked): no more "turn sideways"; manifest orientation any. Portrait HUD:
   pause top-left, status strip, radar top-right, objective under, comms full width, target card under.
   `npm run shot -- --portrait`.
+  Owner found portrait "a lot harder to navigate": portrait zooms out a further 0.72x (`CAMERA.portraitZoom`),
+  since a tall phone only sees ~390 px across.
 - **Installable web app** (owner: Install did nothing on Chrome mobile; the artifact runs in a frame
   on claude.ai, so Chrome only sees claude.ai): public repo `AharonFeinstein/driftline`, GitHub Pages at
   https://aharonfeinstein.github.io/driftline/ via `.github/workflows/pages.yml` on push to `main`.

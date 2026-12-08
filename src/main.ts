@@ -242,7 +242,14 @@ function contextButtons(): void {
   el('bFlare').classList.toggle('hide', !inbound && h?.ctl !== 'flare');
   el('bDodge').classList.toggle('pulse', !!p && beamThreat(game, p) > 0);
   document.querySelector('#pad .mis')?.classList.toggle('armed', helper.armed > 0);
+  // the Wing button names the order the wingmen are following
+  const wm = w.ships.find((s) => s.ai && s.team === 0 && !s.dead && !SHIPS[s.kind].len)?.mode;
+  const label = WING_LABEL[wm ?? ''] ?? '';
+  const bw = el('bWing');
+  if (bw.dataset.cur !== label) { bw.dataset.cur = label; bw.innerHTML = label ? `Wing<br><small>${label}</small>` : 'Wing'; }
+  for (const o of document.querySelectorAll<HTMLElement>('#wing button')) o.classList.toggle('cur', o.dataset.o === wm);
 }
+const WING_LABEL: Record<string, string> = { attack: 'Attack', form: 'Form', disable: 'Engines', turrets: 'Turrets' };
 
 /** The thumbsticks: where each thumb landed and how far it has pushed; faint hints when not held. */
 function drawSticks(): void {
@@ -264,7 +271,8 @@ function drawSticks(): void {
     ctx.beginPath(); ctx.arc(kx, ky, 22, 0, Math.PI * 2); ctx.fill();
     if (!st) { ctx.fillStyle = 'rgba(216,230,240,.3)'; ctx.font = '600 11px "Chakra Petch", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, ox, oy + STICK_R + 16); }
   };
-  one(touch.mv, view.W * 0.15, view.H * 0.68, 'Move');
+  const tall = view.H > view.W;
+  one(touch.mv, tall ? view.W * 0.5 : view.W * 0.15, tall ? view.H - 82 : view.H * 0.68, 'Move');
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && running) pause(); });
 

@@ -57,6 +57,24 @@ export function attachPointer(cv: HTMLCanvasElement, onAction: ActionFn): void {
   }, { passive: false });
 }
 
+/** The wing menu closes itself after this long. */
+const MENU_SECONDS = 5;
+let menuTimer: ReturnType<typeof setTimeout> | undefined;
+let slide: { m: HTMLElement; from: HTMLElement; id: number; moved: boolean } | undefined;
+function closeMenu(m: Element): void {
+  m.classList.remove('open');
+  for (const x of m.querySelectorAll('button')) x.classList.remove('sel');
+  document.querySelector(`[data-menu="${m.id}"]`)?.classList.remove('open');
+  clearTimeout(menuTimer);
+}
+function optionAt(m: HTMLElement, x: number, y: number): HTMLButtonElement | undefined {
+  for (const o of m.querySelectorAll<HTMLButtonElement>('button')) {
+    const r = o.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return o;
+  }
+  return undefined;
+}
+
 export function attachTouch(root: HTMLElement, onAction: ActionFn): void {
   for (const b of root.querySelectorAll<HTMLButtonElement>('button')) {
     const k = b.dataset.k, t = b.dataset.t, menu = b.dataset.menu;
@@ -66,8 +84,28 @@ export function attachTouch(root: HTMLElement, onAction: ActionFn): void {
       b.classList.add('on');
       if (k) keys[k] = true;
       if (t) onAction(t);
-      if (menu) document.getElementById(menu)?.classList.toggle('open');
-      else if (b.closest('.menu')) b.closest('.menu')!.classList.remove('open');
+      if (menu) {
+        const m = document.getElementById(menu)!;
+        const open = !m.classList.contains('open');
+        m.classList.toggle('open', open); b.classList.toggle('open', open);
+        clearTimeout(menuTimer);
+        if (open) { menuTimer = setTimeout(() => closeMenu(m), MENU_SECONDS * 1000); slide = { m, from: b, id: e.pointerId, moved: false }; try { b.setPointerCapture(e.pointerId); } catch { /* ok */ } }
+      } else if (b.closest('.menu')) closeMenu(b.closest('.menu')!);
+    });
+    // slide from the menu button onto an order and let go to give it
+    b.addEventListener('pointermove', (e) => {
+      if (!slide || slide.from !== b || slide.id !== e.pointerId) return;
+      const o = optionAt(slide.m, e.clientX, e.clientY);
+      for (const x of slide.m.querySelectorAll('button')) x.classList.toggle('sel', x === o);
+      if (o) slide.moved = true;
+    });
+    b.addEventListener('pointerup', (e) => {
+      if (!slide || slide.from !== b || slide.id !== e.pointerId) return;
+      const o = optionAt(slide.m, e.clientX, e.clientY), m = slide.m;
+      slide = undefined;
+      if (o?.dataset.t) { onAction(o.dataset.t); closeMenu(m); }
+      // released elsewhere after sliding: close; a plain tap leaves it open for a second tap
+      else if (m.querySelector('.sel')) closeMenu(m);
     });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
       b.addEventListener(ev, () => { b.classList.remove('on'); if (k) keys[k] = false; });
@@ -118,8 +156,10 @@ export function attachSticks(cv: HTMLCanvasElement, onTap: (x: number, y: number
     e.preventDefault();
     touch.active = true;
     const st: Stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now() };
-    // left half: the move stick; right half: taps only (target), tracked as `am` until lifted
-    if (e.clientX < innerWidth / 2) { if (!touch.mv) touch.mv = st; }
+    // move stick: left half (landscape) or lower half (portrait, stick sits in the middle); elsewhere taps only
+    // (target), tracked as `am` until lifted
+    const moveZone = innerHeight > innerWidth ? e.clientY > innerHeight * 0.5 : e.clientX < innerWidth / 2;
+    if (moveZone) { if (!touch.mv) touch.mv = st; }
     else if (!touch.am) touch.am = st;
     try { cv.setPointerCapture(e.pointerId); } catch { /* ok */ }
     update();
