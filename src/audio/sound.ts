@@ -352,13 +352,13 @@ export class Sound {
   }
 
   /** Test hook (?shot): decode and play a voiced line. */
-  voiceProbe(text: string): Promise<string> {
-    return this.radio ? this.radio.probe(text) : Promise.resolve('no audio');
+  voiceProbe(who: string, text: string): Promise<string> {
+    return this.radio ? this.radio.probe(who, text) : Promise.resolve('no audio');
   }
 
   /** Speak a comms line over the radio (only lines that have a recording make a sound). */
-  voice(text: string): void {
-    if (this.ok()) this.radio?.say(text);
+  voice(who: string, text: string): void {
+    if (this.ok()) this.radio?.say(who, text);
   }
 
   update(w: World, pid: number, active: boolean): void {

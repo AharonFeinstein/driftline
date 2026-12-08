@@ -1,146 +1,674 @@
 [
  {
-  "key": "51d27c59",
+  "key": "ba0aa66f",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Welcome to flight school, Kestrel. W A S D to fly. Head for the blue marker."
  },
  {
-  "key": "fdb80b7c",
+  "key": "0dcf1182",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Welcome to flight school, Kestrel. Drag the left stick to fly. Head for the blue marker."
  },
  {
-  "key": "555e601f",
+  "key": "1eab6e6d",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Welcome to flight school, Kestrel. Use the left stick to fly. Head for the blue marker."
  },
  {
-  "key": "334067a1",
+  "key": "0b1169df",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Good. The next marker is behind you. Move the mouse to bring the nose round."
  },
  {
-  "key": "77bc8e01",
+  "key": "93dc2947",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Good. The next marker is behind you. Point the stick that way to bring the nose round."
  },
  {
-  "key": "9a902f7e",
+  "key": "d2fb99b0",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Good. The next marker is behind you. Use the right stick to bring the nose round."
  },
  {
-  "key": "fc2c1d37",
+  "key": "0e93e899",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "A long leg now. Hold Shift to burn most of the way."
  },
  {
-  "key": "cad3af5e",
+  "key": "7b43d108",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "A long leg now. Hold Boost to burn most of the way."
  },
  {
-  "key": "d96abbd3",
+  "key": "e639700d",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "A long leg now. Hold L2 to burn most of the way."
  },
  {
-  "key": "217d017f",
+  "key": "2dc92099",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Q throws you sideways out of trouble. It costs a little boost fuel. Dodge twice."
  },
  {
-  "key": "27f2b61b",
+  "key": "da6b66cd",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Dodge throws you sideways out of trouble. It costs a little boost fuel. Dodge twice."
  },
  {
-  "key": "ecc630b4",
+  "key": "49bbf386",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Circle throws you sideways out of trouble. It costs a little boost fuel. Dodge twice."
  },
  {
-  "key": "782be712",
+  "key": "f13989b4",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Your ship keeps its momentum. Let go of W A S D and the retro thrusters brake you. Fly to the marker and come to a stop inside it."
  },
  {
-  "key": "bbdf15a6",
+  "key": "96bc1c04",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Your ship keeps its momentum. Let go of the stick and the retro thrusters brake you. Fly to the marker and come to a stop inside it."
  },
  {
-  "key": "cd6d8447",
+  "key": "4d3f9ab5",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Your ship keeps its momentum. Let go of the left stick and the retro thrusters brake you. Fly to the marker and come to a stop inside it."
  },
  {
-  "key": "1c9d848b",
+  "key": "e3a78b89",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Last one: land on the Halcyon. Fly slowly into the glowing ring behind her stern; that is where you repair and rearm in a fight."
  },
  {
-  "key": "eabe06b4",
+  "key": "cd578e46",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. Left click to shoot."
  },
  {
-  "key": "e832be5f",
+  "key": "a98180fd",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. Hold Guns to shoot."
  },
  {
-  "key": "5ff06595",
+  "key": "348498e7",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. R2 to shoot."
  },
  {
-  "key": "7105307f",
+  "key": "b9ad7239",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then hold right click."
  },
  {
-  "key": "5534131b",
+  "key": "2fddf2f1",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then tap Missile (it fires once locked)."
  },
  {
-  "key": "7e2a6124",
+  "key": "537247b2",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then hold R1."
  },
  {
-  "key": "30a1df49",
+  "key": "63e99127",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "These two shoot back. Keep your guns on them while you slide out of their fire: A and D slide you sideways while the mouse aims. Lark and Vane are with you: C sends them after your target. If a missile comes at you, X."
  },
  {
-  "key": "7ceb24e6",
+  "key": "03961e94",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "These two shoot back. Keep your guns on them while you slide out of their fire: Hold Guns, and the stick slides you any way while the nose stays on target. Lark and Vane are with you: Wing, then Attack my target sends them after your target. If a missile comes at you, Flare (they also drop by themselves)."
  },
  {
-  "key": "990e46d9",
+  "key": "5f187e83",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "These two shoot back. Keep your guns on them while you slide out of their fire: The left stick moves you while the right stick aims. Lark and Vane are with you: L3 sends them after your target. If a missile comes at you, Square."
  },
  {
-  "key": "9de3366b",
+  "key": "a005374d",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Capital ships are taken apart, not shot down. T cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage. Lark and Vane hold formation until you give them orders."
  },
  {
-  "key": "0b552a72",
+  "key": "1907c984",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Capital ships are taken apart, not shot down. Tapping a part cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage. Lark and Vane hold formation until you give them orders."
  },
  {
-  "key": "5ab0b16b",
+  "key": "d7fab59d",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Capital ships are taken apart, not shot down. Triangle cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage. Lark and Vane hold formation until you give them orders."
  },
  {
-  "key": "3e64b495",
+  "key": "a7de891f",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Red line! That is her beam charging. Get off the line before it fires: Q."
  },
  {
-  "key": "b6b5e089",
+  "key": "77094fdb",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Red line! That is her beam charging. Get off the line before it fires: Dodge."
  },
  {
-  "key": "42f3bf8c",
+  "key": "886bcff6",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Red line! That is her beam charging. Get off the line before it fires: Circle."
  },
  {
-  "key": "e9b7ae68",
+  "key": "05fca1ba",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Generator down. Now her turrets. Send your wing in with G."
  },
  {
-  "key": "400f624b",
+  "key": "bc2ea439",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Generator down. Now her turrets. Send your wing in with Wing, then Hit turrets."
  },
  {
-  "key": "c46586b6",
+  "key": "f29f2250",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Generator down. Now her turrets. Send your wing in with the touchpad."
  },
  {
-  "key": "23eae632",
+  "key": "96cf3938",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Her guns are quiet. Now the beam cannon at her bow."
  },
  {
-  "key": "4069c0eb",
+  "key": "784e2c41",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
   "text": "Last, her engines at the stern. No engines, no escape."
+ },
+ {
+  "key": "3667b0a1",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Convoy is moving. Kestrel, stay close to the haulers. Cinderfall is ahead, past Thessaly."
+ },
+ {
+  "key": "2f1093d4",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Cinderfall is launching fighters. Three raiders, coming at the convoy."
+ },
+ {
+  "key": "89840e48",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Bombers from the north, going for the haulers. Lock them up."
+ },
+ {
+  "key": "7dd9154f",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "More raiders at the gate. Clear the way."
+ },
+ {
+  "key": "0e3dc0bf",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Cinderfall's beam is down. The haulers can breathe."
+ },
+ {
+  "key": "cb71d025",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Her engines are gone. Cinderfall is dead in space."
+ },
+ {
+  "key": "41d43173",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Shield generator down. Her hull is soft now."
+ },
+ {
+  "key": "b49d72d8",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Cinderfall is breaking up. Outstanding, Kestrel."
+ },
+ {
+  "key": "32fd721c",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "We lost a hauler. Two more to protect, Kestrel. We cannot lose another."
+ },
+ {
+  "key": "8b345ca4",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "First hauler is through the gate."
+ },
+ {
+  "key": "ca6ffd7f",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Good kill, Kestrel."
+ },
+ {
+  "key": "3caa7be8",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Confirmed kill. Keep it up."
+ },
+ {
+  "key": "aff693d8",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Splash one for Kestrel."
+ },
+ {
+  "key": "e0618f4d",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Lark is down. Ejection confirmed, SAR is on the way."
+ },
+ {
+  "key": "7d586c51",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Vane is down. Ejection confirmed, SAR is on the way."
+ },
+ {
+  "key": "073d757c",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Splash one."
+ },
+ {
+  "key": "0b2eccb7",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Got him."
+ },
+ {
+  "key": "8eeba31f",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "That one is mine, Kestrel."
+ },
+ {
+  "key": "f9ebf446",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Scratch one raider."
+ },
+ {
+  "key": "2a1be03e",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Copy, picking our own fights."
+ },
+ {
+  "key": "63b3a732",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Weapons free."
+ },
+ {
+  "key": "21a71e4f",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "We will cover you, Kestrel."
+ },
+ {
+  "key": "6b78ef0e",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Copy, engaging your target."
+ },
+ {
+  "key": "b70b1139",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "On it."
+ },
+ {
+  "key": "562f81c2",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Moving to attack."
+ },
+ {
+  "key": "e9428c6a",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Forming on your wing."
+ },
+ {
+  "key": "cc8ff4c0",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Copy, coming back."
+ },
+ {
+  "key": "48327ca6",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "On your wing, Kestrel."
+ },
+ {
+  "key": "cfb6ee60",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Going for her engines."
+ },
+ {
+  "key": "e06afb7b",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Copy, disabling."
+ },
+ {
+  "key": "86d9cfe7",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Engines it is."
+ },
+ {
+  "key": "302e0bd5",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Stripping her guns."
+ },
+ {
+  "key": "d0344135",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Copy, hitting the turrets."
+ },
+ {
+  "key": "e7d77093",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Going after the turrets."
+ },
+ {
+  "key": "8ebe50c4",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Splash one."
+ },
+ {
+  "key": "39bb120f",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Got him."
+ },
+ {
+  "key": "b0f24977",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "That one is mine, Kestrel."
+ },
+ {
+  "key": "194f848e",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Scratch one raider."
+ },
+ {
+  "key": "aada2bc6",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Copy, picking our own fights."
+ },
+ {
+  "key": "e7e61dda",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Weapons free."
+ },
+ {
+  "key": "b6e71d27",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "We will cover you, Kestrel."
+ },
+ {
+  "key": "93aca856",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Copy, engaging your target."
+ },
+ {
+  "key": "4a6bf9a1",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "On it."
+ },
+ {
+  "key": "c5fb0a2a",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Moving to attack."
+ },
+ {
+  "key": "c3a50f32",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Forming on your wing."
+ },
+ {
+  "key": "7c137478",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Copy, coming back."
+ },
+ {
+  "key": "8456ae2e",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "On your wing, Kestrel."
+ },
+ {
+  "key": "f9ff8af8",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Going for her engines."
+ },
+ {
+  "key": "a91160a3",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Copy, disabling."
+ },
+ {
+  "key": "000d742f",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Engines it is."
+ },
+ {
+  "key": "d7cfb1ed",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Stripping her guns."
+ },
+ {
+  "key": "c6bde5cd",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Copy, hitting the turrets."
+ },
+ {
+  "key": "4ae4af8b",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Going after the turrets."
+ },
+ {
+  "key": "6c14648e",
+  "who": "Hauler Tamsin",
+  "voice": "am_adam",
+  "speed": 1.05,
+  "text": "Hull breach! We are breaking up!"
+ },
+ {
+  "key": "197691d1",
+  "who": "Hauler Brack",
+  "voice": "bm_daniel",
+  "speed": 1.05,
+  "text": "Hull breach! We are breaking up!"
+ },
+ {
+  "key": "3fe7f201",
+  "who": "Hauler Oriel",
+  "voice": "bf_isabella",
+  "speed": 1.05,
+  "text": "Hull breach! We are breaking up!"
+ },
+ {
+  "key": "37709848",
+  "who": "Warning",
+  "voice": "af_nova",
+  "speed": 1.12,
+  "text": "Missile launch detected. Drop flares."
+ },
+ {
+  "key": "916601e1",
+  "who": "Warning",
+  "voice": "af_nova",
+  "speed": 1.12,
+  "text": "Cinderfall is charging its beam. Watch for the red line."
+ },
+ {
+  "key": "7564fb01",
+  "who": "Warning",
+  "voice": "af_nova",
+  "speed": 1.12,
+  "text": "Old Ember is charging its beam. Watch for the red line."
+ },
+ {
+  "key": "07194be0",
+  "who": "Halcyon deck",
+  "voice": "bm_lewis",
+  "speed": 1.05,
+  "text": "You are in the bay. Hold still, patching you up."
  }
 ]

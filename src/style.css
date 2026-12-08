@@ -63,6 +63,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #pad .menu button b { font-size: 16px; color: var(--ink); }
 #pad .menu button.sel, #pad .menu button.on { background: rgba(63, 224, 192, .3); border-color: var(--fr); }
 #pad .menu button.cur b { color: var(--fr); }
+#pad .menu button.wide { grid-column: 1 / -1; height: 52px; }
 #pad #bWing.open { background: rgba(63, 224, 192, .3); border-color: var(--fr); }
 /* portrait: move stick in the middle, Missile left of it, Guns right, small buttons in a row above */
 @media (orientation: portrait) {
@@ -73,6 +74,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 }
 body.touch #pad { display: block; }
 #rotate { display: none; position: fixed; inset: 0; z-index: 50; background: #05070d; color: var(--ink); align-items: center; justify-content: center; font: 600 18px "Chakra Petch", sans-serif; text-align: center; padding: 24px; }
+@media (pointer: coarse) and (orientation: portrait) { #rotate { display: flex; } }
 
 
 /* context buttons: Flare only shows with a missile inbound; Dodge pulses when the beam is on you */

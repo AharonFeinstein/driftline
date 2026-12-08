@@ -114,7 +114,7 @@ export function attachTouch(root: HTMLElement, onAction: ActionFn): void {
 }
 
 /** DualSense (standard mapping) buttons -> the same key codes the keyboard uses. */
-const PAD_MAP: Record<number, string> = { 1: 'Dodge', 3: 'KeyT', 2: 'KeyX', 12: 'Digit1', 14: 'Digit2', 15: 'Digit3', 13: 'Digit4', 10: 'KeyC', 11: 'KeyV', 9: 'KeyP', 8: 'KeyB', 17: 'KeyG' };
+const PAD_MAP: Record<number, string> = { 4: 'KeyR', 1: 'Dodge', 3: 'KeyT', 2: 'KeyX', 12: 'Digit1', 14: 'Digit2', 15: 'Digit3', 13: 'Digit4', 10: 'KeyC', 11: 'KeyV', 9: 'KeyP', 8: 'KeyB', 17: 'KeyG' };
 const DEAD = 0.18;
 
 export function pollGamepad(onAction: ActionFn, menu: { open: () => boolean; confirm: () => void }, onConnect: (on: boolean) => void): void {

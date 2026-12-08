@@ -13,7 +13,7 @@ export function spawnShip(w: World, kind: ShipKind, team: Team, x: number, y: nu
     id: w.nid++, kind, team, name, x, y, vx: 0, vy: 0, a, va: 0,
     hull: k.hull, shield: k.shield, wep: 100, ab: 100, cd: 0, mcd: 0, cmcd: 0, gi: 0, dcd: 0,
     mis: k.mis, cms: k.cms, lock: 0, tgt: -1, ets: [4, 4, 4], assist: true, hitT: 9,
-    tf: 0, ts: 0, abOn: false, ai: team === 1, mode: 'attack', ev: 0, evA: 0, jit: 0, slot: 0,
+    tf: 0, ts: 0, abOn: false, ai: team === 1, mode: 'auto', ev: 0, evA: 0, jit: 0, slot: 0,
   };
   const subs = makeSubs(w, k.subs, a);
   if (subs) s.subs = subs;

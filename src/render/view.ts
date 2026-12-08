@@ -28,7 +28,8 @@ export interface View {
  * (owner: zooming out further "makes its size seem less impressive"). `maxPullback` caps the zoom-out
  * as a fraction of the normal zoom.
  */
-export const CAPITAL_FRAME = { range: 1300, lean: 0.2, margin: 1.15, minZoom: 0.42, maxPullback: 0.8 };
+/** touchPullback: phones pull back further near a warship (owner asked for the zoom-out on mobile too). */
+export const CAPITAL_FRAME = { range: 1300, lean: 0.2, margin: 1.15, maxPullback: 0.8, touchPullback: 0.6 };
 
 /** portraitZoom: a tall phone only sees ~390 px across, so it zooms out further to show the sides. */
 export const CAMERA = { portraitZoom: 0.72, touchZoom: 0.78, lookAhead: 0.18, follow: 3, zoomFollow: 0.6, speedFollow: 1.2, baseDiv: 720, minZoom: 0.72, zoomPerSpeed: 1 / 2200, shakeDecay: 6 };
@@ -72,7 +73,7 @@ export function updateCamera(v: View, p: Ship | undefined, dt: number, focus?: {
     // fit both the player and the whole capital on screen
     const half = Math.min(v.W, v.H) / 2 * F.margin;
     const need = Math.max(Math.hypot(focus.x - tx, focus.y - ty) + focus.r, Math.hypot(p.x - tx, p.y - ty) + 60);
-    zt = Math.min(zt, Math.max(F.minZoom, zt * F.maxPullback, half / need));
+    zt = Math.min(zt, Math.max(zt * (v.touch ? F.touchPullback : F.maxPullback), half / need));
   }
   if (!c.init) { c.x = tx; c.y = ty; c.z = zt; c.init = true; }
   const f = Math.min(1, dt * CAMERA.follow);

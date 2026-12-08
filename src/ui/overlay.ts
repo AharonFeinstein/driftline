@@ -6,13 +6,13 @@ const CONTROLS: [string, string?][] = [
   ['Left click / Space', 'Guns'], ['Right click / F', 'Missile (keep the cursor on the target to lock)'],
   ['Shift', 'Boost'], ['Q', 'Dodge: a quick burst the way you are moving (uses boost fuel)'], ['X', 'Flares'], ['T / wheel', 'Cycle target (includes capital ship parts)'],
   ['1 2 3', 'Power to shields, weapons, engines'], ['4', 'Balance power'],
-  ['C', 'Wing: attack my target'], ['B', 'Wing: disable the capital ship (engines)'], ['G', 'Wing: destroy its turrets'], ['V', 'Wing: form on me'], ['P M', 'Pause, sound'],
+  ['C', 'Wing: attack my target'], ['B', 'Wing: disable the capital ship (engines)'], ['G', 'Wing: destroy its turrets'], ['V', 'Wing: form on me'], ['R', 'Wing: auto (pick their own fights)'], ['P M', 'Pause, sound'],
   ['N', 'Switch to classic controls: W thrust, A D turn, Q E strafe, Ctrl dodge'],
   ['PS5 controller'],
   ['Left stick', 'Move that way; push further for more throttle'], ['Right stick', 'Aim (ship faces your movement if released)'],
   ['R2', 'Guns'], ['L2 or Cross', 'Boost'], ['Circle', 'Dodge'], ['R1', 'Missile'], ['Square', 'Flares'], ['Triangle', 'Cycle target'],
   ['D-pad', 'Power: up shields, left weapons, right engines, down balance'],
-  ['L3 / R3', 'Wing: attack / form on me'], ['Create / touchpad', 'Wing: disable / turrets'], ['Options', 'Pause'],
+  ['L3 / R3', 'Wing: attack / form on me'], ['L1', 'Wing: auto'], ['Create / touchpad', 'Wing: disable / turrets'], ['Options', 'Pause'],
 ];
 
 const TOUCH_CONTROLS: [string, string?][] = [

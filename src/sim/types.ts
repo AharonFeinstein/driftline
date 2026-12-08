@@ -4,7 +4,8 @@
 export type Team = 0 | 1;
 export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber' | 'destroyer' | 'carrier' | 'freighter';
 /** attack: free/my target; form: on my wing; disable: go for a capital's engines; turrets: strip its guns */
-export type WingOrder = 'attack' | 'form' | 'disable' | 'turrets';
+/** auto (default): wingmen pick their own fights; attack: your target until it dies, then auto. */
+export type WingOrder = 'auto' | 'attack' | 'form' | 'disable' | 'turrets';
 export type SubKind = 'engine' | 'turret' | 'beam' | 'shieldgen';
 
 /** A part of a capital ship that can be targeted and destroyed on its own. */

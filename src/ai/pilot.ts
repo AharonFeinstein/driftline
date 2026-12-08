@@ -108,13 +108,45 @@ function beamDodge(w: World, s: Ship): number | undefined {
   return undefined;
 }
 
+/**
+ * Wingmen on auto (owner: by default they should "generally be doing the right thing"): fight whatever
+ * threatens the group most. Score = closeness to them and to the leader, plus big bonuses for an enemy
+ * attacking a friendly warship or hauler (bombers on the convoy), for one on the leader's tail, and for
+ * bombers. Enemies far from the leader that aren't attacking anyone of ours are left alone (stay escort).
+ */
+export const WING_AUTO = { leash: 3500, protect: 1500, onLeader: 800, bomber: 400, leaderWeight: 0.5, rethink: 0.01, retreatHull: 0.35 };
+function bestThreat(w: World, s: Ship, leader: Ship): Ship | undefined {
+  const A = WING_AUTO;
+  let best: Ship | undefined, bs = -Infinity;
+  for (const e of w.ships) {
+    if (e.dead || e.team === s.team || isCapital(e)) continue;
+    const victim = w.ships.find((o) => o.id === e.tgt && o.team === s.team);
+    const onOurs = !!victim && isCapital(victim), onLeader = e.tgt === leader.id;
+    const dl = dist(e, leader);
+    if (dl > A.leash && !onOurs) continue;
+    const score = -dist(e, s) - dl * A.leaderWeight + (onOurs ? A.protect : 0) + (onLeader ? A.onLeader : 0) + (e.kind === 'bomber' ? A.bomber : 0);
+    if (score > bs) { bs = score; best = e; }
+  }
+  return best;
+}
+
 function chooseTarget(w: World, s: Ship, leader: Ship | undefined): Target | undefined {
   let t = targetOf(w, s.tgt);
-  if (t && t.team !== s.team) return t;
+  const ours = !!leader && s.team === leader.team;
+  if (ours && s.mode === 'attack' && !(t && t.team !== s.team)) s.mode = 'auto'; // ordered target is gone
+  if (t && t.team !== s.team && !(ours && s.mode === 'auto')) return t;
   if (s.mode === 'disable' || s.mode === 'turrets') {
     const id = partFor(w, s, leader, s.mode);
     if (id >= 0) { s.tgt = id; return targetOf(w, id); }
-    s.mode = 'attack';
+    s.mode = 'auto';
+  }
+  if (ours && s.mode === 'auto') {
+    // badly hurt: fall back on the leader until shields and hull look better
+    if (s.hull < SHIPS[s.kind].hull * WING_AUTO.retreatHull) { s.tgt = -1; return undefined; }
+    const threat = bestThreat(w, s, leader!);
+    // keep the current fighter target for a while (no twitching), but drop a warship part when fighters show up
+    if (t && t.team !== s.team && !t.sub && !isCapital(t.ship) && (!threat || rnd(w) > WING_AUTO.rethink)) return t;
+    if (threat) { s.tgt = threat.id; return targetOf(w, threat.id); }
   }
   // bombers hunt big ships; raiders screen escorts before going for haulers; our wingmen fight fighters
   // first, then take the nearest enemy warship apart part by part (owner: they "just sit there")

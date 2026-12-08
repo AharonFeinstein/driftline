@@ -43,8 +43,8 @@ export class Radio {
   }
 
   /** Queue a line (the exact text as shown). Lines without a recording are skipped silently. */
-  say(text: string): void {
-    const key = voiceKey(text);
+  say(who: string, text: string): void {
+    const key = voiceKey(who, text);
     void this.load(key); // start fetching/decoding now
     this.queue.push(key);
     while (this.queue.length > RADIO.queue) this.queue.shift();
@@ -52,10 +52,10 @@ export class Radio {
   }
 
   /** Test hook: decode a line's recording and play it; resolves with what happened. */
-  async probe(text: string): Promise<string> {
-    const b = await this.load(voiceKey(text));
+  async probe(who: string, text: string): Promise<string> {
+    const b = await this.load(voiceKey(who, text));
     if (!b) return 'missing';
-    this.say(text);
+    this.say(who, text);
     return `ok ${b.duration.toFixed(1)}s`;
   }
 

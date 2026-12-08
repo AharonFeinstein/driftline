@@ -200,19 +200,34 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   Wing then tap an order; closes itself after 5 s. The Wing button shows the current order. Landscape:
   panel sits left of the thumb buttons (doesn't cover the HUD); portrait: centred above them.
   `npm run shot -- --wing` opens it.
-- **Portrait thumb layout** (owner: "in portrait mode, stick in center"): move stick lives bottom-centre
-  (lower half of the screen starts it), Missile bottom-left, Guns bottom-right, small buttons in a row above.
+- **Voices for the escort mission** (owner asked): every speaker has its own Kokoro voice (`VOICES` in
+  src/audio/voiceKey.ts): Control bm_george, deck bm_lewis, Lark am_michael, Vane af_bella, haulers
+  am_adam / bm_daniel / bf_isabella, Warning af_nova (fast), instructor af_heart. Keys hash speaker + text.
+  Recorded: all mission lines plus the chatter campaign.ts can say (kill calls, order replies, wing down,
+  hauler breach, warnings, bay) - exported constants there, listed by tests/voice.test.ts. 96 lines, 2.3 MB.
+  Skirmish wave lines are not voiced (text only). Missile warning now reads "Drop flares." (all devices).
+- **Wingmen on Auto by default** (owner: "should by default be on auto and generally be doing the right
+  thing"): new order `auto` (R / L1 / Wing menu). They score enemies (`WING_AUTO` in pilot.ts): close to
+  them and to you, big bonus for one attacking a friendly warship or hauler, for one on your tail, for
+  bombers; ignore enemies >3.5 km from you that aren't attacking us; re-think every ~1.7 s; fall back on
+  you below 35% hull; with no fighters left, take the warship apart (as before). "Attack" now means your
+  target until it dies, then back to Auto. Ore Lane, idle invulnerable player, 12 seeds: 10/12 wins and
+  3 wingmen lost (was 9/12 and 5).
+- **Camera frames the Halcyon too**: the capital zoom-out works for our own carrier, not only enemy warships.
 - **Enemies fight back harder** (owner: kill time is fine, "they should be better at fighting back"):
   `ENEMY_AI` in tuning.ts. Steadier aim (jitter 0.12 -> 0.05), open fire at 880 m (was 820) from a wider
   cone, raiders carry 2 missiles (~one per 4 s of lock). Scripted 1v2 duel: their damage per second +~50%,
   time to kill them unchanged. Tried and dropped: bolt-dodging and harder strafing (both made them much
   slower to kill). An idle player in skirmish now dies in ~20 s (was ~50 s). Ore Lane, idle but
   invulnerable player: 7/8 wins (unchanged). Wingmen keep the old numbers.
-- **Portrait on phones** (owner asked): no more "turn sideways"; manifest orientation any. Portrait HUD:
-  pause top-left, status strip, radar top-right, objective under, comms full width, target card under.
-  `npm run shot -- --portrait`.
-  Owner found portrait "a lot harder to navigate": portrait zooms out a further 0.72x (`CAMERA.portraitZoom`),
-  since a tall phone only sees ~390 px across.
+- **Portrait tried and dropped** (owner: "portrait doesn't work, forget it"): phones are landscape only again
+  ("Turn your phone sideways" screen, manifest orientation landscape). The portrait HUD/thumb layout code
+  is still there but unused (`tall` in hud.ts drawCompact, portrait media rules in style.css).
+- **Halcyon bigger** (owner asked): `CAPITAL_SCALE.carrier` 1.8 -> 2.8 (1484 m long); `BAY.ox` follows the
+  hull. Flight School keeps its bow where it was. Ore Lane idle (invulnerable player): 6/8 wins.
+- **Capital zoom-out on phones** (owner: "on mobile there should also be the zoom out on capital ship"):
+  an absolute zoom floor stopped it on phones (their base zoom was already below it). Now relative:
+  `CAPITAL_FRAME.touchPullback` 0.6 (desktop `maxPullback` 0.8).
 - **Installable web app** (owner: Install did nothing on Chrome mobile; the artifact runs in a frame
   on claude.ai, so Chrome only sees claude.ai): public repo `AharonFeinstein/driftline`, GitHub Pages at
   https://aharonfeinstein.github.io/driftline/ via `.github/workflows/pages.yml` on push to `main`.

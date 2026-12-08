@@ -99,7 +99,8 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
       for (const o of w.ships) {
         if (o.team !== s.team || !o.ai || o.dead || isCapital(o) || o.route) continue;
         o.mode = c.order;
-        if (c.order === 'attack' && t && t.team !== s.team) o.tgt = t.id;
+        if (c.order === 'attack') o.tgt = t && t.team !== s.team ? t.id : -1;
+        if (c.order === 'auto') o.tgt = -1;
         if (c.order === 'disable' || c.order === 'turrets') o.tgt = -1; // the pilot picks the right part
       }
       ev.push({ t: 'order', o: c.order, id: s.id });

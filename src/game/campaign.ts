@@ -104,7 +104,16 @@ function resupply(g: Game): void {
   say(g, CONTROL, `Wave ${g.wave} clear. Rearming you: +4 missiles, +3 flares, hull patched.${missing.length ? ' Replacement wingmen launching.' : ''} Next contacts in five seconds.`);
 }
 
-const ORDER_REPLIES: Record<string, string[]> = {
+// Radio chatter that can happen in any mission (exported so tests/voice.test.ts can list it for recording).
+export const KILL_LINES = ['Good kill, Kestrel.', 'Confirmed kill. Keep it up.', 'Splash one for Kestrel.'];
+export const WING_KILL_LINES = ['Splash one.', 'Got him.', 'That one is mine, Kestrel.', 'Scratch one raider.'];
+export const wingDownLine = (name: string) => `${name} is down. Ejection confirmed, SAR is on the way.`;
+export const HAULER_BREACH = 'Hull breach! We are breaking up!';
+export const MISSILE_WARNING = 'Missile launch detected. Drop flares.';
+export const beamWarning = (name: string) => `${name} is charging its beam. Watch for the red line.`;
+export const BAY_LINE = 'You are in the bay. Hold still, patching you up.';
+export const ORDER_REPLIES: Record<string, string[]> = {
+  auto: ['Copy, picking our own fights.', 'Weapons free.', 'We will cover you, Kestrel.'],
   attack: ['Copy, engaging your target.', 'On it.', 'Moving to attack.'],
   form: ['Forming on your wing.', 'Copy, coming back.', 'On your wing, Kestrel.'],
   disable: ['Going for her engines.', 'Copy, disabling.', 'Engines it is.'],
@@ -144,22 +153,22 @@ function applyRules(g: Game, ev: SimEvent[]): void {
         g.score += SHIPS[e.kind].pts;
         if (m) m.kills++;
         const killer = w.ships.find((s) => s.id === e.by);
-        if (e.by === g.pid) { if (Math.random() < 0.45) say(g, CONTROL, pick(['Good kill, Kestrel.', 'Confirmed kill. Keep it up.', 'Splash one for Kestrel.'])); }
-        else if (killer && killer.team === 0 && killer.ai && !killer.route && Math.random() < 0.6) say(g, killer.name, pick(['Splash one.', 'Got him.', 'That one is mine, Kestrel.', 'Scratch one raider.']));
+        if (e.by === g.pid) { if (Math.random() < 0.45) say(g, CONTROL, pick(KILL_LINES)); }
+        else if (killer && killer.team === 0 && killer.ai && !killer.route && Math.random() < 0.6) say(g, killer.name, pick(WING_KILL_LINES));
       } else if (e.id === g.pid) {
         g.over = true;
         if (m && m.status === 'active') { m.status = 'lost'; m.endText = missionDef(g)!.losePlayerText; }
-      } else if (e.kind === 'wing') say(g, CONTROL, `${e.name} is down. Ejection confirmed, SAR is on the way.`);
-      else if (e.kind === 'freighter') say(g, e.name, 'Hull breach! We are breaking up!');
+      } else if (e.kind === 'wing') say(g, CONTROL, wingDownLine(e.name));
+      else if (e.kind === 'freighter') say(g, e.name, HAULER_BREACH);
     } else if (e.t === 'subDown' && e.by === g.pid) {
       g.score += 250;
       say(g, 'System', `${e.ship}: ${e.name.toLowerCase()} destroyed.`);
     }
-    else if (e.t === 'mis' && e.tg === g.pid) say(g, 'Warning', 'Missile launch detected. Flares on X.');
+    else if (e.t === 'mis' && e.tg === g.pid) say(g, 'Warning', MISSILE_WARNING);
     else if (e.t === 'beam' && e.phase === 'charge') {
       const tgt = w.ships.find((s) => s.subs?.some((x) => x.id === e.sub));
-      if (tgt && tgt.team === 1) say(g, 'Warning', `${tgt.name} is charging its beam. Watch for the red line.`);
-    } else if (e.t === 'bay' && e.id === g.pid) say(g, 'Halcyon deck', 'You are in the bay. Hold still, patching you up.');
+      if (tgt && tgt.team === 1) say(g, 'Warning', beamWarning(tgt.name));
+    } else if (e.t === 'bay' && e.id === g.pid) say(g, 'Halcyon deck', BAY_LINE);
     else if (e.t === 'arrive') {
       if (m && e.group) m.arrived[e.group] = (m.arrived[e.group] ?? 0) + 1;
       g.score += 500;

@@ -1,17 +1,30 @@
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { VOICED, voiceKey } from '../src/audio/voiceKey';
+import { VOICES, voiceKey } from '../src/audio/voiceKey';
+import { BAY_LINE, CONTROL, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, ORDER_REPLIES, WING_KILL_LINES, beamWarning, wingDownLine } from '../src/game/campaign';
 import { MISSION_LIST } from '../src/game/missions';
 import { type Device, prompt } from '../src/ui/prompts';
 
-/** Every voiced line, as spoken on each device. */
-export function voiceLines(): { key: string; text: string }[] {
-  const out = new Map<string, string>();
-  for (const m of MISSION_LIST) for (const tr of m.triggers) for (const a of tr.do) {
-    if (a.t !== 'say' || !VOICED.has(a.who)) continue;
-    for (const dev of ['keys', 'touch', 'pad'] as Device[]) { const t = prompt(a.text, dev); out.set(voiceKey(t), t); }
+/** Every voiced line, as spoken on each device: mission scripts plus the chatter campaign.ts can say. */
+export function voiceLines(): { key: string; who: string; voice: string; speed: number; text: string }[] {
+  const said: [string, string][] = [];
+  for (const m of MISSION_LIST) for (const tr of m.triggers) for (const a of tr.do) if (a.t === 'say') said.push([a.who, a.text]);
+  const wing = ['Lark', 'Vane'];
+  for (const t of KILL_LINES) said.push([CONTROL, t]);
+  for (const n of wing) said.push([CONTROL, wingDownLine(n)]);
+  for (const n of wing) for (const t of [...WING_KILL_LINES, ...Object.values(ORDER_REPLIES).flat()]) said.push([n, t]);
+  for (const n of ['Hauler Tamsin', 'Hauler Brack', 'Hauler Oriel']) said.push([n, HAULER_BREACH]);
+  said.push(['Warning', MISSILE_WARNING], ['Warning', beamWarning('Cinderfall')], ['Warning', beamWarning('Old Ember')], ['Halcyon deck', BAY_LINE]);
+  const out = new Map<string, { key: string; who: string; voice: string; speed: number; text: string }>();
+  for (const [who, raw] of said) {
+    const v = VOICES[who];
+    if (!v) continue;
+    for (const dev of ['keys', 'touch', 'pad'] as Device[]) {
+      const text = prompt(raw, dev), key = voiceKey(who, text);
+      out.set(key, { key, who, voice: v.voice, speed: v.speed ?? 1.05, text });
+    }
   }
-  return [...out].map(([key, text]) => ({ key, text }));
+  return [...out.values()];
 }
 
 describe('voice-overs', () => {
@@ -19,7 +32,7 @@ describe('voice-overs', () => {
   // VOICE_LIST=1 npx vitest run tests/voice.test.ts  -> scripts/voice-lines.json for scripts/voice.py
   if (process.env.VOICE_LIST) writeFileSync('scripts/voice-lines.json', JSON.stringify(lines, null, 1));
 
-  it('every instructor line has a recording (run scripts/voice.py after changing one)', () => {
+  it('every voiced line has a recording (run scripts/voice.py after changing one)', () => {
     const missing = lines.filter((l) => !existsSync(`public/voice/${l.key}.m4a`)).map((l) => l.text);
     expect(missing).toEqual([]);
   });

@@ -39,7 +39,7 @@ export interface SubSpec {
 }
 
 /** Capital hulls are authored small and scaled up here (owner asked for bigger capital ships). */
-export const CAPITAL_SCALE = { destroyer: 1.9, carrier: 1.8, freighter: 1.6 };
+export const CAPITAL_SCALE = { destroyer: 1.9, carrier: 2.8, freighter: 1.6 };
 /** Multiply every coordinate in an SVG path (M/L/Z polygons only). */
 export const scalePath = (path: string, k: number): string => path.replace(/-?\d+(\.\d+)?/g, (n) => String(+(Number(n) * k).toFixed(1)));
 /** Parts move out with the hull; their size grows a bit less so they stay a precise target. */
@@ -73,7 +73,7 @@ export const SHIPS: Record<ShipKind, ShipClass> = {
   raider: { r: 14, hull: 82, shield: 34, cruise: 340, fwd: 300, rev: 210, side: 190, maxTurn: 3.3, angAcc: 14, gunCd: 0.18, dmg: 7, mis: 2, cms: 1, pts: 100, cls: 'Ashen raider', path: 'M21 0L7-3-1-11-10-12-7-4-11 0-7 4-10 12-1 11 7 3Z' },
   destroyer: { r: 408, len: 817, wid: 213, hull: 3400, shield: 0, cruise: 50, fwd: 14, rev: 10, side: 5, maxTurn: 0.1, angAcc: 0.07, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 2000, cls: 'Pyre-class destroyer', subs: scaleSubs(DESTROYER_SUBS, CAPITAL_SCALE.destroyer),
     path: scalePath('M215 0L160-26 120-30 70-50-30-56-150-52-205-38-215-20-215 20-205 38-150 52-30 56 70 50 120 30 160 26Z', CAPITAL_SCALE.destroyer) },
-  carrier: { r: 477, len: 954, wid: 317, hull: 6000, shield: 0, cruise: 90, fwd: 16, rev: 12, side: 6, maxTurn: 0.12, angAcc: 0.08, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Haven-class carrier', subs: scaleSubs(CARRIER_SUBS, CAPITAL_SCALE.carrier),
+  carrier: { r: Math.round(265 * CAPITAL_SCALE.carrier), len: Math.round(530 * CAPITAL_SCALE.carrier), wid: Math.round(176 * CAPITAL_SCALE.carrier), hull: 6000, shield: 0, cruise: 90, fwd: 16, rev: 12, side: 6, maxTurn: 0.12, angAcc: 0.08, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Haven-class carrier', subs: scaleSubs(CARRIER_SUBS, CAPITAL_SCALE.carrier),
     path: scalePath('M265 0L230-40 150-80-200-88-265-60-265 60-200 88 150 80 230 40Z', CAPITAL_SCALE.carrier) },
   freighter: { r: 122, len: 243, wid: 83, hull: 1600, shield: 0, cruise: 70, fwd: 18, rev: 14, side: 8, maxTurn: 0.3, angAcc: 0.25, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Ore hauler',
     path: scalePath('M76 0L62-18 30-26-60-26-76-18-76 18-60 26 30 26 62 18Z', CAPITAL_SCALE.freighter) },
@@ -124,7 +124,7 @@ export const BEAM = {
 /** While a shield generator stands, hull damage is multiplied by this. */
 export const SHIELDGEN = { factor: 0.25 };
 /** Carrier repair bay, behind the stern. */
-export const BAY = { ox: -620, oy: 0, r: 140, maxRelSpeed: 150, hull: 20, shield: 40, rearmEvery: 2 };
+export const BAY = { ox: -Math.round(265 * CAPITAL_SCALE.carrier + 143), oy: 0, r: 140, maxRelSpeed: 150, hull: 20, shield: 40, rearmEvery: 2 };
 /**
  * Hostile warships manoeuvre: close on their target to `range`, circle it (switching direction now and
  * then), swing the bow onto it while the beam charges and fires, and never stray more than `leash` from

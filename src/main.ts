@@ -145,6 +145,7 @@ function action(code: string): void {
     case 'Digit3': pending.ets = 2; break;
     case 'Digit4': pending.ets = 3; break;
     case 'KeyC': pending.order = 'attack'; break;
+    case 'KeyR': pending.order = 'auto'; break;
     case 'KeyV': pending.order = 'form'; break;
     case 'KeyB': pending.order = 'disable'; break;
     case 'KeyG': pending.order = 'turrets'; break;
@@ -249,7 +250,7 @@ function contextButtons(): void {
   if (bw.dataset.cur !== label) { bw.dataset.cur = label; bw.innerHTML = label ? `Wing<br><small>${label}</small>` : 'Wing'; }
   for (const o of document.querySelectorAll<HTMLElement>('#wing button')) o.classList.toggle('cur', o.dataset.o === wm);
 }
-const WING_LABEL: Record<string, string> = { attack: 'Attack', form: 'Form', disable: 'Engines', turrets: 'Turrets' };
+const WING_LABEL: Record<string, string> = { auto: 'Auto', attack: 'Attack', form: 'Form', disable: 'Engines', turrets: 'Turrets' };
 
 /** The thumbsticks: where each thumb landed and how far it has pushed; faint hints when not held. */
 function drawSticks(): void {
@@ -338,21 +339,21 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 
-/** Instructor lines go out over the radio once each, when they appear on screen. */
+/** Voiced speakers' lines go out over the radio once each, when they appear on screen. */
 const heard = new WeakSet<object>();
 function speakComms(): void {
   for (const m of game.comms) {
     if (heard.has(m) || game.world.t < m.t) continue;
     heard.add(m);
-    if (VOICED.has(m.who) && game.world.t - m.t < 2) sound.voice(prompt(m.text, device()));
+    if (VOICED.has(m.who) && game.world.t - m.t < 2) sound.voice(m.who, prompt(m.text, device()));
   }
 }
 
-/** Nearest hostile warship (not haulers) within framing range, for the camera to keep in view. */
+/** Nearest warship (enemy, or our own carrier; not haulers) within framing range, for the camera to keep in view. */
 function capitalFocus(p: Ship): { x: number; y: number; r: number } | undefined {
   let best: { x: number; y: number; r: number } | undefined, bd: number = CAPITAL_FRAME.range;
   for (const s of game.world.ships) {
-    if (s.team === p.team || !isCapital(s) || s.kind === 'freighter') continue;
+    if (!isCapital(s) || s.kind === 'freighter' || (s.team === p.team && s.kind !== 'carrier')) continue;
     // frame the stretch of hull nearest the player, not the whole ship (big capitals would zoom far out)
     const k = SHIPS[s.kind], ca = Math.cos(s.a), sa = Math.sin(s.a);
     const along = Math.max(-k.len! * 0.3, Math.min(k.len! * 0.3, (p.x - s.x) * ca + (p.y - s.y) * sa));
@@ -443,7 +444,7 @@ if (new URLSearchParams(location.search).has('shot')) {
         sound.fromEvents(ev, game.world, game.pid);
         sound.update(game.world, game.pid, true);
       }
-      sound.voiceProbe('Welcome to flight school, Kestrel. W A S D to fly. Head for the blue marker.').then((r) => { voiceProbe = r; }, (e) => { voiceProbe = 'error ' + e; });
+      sound.voiceProbe('Instructor Venn', 'Welcome to flight school, Kestrel. W A S D to fly. Head for the blue marker.').then((r) => { voiceProbe = r; }, (e) => { voiceProbe = 'error ' + e; });
       return JSON.stringify({ audio: sound.ac?.state ?? 'none', missiles: game.world.shots.filter((m) => m.k === 'm').length });
     },
     info: () => JSON.stringify({ voice: voiceProbe, t: +game.world.t.toFixed(2), mode: game.mode, mission: game.mission?.status, wave: game.wave, score: game.score, over: game.over, ships: game.world.ships.map((s) => `${s.name}:${Math.round(s.hull)}`) }),
