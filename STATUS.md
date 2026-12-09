@@ -226,6 +226,13 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
     dark gates, the Halcyon, Kestrel, and something in the rings answering the gates). First visit shows
     a title card (its tap lets audio play), then the panels; Next/Enter, Skip, auto-advance; menu button
     "The story so far" replays it (`driftline-intro`). Narrator bf_emma, played clean (`VOICES.plain`, no radio chain).
+  - **Intro animated in the engine** (owner: "intro story needs animation using game engine"):
+    `src/ui/intro.ts` builds one live World per panel (real sim + AI routes + renderer, scripted camera,
+    no HUD/labels; captions in a bottom bar over it). 0 haulers ride glowing driftline currents out of a
+    gate; 1 haulers in Thessaly's rings, driftstone glints; 2 the Cinderfall and raiders jump in on a red
+    current, its beam firing; 3 the Halcyon launches fighters over a convoy; 4 Kestrel (player livery) +
+    Lark and Vane fly an S, raiders cross; 5 a dark crystal spire in the ring pulses, a gate answers, the
+    Wren's scan reaches it. Shot hook `--intro N --seconds S`.
   - Story outcomes: mission action `story {key,value}`, cond `story {key,is}`; saved on a win to
     `driftline-story` and passed into later missions. Recorded so far: `vesk` (dead / escaped, Ore Lane),
     `wren` (saved), `approach` (quiet / loud), `alarm` (yes / no), `post` (destroyed).

@@ -88,6 +88,7 @@ export class Overlay {
   }
 
   private render(html: string, buttons: Record<string, () => void>): void {
+    this.root.classList.remove('cine');
     this.body.innerHTML = html;
     this.root.hidden = false;
     for (const [id, fn] of Object.entries(buttons)) {
@@ -108,6 +109,7 @@ export class Overlay {
     const dots = Array.from({ length: n }, (_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
     this.render(`<div class="story"><h2 class="sub">${esc(title)}</h2><p class="tale">${esc(text)}</p><div class="dots">${dots}</div>
 <div class="row"><button class="go" id="go">${i + 1 < n ? 'Next' : 'Begin'}</button><button class="alt" id="alt">Skip</button></div></div>`, { go: onNext, alt: onSkip });
+    this.root.classList.add('cine'); // a caption bar over the live scene, not a card in front of it
   }
 
   /** Main menu: missions grouped (Training, Missions), then Skirmish. `done`: ids completed on this device. */

@@ -13,7 +13,7 @@ import type { Command, Loadout, Ship, SimEvent } from './sim/types';
 import { Fx } from './render/fx';
 import { notePartHits } from './render/parts';
 import { beamThreat, drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
-import { clearScars, drawBays, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
+import { clearScars, drawBays, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette, showLabels } from './render/scene';
 import { CAPITAL_FRAME, createView, toScreen, updateCamera } from './render/view';
 import { DEFAULT_LOADOUT, GUNS, MISSILES, SHIPS, UNLOCKS } from './sim/tuning';
 import { Sound } from './audio/sound';
@@ -21,6 +21,7 @@ import { VOICED } from './audio/voiceKey';
 import { type Brief, type LoadoutPick, Overlay, type TrainingReport } from './ui/overlay';
 import { MISSION_LIST, MISSIONS } from './game/missions';
 import { INTRO, NARRATOR } from './game/story';
+import { type Cine, drawOver, drawUnder, isHero, makeScene, sceneCamera, sceneDrift, sceneGates, stepScene } from './ui/intro';
 import { makeAce, spawnShip } from './sim/world';
 import { deviceOf, hintLabel, prompt } from './ui/prompts';
 import { gunSpec } from './sim/step';
@@ -101,15 +102,19 @@ function menu(): void {
 
 /** The intro: narrated panels, shown once on a first visit (after a tap, so it can speak) and from the menu. */
 const INTRO_KEY = 'driftline-intro';
-let introOn = false, introTimer = 0;
+let introOn = false, introTimer = 0, cine: Cine | undefined;
 function seenIntro(): boolean { try { return !!localStorage.getItem(INTRO_KEY); } catch { return true; } }
 function markIntro(): void { try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* storage blocked */ } }
 function playIntro(i: number): void {
   sound.start();
   sound.hush();
   clearTimeout(introTimer);
-  if (i >= INTRO.length) { introOn = false; markIntro(); menu(); return; }
+  if (i >= INTRO.length) { introOn = false; cine = undefined; document.body.classList.remove('cine'); fx.reset(); clearScars(); view.cam.init = false; markIntro(); menu(); return; }
   introOn = true;
+  cine = makeScene(i);
+  document.body.classList.add('cine');
+  fx.reset();
+  clearScars();
   const p = INTRO[i];
   overlay.story(p.title, p.text, i, INTRO.length, () => playIntro(i + 1), () => playIntro(INTRO.length));
   sound.voice(NARRATOR, p.text);
@@ -396,7 +401,12 @@ function frame(now: number): void {
     while (acc >= STEP) { tick(); acc -= STEP; }
     fx.emit(game.world, game.pid);
   }
-  render(now, dt);
+  if (cine) {
+    const ev = stepScene(cine, dt);
+    fx.fromEvents(ev, -1, view, cine.w);
+    fx.emit(cine.w, -1);
+    renderCine(cine, now, dt);
+  } else render(now, dt);
   if (running) speakComms();
   sound.update(game.world, game.pid, running, introOn);
   requestAnimationFrame(frame);
@@ -456,6 +466,28 @@ function render(now: number, dt: number): void {
   if (aimOn) drawCrosshair(view.ctx, ptr.x, ptr.y);
 }
 
+/** The intro's live scene: the real renderer, a scripted camera, no HUD or labels. */
+function renderCine(c: Cine, now: number, dt: number): void {
+  const w = c.w, cam = sceneCamera(c, view.touch);
+  updateCamera(view, undefined, dt); // only decays shake
+  view.cam.x = cam.x; view.cam.y = cam.y; view.cam.z = cam.z; view.cam.init = true;
+  showLabels(false);
+  drawSpace(view, now / 1000);
+  drawPlanet(view, w.planet);
+  drawDust(view, sceneDrift(c));
+  drawUnder(view, c);
+  drawRocks(view, w);
+  for (const g of sceneGates(c)) drawGate(view, g);
+  for (const s of w.ships) if (isCapital(s)) drawShip(view, s, false);
+  drawShots(view, w);
+  for (const s of w.ships) if (!isCapital(s)) drawShip(view, s, isHero(s));
+  drawBeams(view, w);
+  fx.draw(view, dt);
+  drawOver(view, c);
+  drawVignette(view);
+  showLabels(true);
+}
+
 let voiceProbe = '';
 // Screenshot/test hook, only with ?shot in the URL (scripts/shot.mjs). Never on in normal play.
 if (new URLSearchParams(location.search).has('shot')) {
@@ -493,7 +525,12 @@ if (new URLSearchParams(location.search).has('shot')) {
       });
     },
     /** show an intro panel */
-    intro(i: number) { playIntro(i); clearTimeout(introTimer); },
+    intro(i: number, secs = 0) {
+      playIntro(i); clearTimeout(introTimer);
+      if (!cine) return;
+      for (let t = 0; t < secs; t += 0.1) { const ev = stepScene(cine, 0.1); fx.fromEvents(ev, -1, view, cine.w); fx.emit(cine.w, -1); fx.draw(view, 0.1); }
+      renderCine(cine, performance.now(), 0);
+    },
     /** show a mission's briefing card (with the loadout chooser) */
     brief(id: string) { openBriefing(id); },
     mission(id: string, choice?: string) { missionId = id; game = newGame('mission', 42, id, DEFAULT_LOADOUT, { choice }); },

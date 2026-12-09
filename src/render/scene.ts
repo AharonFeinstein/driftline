@@ -31,6 +31,10 @@ const BOLT_LOOK: Record<string, { len: number; w: number; glow: string; core: st
   ion: { len: 22, w: 8, glow: 'rgba(140,120,255,.45)', core: '#e6e0ff' },
 };
 
+/** Name labels on ships, the planet and gates (off for the cinematic intro). */
+let labels = true;
+export function showLabels(on: boolean): void { labels = on; }
+
 export function drawSpace(v: View, t: number): void {
   const { ctx, W, H, cam } = v;
   ctx.fillStyle = C.bg;
@@ -183,7 +187,7 @@ export function drawPlanet(v: View, P: Planet): void {
   ctx.fillStyle = g;
   ctx.fillRect(-r, -r, 2 * r, 2 * r);
   ctx.restore();
-  txt(ctx, P.name, x, y + r + 26, 'rgba(169,184,242,.7)', 13, 'center');
+  if (labels) txt(ctx, P.name, x, y + r + 26, 'rgba(169,184,242,.7)', 13, 'center');
 }
 
 export function drawShots(v: View, w: World): void {
@@ -262,7 +266,7 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, (k.r * SHIP_ART_SCALE + 8) * z, 0, TAU); ctx.stroke();
   }
-  if (s.team === 0 && !isPlayer) txt(ctx, s.name + (s.mode === 'form' ? ' (on wing)' : ''), x, y - (k.r * SHIP_ART_SCALE + 16) * z, C.fr, 13, 'center');
+  if (labels && s.team === 0 && !isPlayer) txt(ctx, s.name + (s.mode === 'form' ? ' (on wing)' : ''), x, y - (k.r * SHIP_ART_SCALE + 16) * z, C.fr, 13, 'center');
   // the enemy ace is always named, in gold, so you know who you're dueling
   if (s.ace) {
     txt(ctx, `★ ${s.name}${s.fleeing ? ' (breaking off)' : ''}`, x, y - (k.r * SHIP_ART_SCALE + 16) * z, '#ffcf5a', 13, 'center');
@@ -328,7 +332,7 @@ function drawCapital(v: View, s: Ship): void {
   const label = `${s.name}${s.kind === 'freighter' ? '' : ' · ' + k.cls}`;
   // above the hull whatever its heading: half the projected height plus a gap
   const halfH = Math.abs(Math.sin(s.a)) * len / 2 + Math.abs(Math.cos(s.a)) * wid / 2;
-  txt(ctx, label, x, y - halfH * z - 14, enemy ? C.ho : C.fr, 13, 'center');
+  if (labels) txt(ctx, label, x, y - halfH * z - 14, enemy ? C.ho : C.fr, 13, 'center');
 }
 
 /** Beams: a red warning line while charging, then the beam itself. Drawn above ships. */
@@ -395,7 +399,7 @@ export function drawGate(v: View, gate: [number, number] | undefined): void {
   ctx.strokeStyle = 'rgba(160,200,255,.45)';
   ctx.beginPath(); ctx.arc(x, y, r * 0.75, 0, TAU); ctx.stroke();
   ctx.setLineDash([]);
-  txt(ctx, 'Jump gate', x, y + r + 18, 'rgba(169,200,255,.85)', 13, 'center');
+  if (labels) txt(ctx, 'Jump gate', x, y + r + 18, 'rgba(169,200,255,.85)', 13, 'center');
 }
 
 /** Scorch marks and fires on a capital hull, more of them the more it's hurt. Positions are fixed per ship. */

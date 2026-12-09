@@ -106,3 +106,17 @@ button.lo:disabled { opacity: .4; cursor: default; }
 .story .dots { display: flex; gap: 8px; justify-content: center; margin: 0 0 18px; }
 .story .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(216,230,240,.22); }
 .story .dots i.on { background: var(--fr); }
+
+/* intro: captions along the bottom over the live scene */
+#ov.cine { background: none; backdrop-filter: none; place-items: end center; padding: 0; }
+#ov.cine .card { width: 100%; max-width: none; border: 0; border-radius: 0; background: linear-gradient(rgba(4,6,12,0), rgba(4,6,12,.78) 38%, rgba(4,6,12,.9)); padding: 56px 20px 22px; }
+#ov.cine .story .tale { font-size: clamp(16px, 2.2vw, 21px); margin: 8px auto 14px; text-shadow: 0 1px 8px #000; color: var(--ink); }
+#ov.cine .story h2.sub { margin: 0; }
+#ov.cine .story .dots { margin-bottom: 12px; }
+body.cine #pad { display: none; }
+@media (max-height: 500px) {
+  #ov.cine .card { padding: 30px 14px 10px; }
+  #ov.cine .story .tale { font-size: 14px; margin: 4px auto 8px; }
+  #ov.cine .story .dots { margin-bottom: 6px; }
+  #ov.cine .story h2.sub { font-size: 12px; }
+}
