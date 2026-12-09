@@ -38,6 +38,8 @@ export function attachKeyboard(onAction: ActionFn, onEnter: () => boolean): void
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; ptr.b = [false, false, false]; });
 }
 
+/** Mouse clicks (left / right) at screen positions, for click-to-command. */
+export const clicks: { x: number; y: number; b: number }[] = [];
 export function attachPointer(cv: HTMLCanvasElement, onAction: ActionFn): void {
   const move = (e: PointerEvent): boolean => {
     if (e.pointerType !== 'mouse') return false;
@@ -45,7 +47,7 @@ export function attachPointer(cv: HTMLCanvasElement, onAction: ActionFn): void {
     return true;
   };
   cv.addEventListener('pointermove', move);
-  cv.addEventListener('pointerdown', (e) => { if (move(e) && (e.button === 0 || e.button === 2)) ptr.b[e.button] = true; });
+  cv.addEventListener('pointerdown', (e) => { if (move(e) && (e.button === 0 || e.button === 2)) { ptr.b[e.button] = true; clicks.push({ x: e.clientX, y: e.clientY, b: e.button }); if (clicks.length > 4) clicks.shift(); } });
   addEventListener('pointerup', (e) => { if (e.button === 0 || e.button === 2) ptr.b[e.button] = false; });
   cv.addEventListener('pointerleave', () => { ptr.b = [false, false, false]; });
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -174,7 +176,12 @@ export function attachSticks(cv: HTMLCanvasElement, onTap: (x: number, y: number
       if (performance.now() - a.t0 < 250 && Math.hypot(a.x - a.ox, a.y - a.oy) < 14) onTap(a.ox, a.oy);
       touch.am = undefined;
     }
-    if (touch.mv && touch.mv.id === e.pointerId) touch.mv = undefined;
+    const m = touch.mv;
+    if (m && m.id === e.pointerId) {
+      // a quick tap in the move zone (no drag) is a tap too: orders can go anywhere on screen
+      if (performance.now() - m.t0 < 220 && Math.hypot(m.x - m.ox, m.y - m.oy) < 12) onTap(m.ox, m.oy);
+      touch.mv = undefined;
+    }
     update();
   };
   cv.addEventListener('pointerup', end);

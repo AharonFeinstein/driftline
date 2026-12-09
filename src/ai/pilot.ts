@@ -93,7 +93,7 @@ function warshipPart(w: World, s: Ship, leader: Ship): Target | undefined {
 }
 
 /** A hostile beam is charging or firing along a line through this ship: which way to break (radians), or undefined. */
-function beamDodge(w: World, s: Ship): number | undefined {
+export function beamDodge(w: World, s: Ship): number | undefined {
   for (const o of w.ships) {
     if (o.dead || o.team === s.team) continue;
     for (const b of o.subs ?? []) {
@@ -171,7 +171,7 @@ function chooseTarget(w: World, s: Ship, leader: Ship | undefined): Target | und
 const AVOID = { ahead: 0.9, margin: 70 };
 
 /** If the ship is about to fly into a capital hull, steer the velocity out and away from it. */
-function avoidHulls(w: World, s: Ship, c: Command): Command {
+export function avoidHulls(w: World, s: Ship, c: Command): Command {
   const r = SHIPS[s.kind].r + AVOID.margin;
   const px = s.x + s.vx * AVOID.ahead, py = s.y + s.vy * AVOID.ahead;
   // asteroids: if we're headed into one, slide past it on the side we're already on

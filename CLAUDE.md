@@ -51,6 +51,7 @@ src/game/missions/    mission data: training.ts (3 tutorials), oreLane.ts, lifel
 src/game/story.ts     the narrated intro panels; src/ui/intro.ts plays each as a live engine scene
 src/ui/prompts.ts     {dodge}-style control names in mission text, per device (keys / touch / pad)
 src/input/assist.ts   phone assists (auto-target, auto-fire, one-tap missile, auto-flares)
+src/input/autopilot.ts  click/tap orders for the player's ship (move/hold, attack, escort) -> Command
 src/input/        devices.ts (keyboard, mouse, touch, DualSense polling), command.ts (devices -> Command)
 src/render/       view.ts (canvas + camera), scene.ts (space, planet, ships, thrusters, shots, predicted path),
                   fx.ts (cosmetic particles from SimEvents), parts.ts (capital subsystems), hud.ts (comms, target, status, power, radar), draw.ts

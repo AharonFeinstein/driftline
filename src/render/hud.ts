@@ -5,7 +5,8 @@ import { isCapital, targetOf, type Target } from '../sim/targets';
 import { cl, dist, lead, TAU } from '../sim/math';
 import { BEAM, DODGE, SHIPS } from '../sim/tuning';
 import { maxHull } from '../sim/world';
-import type { Ship } from '../sim/types';
+import type { Ship, World } from '../sim/types';
+import { AUTO, orderLabel, orderTarget, type Order } from '../input/autopilot';
 import { bar, C, panel, txt, wrapText } from './draw';
 import { deviceOf, prompt, type Device } from '../ui/prompts';
 import { toScreen, type View } from './view';
@@ -414,4 +415,49 @@ export function drawCrosshair(ctx: CanvasRenderingContext2D, x: number, y: numbe
   ctx.stroke();
   ctx.fillStyle = C.fr;
   ctx.fillRect(x - 1, y - 1, 2, 2);
+}
+
+/** Click-to-command: a ping where you clicked, the order's marker, a line from your ship, and a label. */
+export function drawOrder(v: View, w: World, p: Ship, o: Order | undefined, ping?: { x: number; y: number; t: number }): void {
+  const { ctx } = v, z = v.cam.z, now = performance.now();
+  if (ping && now - ping.t < 600) {
+    const u = (now - ping.t) / 600, [x, y] = toScreen(v, ping.x, ping.y);
+    ctx.strokeStyle = `rgba(63,224,192,${0.8 * (1 - u)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, 8 + u * 34, 0, TAU); ctx.stroke();
+  }
+  if (!o) return;
+  const t = orderTarget(w, o), enemy = o.k === 'attack';
+  const col = enemy ? C.ho : C.fr;
+  let wx: number, wy: number, r: number;
+  if (t) { wx = t.x; wy = t.y; r = Math.max(14, (t.sub ? t.r : t.r) * z + 8); }
+  else if (o.k === 'move' || o.k === 'hold') { wx = o.x; wy = o.y; r = o.k === 'hold' ? AUTO.holdR * z : 16 + Math.sin(now / 180) * 3; }
+  else return;
+  const [x, y] = toScreen(v, wx, wy), [px, py] = toScreen(v, p.x, p.y);
+  ctx.save();
+  // a faint dashed line from your ship
+  ctx.setLineDash([4, 8]);
+  ctx.lineDashOffset = -now / 40;
+  ctx.strokeStyle = enemy ? 'rgba(255,90,70,.35)' : 'rgba(63,224,192,.35)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+  ctx.setLineDash(o.k === 'hold' ? [6, 10] : []);
+  ctx.strokeStyle = col;
+  ctx.globalAlpha = o.k === 'hold' ? 0.4 : 0.85;
+  ctx.lineWidth = 2;
+  if (o.k === 'move' || o.k === 'hold') {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x - 3, y); ctx.moveTo(x + 3, y); ctx.lineTo(x + 9, y); ctx.moveTo(x, y - 9); ctx.lineTo(x, y - 3); ctx.moveTo(x, y + 3); ctx.lineTo(x, y + 9); ctx.stroke();
+  } else {
+    // corner brackets round the target
+    const k = r * 0.45;
+    ctx.beginPath();
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ctx.moveTo(x + sx * r, y + sy * (r - k)); ctx.lineTo(x + sx * r, y + sy * r); ctx.lineTo(x + sx * (r - k), y + sy * r);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+  txt(ctx, orderLabel(w, o), px, py + (SHIPS[p.kind].r + 34) * z + 14, enemy ? 'rgba(255,140,120,.9)' : 'rgba(120,240,210,.9)', 12, 'center');
 }

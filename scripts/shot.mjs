@@ -33,7 +33,7 @@ if (!fs.existsSync(bin) || fs.statSync(bin).mtimeMs < fs.statSync(src).mtimeMs) 
 const out = path.join(ROOT, 'shots');
 fs.mkdirSync(out, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(out, '.tmp-'));
-const openMenu = opt.wing ? 'document.getElementById("wing").classList.add("open");' : '';
+const openMenu = (opt.wing ? 'document.getElementById("wing").classList.add("open");' : '') + (opt.order ? `document.fonts.ready.then(() => __driftline.order(${opt.order}));` : '');
 const setup0 = opt.intro !== undefined ? `__driftline.intro(${Number(opt.intro)}, ${Number(opt.seconds ?? 0)});`
   : opt.brief ? `try { localStorage.setItem('driftline-done', JSON.stringify(${JSON.stringify(opt.unlockAll ? ['tut-flight', 'tut-guns', 'tut-capital', 'ore-lane'] : [])})); } catch {} __driftline.brief(${JSON.stringify(String(opt.brief))});`
   : opt.start ? '__driftline.draw(); document.fonts.ready.then(() => __driftline.draw());'

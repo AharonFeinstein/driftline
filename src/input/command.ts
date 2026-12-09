@@ -6,13 +6,15 @@
 //   (Owner: "W should mean forward in the direction the ship is facing.")
 //   The gamepad stays twin-stick: left stick moves on screen, right stick aims.
 // - classic (phones, or N): ship-relative. W/S thrust, A/D turn, Q/E strafe.
+// - command (N): like simple, but the left mouse button gives your ship orders (autopilot.ts) instead of
+//   firing: guns on Space, missile on F, right click hands control back.
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl } from '../sim/math';
 import { SHIPS } from '../sim/tuning';
 import type { Command, Ship } from '../sim/types';
 import { keys, pad, ptr, touch } from './devices';
 
-export type Scheme = 'simple' | 'classic';
+export type Scheme = 'simple' | 'classic' | 'command';
 
 /** Below this stick/key strength the ship doesn't turn to face its movement. */
 const FACE_MOVE = 0.35;
@@ -24,12 +26,13 @@ export function inputMode(scheme: Scheme): string {
   if (pad.active) return 'Controller';
   if (touch.active) return 'Touch';
   if (scheme === 'classic') return 'Classic keys';
+  if (scheme === 'command') return 'Click to command';
   return ptr.on ? 'Mouse + keys' : 'Keys';
 }
 
 /** True when the nose is steered toward an angle (mouse/stick), not by a held turn key. */
 export function aimSteered(scheme: Scheme): boolean {
-  return pad.active || touch.active || (scheme === 'simple' && ptr.on);
+  return pad.active || touch.active || (scheme !== 'classic' && ptr.on);
 }
 
 /**
@@ -42,14 +45,14 @@ export function aimSteered(scheme: Scheme): boolean {
 export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Scheme, dodge = false, holdAim?: number): Command {
   const k = keys;
   const c: Command = {
-    fire: !!k.Space || ptr.b[0],
-    missile: !!k.KeyF || ptr.b[2],
+    fire: !!k.Space || (scheme !== 'command' && ptr.b[0]),
+    missile: !!k.KeyF || (scheme !== 'command' && ptr.b[2]),
     ab: !!(k.ShiftLeft || k.ShiftRight),
   };
   let mx = 0, my = 0;
   let aim: number | undefined;
 
-  if (scheme === 'simple' && ptr.on) {
+  if (scheme !== 'classic' && ptr.on) {
     // ship-relative keys -> a wanted direction in the world
     let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
     let sd = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
@@ -59,7 +62,7 @@ export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Sche
     mx = f * ca - sd * sa;
     my = f * sa + sd * ca;
     aim = Math.atan2(ptr.y - shipScreen[1], ptr.x - shipScreen[0]);
-  } else if (scheme === 'simple') {
+  } else if (scheme !== 'classic') {
     // no mouse: W/S thrust, A/D turn
     c.turn = cl((k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), -1, 1);
     c.thrust = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
@@ -100,4 +103,12 @@ export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Sche
     c.dodge = th || st ? p.a + Math.atan2(st, th) : p.a + Math.PI / 2;
   }
   return c;
+}
+
+/** The pilot is flying by hand right now (movement keys, a stick): hand flying cancels an autopilot order. */
+export function handFlying(): boolean {
+  const k = keys;
+  return !!(k.KeyW || k.KeyA || k.KeyS || k.KeyD || k.ArrowUp || k.ArrowDown || k.ArrowLeft || k.ArrowRight || k.KeyQ || k.KeyE)
+    || (pad.active && Math.hypot(pad.mx, pad.my) > 0.2)
+    || (touch.active && Math.hypot(touch.mx, touch.my) > TOUCH_FACE);
 }

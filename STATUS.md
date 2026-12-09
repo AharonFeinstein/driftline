@@ -220,6 +220,17 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   shield generator mid-deck. Ore Lane idle (invulnerable player, 12 seeds): 10/12 wins.
 - **Flight School legs longer** (owner: "distances not far enough in 1st tutorial"): ~1.4 km, ~1.9 km,
   ~5 km boost leg, ~4 km back to marker 4, ~2.6 km to the bay. Scripted pilot: ~67 s (was ~54 s).
+- **Click / tap to command** (owner picked option 1, the hybrid): `src/input/autopilot.ts`, client-side,
+  only produces Commands. Tap (phone, anywhere: quick taps in the stick zone count too) or left click in the
+  new desktop scheme 'command' (N cycles simple -> classic -> command; there Space = guns, F = missile,
+  right click cancels). Click a spot: fly there, then hold the area (weave, fight fighters within 1.1 km).
+  Click an enemy fighter: circle it at ~420 m and shoot. Click a capital part: attack runs from that part's
+  side of the hull (break off near the part / the hull / after 10 s, swing out 1.5 km, come again).
+  Click a friendly: escort it (sit off its flank, fight what comes within 1.4 km). Dodges a beam lined up
+  on you. Any stick / movement key cancels the order. Missiles, flares, dodge stay manual. Marker, dashed
+  line and a label under your ship (`drawOrder` in hud.ts). Numbers: `AUTO`. Skirmish, 4 seeds: holding
+  the start area survives 45-180 s vs 3-39 s idle, but scores little: it doesn't play the game for you.
+  tests/autopilot.test.ts. Shot hook `--order x,y`. Not tried by hand yet.
 - **Intro and campaign start** (owner: "need some intro story before first mission too"; campaign
   missions 1-2 of the plan):
   - Intro: `src/game/story.ts` (6 narrated panels: the driftlines, Thessaly's driftstone, the Ashen Reach's

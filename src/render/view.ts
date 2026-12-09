@@ -49,6 +49,11 @@ export function createView(cv: HTMLCanvasElement): View {
   return v;
 }
 
+export const toWorld = (v: View, sx: number, sy: number): [number, number] => [
+  (sx - v.W / 2 - v.cam.ox) / v.cam.z + v.cam.x,
+  (sy - v.H / 2 - v.cam.oy) / v.cam.z + v.cam.y,
+];
+
 export const toScreen = (v: View, x: number, y: number): [number, number] => [
   (x - v.cam.x) * v.cam.z + v.W / 2 + v.cam.ox,
   (y - v.cam.y) * v.cam.z + v.H / 2 + v.cam.oy,
