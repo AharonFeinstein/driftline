@@ -5,7 +5,7 @@ import { hostileTargets, isCapital, targetOf } from './sim/targets';
 import { aimSteered, buildCommand, inputMode, type Scheme } from './input/command';
 import { ASSIST, assist, newAssist } from './input/assist';
 import { attachKeyboard, attachPointer, attachSticks, attachTouch, keys, pad, pollGamepad, ptr, touch } from './input/devices';
-import { lead } from './sim/math';
+import { cl, lead } from './sim/math';
 import { predictPath } from './sim/flight';
 import { gunSpec, STEP } from './sim/step';
 import type { Command, Ship, SimEvent } from './sim/types';
@@ -218,11 +218,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && run
 
 /** Phones: while Guns is held the nose stays on the target (or where it pointed), and the stick strafes. */
 let gunsHeading: number | undefined;
+let gunsLocked = false;
 function strafeAim(p: Ship): number | undefined {
+  gunsLocked = false;
   if (!touch.active || pad.active || !keys.Space) { gunsHeading = undefined; return undefined; }
   const t = targetOf(game.world, p.tgt);
   if (t && Math.hypot(t.x - p.x, t.y - p.y) < STRAFE_LOCK.range) {
     const L = lead(p, t, gunSpec(p).speed);
+    gunsLocked = true;
     return (gunsHeading = Math.atan2(L.y - p.y, L.x - p.x));
   }
   return (gunsHeading ??= p.a);
@@ -231,6 +234,8 @@ function strafeAim(p: Ship): number | undefined {
 function tick(): void {
   const p = player(game);
   const cmd: Command = p ? { ...buildCommand(p, toScreen(view, p.x, p.y), scheme, dodgeReq, strafeAim(p)), ...pending } : {};
+  // the Guns lock swings the nose round at a capped rate (fly() ramps to it, so it still stops cleanly)
+  if (gunsLocked && cmd.turn !== undefined) cmd.turn = cl(cmd.turn, -STRAFE_LOCK.turn, STRAFE_LOCK.turn);
   if (pending.tgt !== undefined) helper.manual = pending.tgt; // tapped or the Target button: keep it
   if (p && touch.active && !pad.active) {
     const heading = Math.hypot(touch.mx, touch.my) > 0.35 ? Math.atan2(touch.my, touch.mx) : p.a;

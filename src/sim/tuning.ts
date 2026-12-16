@@ -118,7 +118,7 @@ export const FLIGHT = {
 
 export const GUN = { speed: 950, life: 0.9, cost: 3 };
 /** Gimballed guns (phones): how far off the nose bolts may angle to meet the target (rad). */
-export const GIMBAL = { cone: 0.4 };
+export const GIMBAL = { cone: 0.32 };
 /**
  * Phone handling (Command.agile): on a phone the nose follows the stick, so it has to come round fast.
  * Multiplies max turn rate, angular acceleration and thruster acceleration.
@@ -249,5 +249,8 @@ export const WING_AUTO = { leash: 3500, protect: 1500, onLeader: 800, bomber: 40
 export const AVOID = { ahead: 0.9, margin: 70 };
 
 // ---- Phone input (main.ts) ----
-/** Holding Guns on a phone locks the nose on the target's lead point within this range. */
-export const STRAFE_LOCK = { range: 1800 };
+/**
+ * Holding Guns on a phone locks the nose on the target's lead point within `range`, turning at most `turn`
+ * x the ship's turn rate (owner: the auto-turn toward enemies was too strong; was full rate).
+ */
+export const STRAFE_LOCK = { range: 1800, turn: 0.55 };

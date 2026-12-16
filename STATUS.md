@@ -3,19 +3,20 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (phone camera closer; dodge along a fast path throws you sideways)_
+_Last updated: 2026-12-16 (phone auto-aim softer; build number on the menu; republish hook)_
 
 ## Where the game is
 
 Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening Post) / Skirmish, plus a
-narrated intro played as live engine scenes. Published as a private claude.ai artifact (slug
-`a418fb71-ad09-4734-9cd0-17778ce8aaac`, publish `dist-single/index.html` as `index.html`) and as an
+narrated intro played as live engine scenes. Published as a public claude.ai artifact (slug
+`a418fb71-ad09-4734-9cd0-17778ce8aaac`, publish `dist-single/index.html` as `index.html`, `shared_live: public`) and as an
 installable web app on GitHub Pages.
 
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
   (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
 - **Controls**: simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
-  phones: floating Move stick + Guns/Missile, hold Guns to strafe-lock, phone assists (`src/input/assist.ts`).
+  phones: floating Move stick + Guns/Missile, hold Guns to strafe-lock (nose turns to the target at 0.55x
+  rate, `STRAFE_LOCK`), gimbal 18 deg, phone assists (`src/input/assist.ts`).
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
 - **Wing**: Lark and Vane, Auto by default (`WING_AUTO`); orders attack / form / disable / turrets / auto.
 - **Capitals**: destroyer, carrier (repair bay), haulers, station; targetable subsystems, beam, turrets,

@@ -328,3 +328,7 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   `DODGE.sideAt` 0.6 x cruise and the dodge is within ~45 deg (`cone` 0.7) of the velocity, it goes
   `sideAngle` 1.35 rad off the path, side from the stick lean else alternating (`Ship.dside`).
   `dodgeAngle()` in step.ts. Ore Lane idle 8 seeds: 6/8 (unchanged).
+- **Phone auto-aim softer** (owner: "the auto-aim auto-turn towards enemies is too high, should be lowered a
+  bit"). Holding Guns locked the nose on the target's lead point at full turn rate; now capped at
+  `STRAFE_LOCK.turn` 0.55 x turn rate (main.ts clamps `Command.turn` while locked; fly() ramps to it, so no
+  overshoot). Gimbal cone `GIMBAL.cone` 0.4 -> 0.32 rad (23 -> 18 deg off the nose).
