@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, player, tickGame, type Game } from '../src/game/campaign';
 import { STEP, step } from '../src/sim/step';
-import { hullValue, subPos, targetOf } from '../src/sim/targets';
+import { subPos, targetOf } from '../src/sim/targets';
 import { BAY, BEAM, SHIELDGEN, SHIPS, SUB_BLEED } from '../src/sim/tuning';
 import type { Command, Ship, SimEvent, World } from '../src/sim/types';
 import { createWorld, spawnShip } from '../src/sim/world';
@@ -34,26 +34,46 @@ describe('capital ships', () => {
   it('a hit on a subsystem damages it, and some of it the hull behind (one hit reported)', () => {
     const w = arena(), d = destroyer(w);
     for (const s of d.subs!) if (s.kind === 'turret') s.cd = 99; // keep turrets quiet
+    d.shield = 0; d.hitT = 0; // (the knock-on goes through the shield like any hit: see the shield tests)
     const beam = part(d, 'beam'), [bx, by] = subPos(d, beam);
     shootAt(w, bx, by, 50);
     const ev = run(w, 0.2);
     expect(beam.hp).toBe(beam.max - 50);
-    // the shield generator is up, so the knock-on is cut too
-    expect(d.hull).toBeCloseTo(SHIPS.destroyer.hull - 50 * SUB_BLEED * SHIELDGEN.factor);
+    expect(d.hull).toBeCloseTo(SHIPS.destroyer.hull - 50 * SUB_BLEED);
     expect(ev.filter((e) => e.t === 'hit' && e.id === d.id).length).toBe(1);
   });
 
-  it('the shield generator cuts hull damage until it is destroyed', () => {
-    const w = arena(), d = destroyer(w);
-    // a spot on the hull with no subsystem under it
+  it('its shield stops the first hits, lets more through as it drains, and collapses with the generator', () => {
+    const w = arena(), d = destroyer(w), max = SHIPS.destroyer.shield;
+    for (const s of d.subs!) if (s.kind === 'turret') s.cd = 99;
+    // a spot on the hull with no subsystem under it: a full shield stops all of it (and drains by it)
     shootAt(w, -330, 0, 100);
     run(w, 0.2);
-    expect(SHIPS.destroyer.hull - d.hull).toBeCloseTo(100 * SHIELDGEN.factor, 5);
+    expect(d.hull).toBeCloseTo(SHIPS.destroyer.hull, 5);
+    expect(d.shield).toBeCloseTo(max - 100, 5);
+    // at a quarter strength it stops only half (0.25 ** 0.5)
+    d.shield = max / 4;
+    let before = d.hull;
+    shootAt(w, -330, 0, 100);
+    run(w, 0.2);
+    expect(before - d.hull).toBeCloseTo(100 * (1 - Math.sqrt(0.25)), 5);
+    // generator down: the shield collapses within a few seconds and never recharges; everything gets through
+    d.shield = max;
     part(d, 'shieldgen').hp = 0;
-    const before = d.hull;
+    run(w, 4);
+    expect(d.shield).toBe(0);
+    before = d.hull;
     shootAt(w, -330, 0, 100);
     run(w, 0.2);
     expect(before - d.hull).toBeCloseTo(100, 5);
+  });
+
+  it('its shield recharges while the generator stands and nobody is shooting', () => {
+    const w = arena(), d = destroyer(w);
+    for (const s of d.subs!) if (s.kind === 'turret') s.cd = 99;
+    d.shield = 100; d.hitT = 0;
+    run(w, SHIELDGEN.delay + 2);
+    expect(d.shield).toBeGreaterThan(100 + SHIELDGEN.regen);
   });
 
   it('with its engines destroyed it cannot move or turn', () => {
@@ -83,19 +103,14 @@ describe('capital ships', () => {
     expect(SHIPS.freighter.hull - h.hull).toBeGreaterThan(BEAM.dps * BEAM.fire * 0.8);
   });
 
-  it('fighters bounce off the hull instead of flying through it', () => {
+  it('fighters fly straight over a capital hull', () => {
     const w = arena(), d = destroyer(w);
     for (const s of d.subs!) s.hp = 0;
     const f = spawnShip(w, 'fighter', 0, 0, -600, Math.PI / 2, 'p');
-    f.assist = false;
     f.vy = 350;
-    let worst = Infinity;
-    for (let t = 0; t < 4; t += STEP) {
-      step(w, { [f.id]: {} }, STEP);
-      worst = Math.min(worst, hullValue(d, f.x, f.y, SHIPS.fighter.r));
-    }
-    expect(worst).toBeGreaterThan(0.95);
-    expect(f.y).toBeLessThan(0);
+    const ev = run(w, 4, () => ({ [f.id]: { thrust: 1 } }));
+    expect(f.y).toBeGreaterThan(600);
+    expect(ev.some((e) => e.t === 'bump')).toBe(false);
   });
 
   it('a fighter flies onto the carrier runway from the stern, lands and is repaired', () => {
@@ -115,28 +130,32 @@ describe('capital ships', () => {
     expect(f.mis).toBeGreaterThanOrEqual(2);
   });
 
-  it('the carrier hull still bumps a fighter that comes in from the side, and the runway edges hold it', () => {
+  it('a fighter crossing the carrier from the side passes over it, on the deck only over the runway', () => {
     const w = arena();
     const c = spawnShip(w, 'carrier', 0, 0, 0, 0, 'Halcyon');
     const B = SHIPS.carrier.wid! / 2;
     const side = spawnShip(w, 'fighter', 0, 0, -B - 200, Math.PI / 2, 'side');
-    run(w, 3, () => ({ [side.id]: { thrust: 1 }, [c.id]: {} }));
-    expect(side.y).toBeLessThan(-B + 1);
+    side.vy = 200;
+    let wasOn = false;
+    for (let t = 0; t < 4; t += STEP) {
+      step(w, { [side.id]: { thrust: 1 }, [c.id]: {} }, STEP);
+      if (side.deck === c.id) { wasOn = true; expect(Math.abs(side.y)).toBeLessThanOrEqual(BAY.halfW); }
+    }
+    expect(wasOn).toBe(true);
+    expect(side.y).toBeGreaterThan(B);
     expect(side.deck).toBeUndefined();
-    // already on the deck, pushing sideways: stays within the runway
-    const on = spawnShip(w, 'fighter', 0, -200, 0, Math.PI / 2, 'on');
-    run(w, 3, () => ({ [on.id]: { thrust: 1 }, [c.id]: {} }));
-    expect(on.deck).toBe(c.id);
-    expect(Math.abs(on.y)).toBeLessThanOrEqual(BAY.halfW + 0.01);
   });
 
-  it('an enemy fighter cannot use the runway', () => {
+  it('an enemy fighter flies over the runway but cannot use it', () => {
     const w = arena();
     const c = spawnShip(w, 'carrier', 0, 0, 0, 0, 'Halcyon');
     const A = SHIPS.carrier.len! / 2;
     const e = spawnShip(w, 'raider', 1, -A - 300, 0, 0, 'e');
-    run(w, 3, () => ({ [e.id]: { thrust: 1 }, [c.id]: {} }));
-    expect(e.x).toBeLessThan(-A + 20);
+    e.vx = 250;
+    for (let t = 0; t < 2; t += STEP) {
+      step(w, { [e.id]: { thrust: 1 }, [c.id]: {} }, STEP);
+      expect(e.deck).toBeUndefined();
+    }
   });
 });
 
@@ -232,31 +251,44 @@ describe('the carrier', () => {
     }
     expect(Math.hypot(c.x - x0, c.y - y0)).toBeGreaterThan(1500); // it came along
     expect(closest).toBeGreaterThan(BEAM.range); // never inside beam reach
-    expect(c.hull).toBe(SHIPS.carrier.hull);
+    expect(c.hull).toBeGreaterThan(SHIPS.carrier.hull * 0.97); // the beam never touched it (a stray bolt from the fighters over it may)
     expect(maxLag).toBeLessThan(5800); // hangs back past the destroyer, but isn't left behind
   });
 });
 
 describe('hitting subsystems you have not targeted', () => {
-  const sideShot = (w: World, x: number, y: number, dmg = 30) =>
-    w.shots.push({ k: 'b', x, y, vx: 0, vy: 950, team: 0, o: 999, dmg, life: 2, tg: -1 });
+  const sideShot = (w: World, x: number, y: number, dmg = 30, tg = -1) =>
+    w.shots.push({ k: 'b', x, y, vx: 0, vy: 950, team: 0, o: 999, dmg, life: 2, tg });
 
-  it('a bolt fired across the hull strikes the shield generator in the middle', () => {
+  it('a bolt aimed at the shield generator crosses the hull to strike it in the middle', () => {
     const w = arena(), d = destroyer(w);
     for (const s of d.subs!) if (s.kind === 'turret') s.cd = 99;
     const gen = part(d, 'shieldgen'), [gx] = subPos(d, gen);
-    sideShot(w, gx, -SHIPS.destroyer.wid! / 2 - 30); // from just off the port side, straight across
+    d.shield = 0; d.hitT = 0;
+    sideShot(w, gx, -SHIPS.destroyer.wid! / 2 - 30, 30, gen.id); // from just off the port side, straight across
     run(w, 0.4);
     expect(gen.hp).toBe(gen.max - 30);
-    expect(d.hull).toBeCloseTo(SHIPS.destroyer.hull - 30 * SUB_BLEED * SHIELDGEN.factor); // only the knock-on
+    expect(d.hull).toBeCloseTo(SHIPS.destroyer.hull - 30 * SUB_BLEED); // only the knock-on
+  });
+
+  it('the same bolt fired without aiming at a part hits the plating near the edge instead', () => {
+    const w = arena(), d = destroyer(w);
+    for (const s of d.subs!) if (s.kind === 'turret') s.cd = 99;
+    const gen = part(d, 'shieldgen'), [gx] = subPos(d, gen);
+    d.shield = 0; d.hitT = 0;
+    sideShot(w, gx, -SHIPS.destroyer.wid! / 2 - 30);
+    run(w, 0.4);
+    expect(gen.hp).toBe(gen.max);
+    expect(SHIPS.destroyer.hull - d.hull).toBeCloseTo(30, 5);
   });
 
   it('a bolt with no part in its path hits the plating after crossing a little of the deck', () => {
     const w = arena(), d = destroyer(w);
     for (const s of d.subs!) if (s.kind === 'turret') s.cd = 99;
+    d.shield = 0; d.hitT = 0;
     sideShot(w, -230, -SHIPS.destroyer.wid! / 2 - 30, 100);
     run(w, 0.4);
-    expect(SHIPS.destroyer.hull - d.hull).toBeCloseTo(100 * SHIELDGEN.factor, 5);
+    expect(SHIPS.destroyer.hull - d.hull).toBeCloseTo(100, 5);
     expect(w.shots.length).toBe(0);
   });
 

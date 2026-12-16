@@ -189,25 +189,25 @@
   "text": "Both down. Good shooting. That is live fire done."
  },
  {
-  "key": "a005374d",
+  "key": "c17ccf5e",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
-  "text": "Capital ships are taken apart, not shot down. T cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage. Lark and Vane hold formation until you give them orders."
+  "text": "Capital ships are taken apart, not shot down. T cycles through her parts. Start with the shield generator in the middle: while it stands, her shields keep coming back and stop most of what you throw. Lark and Vane hold formation until you give them orders."
  },
  {
-  "key": "1907c984",
+  "key": "9002691b",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
-  "text": "Capital ships are taken apart, not shot down. Tapping a part cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage. Lark and Vane hold formation until you give them orders."
+  "text": "Capital ships are taken apart, not shot down. Tapping a part cycles through her parts. Start with the shield generator in the middle: while it stands, her shields keep coming back and stop most of what you throw. Lark and Vane hold formation until you give them orders."
  },
  {
-  "key": "d7fab59d",
+  "key": "a83db00e",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
-  "text": "Capital ships are taken apart, not shot down. Triangle cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage. Lark and Vane hold formation until you give them orders."
+  "text": "Capital ships are taken apart, not shot down. Triangle cycles through her parts. Start with the shield generator in the middle: while it stands, her shields keep coming back and stop most of what you throw. Lark and Vane hold formation until you give them orders."
  },
  {
   "key": "a7de891f",
@@ -502,6 +502,13 @@
   "voice": "bm_fable",
   "speed": 0.95,
   "text": "Kestrel. I told you this was not over."
+ },
+ {
+  "key": "c0aad42f",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
+  "text": "Kestrel, you're down. That one would have killed you out there. Shake it off and fly it again."
  },
  {
   "key": "ca6ffd7f",

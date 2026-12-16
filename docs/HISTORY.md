@@ -454,3 +454,89 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   drawn before the planet, the near half after it, with a soft dark band (`ringShade` 0.35) where they cross the disc.
   Old Thessaly renders kept in `shots/sprites-raw/thessaly-v1/`. New screenshot flag `--zoom Z` holds the camera zoom
   (`Camera.fixZ`) for whole-planet shots.
+- **Easier kills, slower pace, strafing that shows** (owner: "easier to destroy enemies, and their subsystems and
+  maybe slowdown the pace just a little"; "much more satisfying visual when strafing a capital ship ... it autoaims
+  to subsystems so much"; "better representation of damage, shouldn't be too many sparks"; hit markers, part
+  callouts and kill flashes were offered and declined for now):
+  - `PACE` 0.85 (tuning.ts): fighter cruise/thrust, bolt, turret-bolt and missile speeds, missile accel/launch and
+    the dodge kick x0.85, shot lifetimes /0.85 (same ranges), Thessaly's pull x0.85. Turn rates unchanged.
+    Capitals and haulers keep their speeds (mission timing).
+  - `KILL`: the Heron's guns x1.25; enemy fighters' hull and shield x0.8; destroyer/station parts' hp x0.65 and
+    hulls x0.85. Wingmen's guns were boosted too at first: idle-player Ore Lane went 10/16 -> 15/16 and Lifeline
+    7/12 -> 11/12 (missions won themselves), so only the Heron's guns are boosted: Ore Lane 10/16, Lifeline 6/12.
+  - Aiming: why strafing felt flat. Phone gimbal angled every bolt at the capital's centre (or a tapped part), and
+    bolts slid 160 m over the deck into the first part they crossed, so the hull rarely showed a hit. Now gimbal
+    only angles at fighters and picked parts (at a whole capital, bolts go along the nose); bolts strike the plating
+    within `HULL_PEN.bolt` 40 m unless fired at a targeted part (`Shot.tg` = that part, `HULL_PEN.aimed` 160 m).
+  - Damage art: the damaged hull now shows through wounds at the real hit spots (scene.ts `addHit`): hits near a
+    wound deepen it and it grows with sqrt(damage), so a strafing run leaves a torn line and a held burst digs a
+    crater; every 2.5% of max hull lost to hits a plate blows out at the latest hit (`HULL_WOUND`). Seeded blotches
+    only cover hull lost without a seen hit (part knock-on, beams). Capital hits: small flash, 2 sparks, a short
+    ember (0.9 s); breach rims lost their drawn outline. Screenshot flag `--strafe Name,passes,noShield,bolts,coolMs`.
+  - Follow-up (owner: "we still need to see impact flashes, explosions ... just not so much you couldn't see what
+    was happening"; flung plating chunks were "the worst looking part"): capital hits get a clear flash again
+    (18 + 1.3 x dmg), 4 sparks, an occasional puff. Plate blow-outs and part kills are a breach plus a small
+    explosion (flash, shock ring, sparks, shrapnel, smoke) with no sprite chunk flung off (`fx.blowOut`, was
+    `tearPlate`); the random edge plates every `CHUNK_EVERY` only remain for capitals without damage art.
+  - Follow-up 2 (owner: "i dont see the flashes and explosions, make it better"): they were additive glows, which
+    wash out over the bright chrome hulls. New `fire` particle (fx.ts): a solid fireball blob, normal blending,
+    white-hot -> yellow -> orange -> dull red, swelling as it burns, with an additive halo while young; `fireball()`
+    clusters them. Capital hits: a white-hot burst (10 + 0.7 x dmg, ~0.25 s) plus a bigger flash; blow-outs and part
+    kills: an 8-blob fireball (r x 1.6); capital death: a fireball at each of the 7 blasts; fighter death: a
+    6-blob fireball (r x 1.6) and fewer sparks (sparks roughly halved everywhere).
+  - Follow-up 3 (owner: no impact shown for most of the player's laser hits on a capital; "if its shields blocking
+    it, there should be some graphical indication"; destroyed parts' flat dark hexagons "don't look good"):
+    with the shield generator up a bolt reached the hull as ~3 damage, and fx treated any hit under 6 as a beam
+    tick (2 sparks). Beam ticks are now flagged (`hit` event `beam: true`, from `hurt(..., 'beam')`); every other
+    hit gets a full impact, sized from at least 9 damage. On a shielded capital a hit shows the field instead: a
+    blue flare and ripple at the impact and a `bubble` particle (the field as an ellipse round the hull, bright
+    arc where struck, one per ship, refreshed by each hit). Part-kill blasts were too big (white blobs over half
+    the ship): blowOut's fireball/flash now sized from min(r, 26), the extra 75 flash on subDown removed.
+    Destroyed parts (parts.ts `wreck`) are their own sprite charred (cached dark copy), knocked askew, in soft
+    soot with embers, over the breach the blast tore; the drawn crater + outline is only the no-art fallback.
+  - Follow-up 4 (owner: "the impacts should look like little explosions, not the white circle effect"; "should be
+    able to die in training"): bolt impacts (capital plating and fighters) are now a 3-blob `fireball`, a small
+    orange glow, a few sparks and a smoke puff; the white `flash` discs are gone (shielded hits: a small blue glow
+    and ripple ring). Training: the player's `minHull` 25 floor is removed (dying aborts the mission, "Training
+    aborted."); wingmen keep it so the lessons that need them still work. Test in tests/training.test.ts.
+  - Follow-up 5 (owner: "some variety in what the impact blasts look like"): `fx.blast()` picks one of five kinds
+    per hit, with size jittered 0.75-1.25x: pop (fire cluster, 32%), jet (fire and sparks thrown one way, 22%),
+    flare (one hot blob, spit of sparks, 18%), crump (dull blob, dark smoke, shrapnel, 18%), big pop with a small
+    shock ring (10%). Used for capital plating and fighter hull hits.
+  - Follow-up 6 (owner: "i dont see the changes locally"): Training 3 starts with the shield generator up, and
+    shielded hits still used the old look (pale blue ring = another white circle, no blast), so the new blasts
+    never showed there. Shielded hits now get a `blast()` too (smaller) with a blue glint, plus the field bubble.
+    Dev builds also unregister any offline service worker / caches left on the origin by an earlier build.
+- **Graded shields, Star Trek-style shield hits, fly over capitals** (2026-12-16). Owner: "the higher shield
+  strength, the less percent of weapons make it through the shields, so initial shots will usually graphically
+  show shield hit, but as keep shooting and shields go down more and more actually hit hull and explode"; "make
+  the impact graphics of hitting the shield more obvious, star trek like"; "the whole idea of impacting capital
+  ships or transport etc doesnt make sense, should be able to just fly over them". Both rules for capitals and
+  fighters (owner's pick).
+  - `hurt()`: a hit drains the shield by its full damage; the shield stops `(shield/max) ** 0.5` of it
+    (`SHIELD_LEAK.curve`), the rest reaches the hull. Kill damage becomes hull + 2/3 shield, so fighter shields
+    went up x1.25 (`SHIELD_LEAK.scale`; 1.5 would be even, but then skirmish wave 1 took >90 s) and kills stay a
+    little easier. Hit events carry `ab` (share stopped); `shd` when over half.
+  - Capitals: the old flat 1/4 hull damage while the generator stands is gone. Destroyer 1100 / station 900
+    shield, recharging 25/s after 3 s while the generator stands; once it's destroyed the shield collapses at
+    400/s and never returns. Subsystems still take full damage (the generator stays shootable); the hull
+    knock-on goes through the shield. Target panel shows a Shield bar ("Failing" while it collapses).
+  - fx: `shieldHit()` lights the shell (ellipse hugging a capital's hull + 30 m, circle round a fighter) from the
+    struck point: glow, hex lattice, ripple ring, rim highlight, white core; normal blending (additive vanished
+    on chrome). Each hit shows the shield with strength `ab` and bursts on the hull with chance 1-ab, so blasts
+    take over as the shield drains. Old `arc`/`bubble`/fighter shield circle removed.
+  - Fly over: `collideHulls` no longer pushes fighters out of capitals/haulers (no bumps); a friendly fighter over
+    a carrier's runway strip is on its deck (repair bay), and the runway edges no longer hold you. AI no longer
+    steers round hulls. Training 3's coach line re-voiced ("her shields keep coming back and stop most of what
+    you throw").
+  - Balance (idle invulnerable player): Ore Lane 12/16 (was 10), Lifeline 5/12 (was 6).
+- **Shot down in training** (owner: "should be some audio that makes sense and shortly after the debrief popup
+  with retry option"): `MissionDef.losePlayerSay` is said 0.8 s after the player dies (training: Instructor Venn,
+  "Kestrel, you're down. That one would have killed you out there. Shake it off and fly it again."), and main.ts
+  cuts the radio queue on the player's death so it plays straight away. The end card already waits 3 s and for the
+  radio, and its "Fly it again" button retries; card text now "Training aborted: you were shot down.".
+- **Shield shell follows the hull** (owner: "should match the shape of the capital ship more precisely, ... looks
+  weird especially at the aft"): fx `shellOf()` traces each capital sprite's silhouette once (alpha > 90, 160 polar
+  bins from the centre, max-grown over +-3 bins, smoothed, +22 m) into a star polygon; shield hits clip to it,
+  light its rim and land on it along the line from the centre. Fighters keep a circle. The old flat ellipse that
+  scene.ts drew round a shielded capital when hit is gone.

@@ -3,13 +3,13 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (phone HUD H/S bars + missile count; storm-giant Thessaly with perspective rings)_
+_Last updated: 2026-12-16 (graded shields with Star Trek-style hits; fly over capitals; lethal training)_
 
 ## Where the game is
 
 Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening Post) / Skirmish, plus a
 narrated intro played as live engine scenes. Published as an installable web app on GitHub Pages. The claude.ai artifact
-(slug `a418fb71-...`) is no longer updated (owner, 2026-12-16), whatever the post-push hook says.
+(slug `a418fb71-...`) is no longer updated (owner, 2026-12-16); the post-push republish hook is removed.
 
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
   (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
@@ -17,10 +17,15 @@ narrated intro played as live engine scenes. Published as an installable web app
   phones: floating Move stick + Guns/Missile, hold Guns to strafe-lock (nose turns to the target at 0.55x
   rate, `STRAFE_LOCK`), gimbal 18 deg, phone assists (`src/input/assist.ts`).
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
+  Pace 15% slower than before (`PACE`, turn rates unchanged); kills easier (`KILL`: Heron guns +25%, enemies weaker).
+  Shields are graded (`SHIELD_LEAK`): the fuller the shield the more of a hit it stops; hits light the shell up
+  (fx `shieldHit`), and blasts on the hull take over as it drains.
 - **Wing**: Lark and Vane, Auto by default (`WING_AUTO`); orders attack / form / disable / turrets / auto.
-- **Capitals**: destroyer, carrier (land on its runway from the stern to repair: `BAY`), haulers, station; targetable subsystems, beam, turrets,
-  hull bumps, shots cross the deck (`HULL_PEN`); breakable-ship visuals; camera pulls back near capitals.
-  Subsystem hits also hurt the hull (`SUB_BLEED`), so damage art shows while you shoot parts.
+- **Capitals**: destroyer, carrier (fly onto its runway to repair: `BAY`), haulers, station; targetable subsystems, beam, turrets,
+  fighters fly over hulls (no bumps); shield generator feeds a real shield that collapses when it dies (`SHIELDGEN`); shots cross the deck (`HULL_PEN`); breakable-ship visuals; camera pulls back near capitals.
+  Subsystem hits also hurt the hull (`SUB_BLEED`). Bolts hit the plating where they land unless fired at a
+  targeted part (`HULL_PEN`); the damaged art shows through wounds at the real hit spots and plates blow out as
+  the hull drops (scene.ts `addHit`), so a strafing run leaves a torn line.
 - **Asteroids** (`ROCK`): jagged generated rocks with a sunlit edge; each field drifts
   slowly as one (rocks wrap round inside it); glancing scrapes slide with no damage; rocks up to 140 m break into smaller pieces
   under fire (under 30 m = harmless dust); the path line turns red before a hard hit.
@@ -32,8 +37,8 @@ narrated intro played as live engine scenes. Published as an installable web app
   wounds and breaches and used for break-up slabs; fighters' damage, glow and fire stay code. Heron fires from
   its two wing-root barrels (`GUN_PORTS`). Asteroids and Thessaly (storm giant; rings drawn in perspective, passing behind and in front) are generated too.
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
-- **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler);
-  Lifeline 7/12.
+- **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 12/16 wins (always loses a hauler);
+  Lifeline 5/12.
 
 ## Owner decisions (don't undo without asking)
 
@@ -41,11 +46,14 @@ narrated intro played as live engine scenes. Published as an installable web app
 - Keys are ship-relative ("W should mean forward in the direction the ship is facing").
 - Space dust yes, nav grid no. Planet is flown over (no collision). Phones are landscape only (portrait
   dropped; its layout code is unused). No click/tap-to-command autopilot (removed: "doesn't work well").
-- Guns never auto-fire on phones (`ASSIST.autoFire` off). The nose follows the phone stick.
+- You can die in training (owner, 2026-12-16; wingmen there still can't be shot down).
+- Guns never auto-fire on phones (`ASSIST.autoFire` off). The nose follows the phone stick. Phone guns angle
+  only at fighters and picked parts, never at a whole capital (strafe it).
 - Phones: camera closer than desktop (`CAMERA.touchDiv`/`touchMin`; "zoomed out too much on mobile", three times).
 - Capitals stay big and run off-screen; don't zoom out to fit them ("seems less impressive").
 - Wingmen default to Auto and should "generally be doing the right thing".
-- Enemies: kill time is right; they should fight back hard (`ENEMY_AI`). Ore Lane was once too hard.
+- Enemies die faster now (`KILL`, 2026-12-16; earlier "kill time is right" superseded) but still fight back
+  hard (`ENEMY_AI`); wingmen weren't boosted so missions still need the player.
 - Engine sound should be "futuristic impulse", not a car. Guns deep and bassy.
 - Everything original; co-op is the multiplayer goal, PvP second.
 

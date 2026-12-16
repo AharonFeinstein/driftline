@@ -3,7 +3,7 @@ import { fly } from './flight';
 import { cl, lead, rnd, wrapA } from './math';
 import { hullValue, isCapital, subAlive, targetOf } from './targets';
 import { maxHull } from './world';
-import { ACE, DODGE, FLARE, GIMBAL, GUN, GUN_PORTS, GUNS, HULL_PEN, MISSILE, MISSILES, SHIELD, SHIPS, WEAPON_REGEN } from './tuning';
+import { ACE, DODGE, FLARE, GIMBAL, GUN, GUN_PORTS, GUNS, HULL_PEN, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
 import type { Command, Ship, SimEvent, World } from './types';
 
 /** The gun a ship fires: its loadout gun (player), else its class gun as a pulse bolt. */
@@ -75,7 +75,11 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
 
     const fs = s.ets[0] / 4, fw = s.ets[1] / 4;
     s.hitT += dt;
-    if (s.hitT > SHIELD.delay) s.shield = Math.min(k.shield, s.shield + SHIELD.regen * fs * dt);
+    if (s.subs?.some((x) => x.kind === 'shieldgen')) {
+      // a capital's shield lives on its generator: recharges while it stands, collapses once it's gone
+      if (!hasLive(s, 'shieldgen')) s.shield = Math.max(0, s.shield - SHIELDGEN.collapse * dt);
+      else if (s.hitT > SHIELDGEN.delay) s.shield = Math.min(k.shield, s.shield + SHIELDGEN.regen * dt);
+    } else if (s.hitT > SHIELD.delay) s.shield = Math.min(k.shield, s.shield + SHIELD.regen * fs * dt);
     s.wep = Math.min(100, s.wep + WEAPON_REGEN * fw * dt);
     s.cd -= dt; s.mcd -= dt; s.cmcd -= dt;
     const fx = Math.cos(s.a), fy = Math.sin(s.a);
@@ -86,16 +90,18 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
       const ox = port ? port[0] : 10 * sc, oy = (s.gi++ % 2 ? 1 : -1) * (port ? port[1] : 5 * sc);
       const x = s.x + fx * ox - fy * oy, y = s.y + fy * ox + fx * oy;
       let ba = s.a;
-      if (c.gimbal) {
-        const gt = targetOf(w, s.tgt);
-        if (gt && gt.team !== s.team) {
+      const gt = targetOf(w, s.tgt), aimed = gt && gt.team !== s.team && gt.sub ? gt.id : -1;
+      // gimballed guns angle toward a fighter or a picked part; at a whole capital they fire along the nose,
+      // so sweeping the nose walks the hits down the hull
+      if (c.gimbal && gt && !(isCapital(gt.ship) && !gt.sub)) {
+        if (gt.team !== s.team) {
           const L = lead(s, gt, G.speed), ga = Math.atan2(L.y - s.y, L.x - s.x);
           if (Math.abs(wrapA(ga - s.a)) < GIMBAL.cone) ba = ga;
         }
       }
       for (let i = 0; i < G.n; i++) {
         const a = ba + (G.n > 1 ? (i / (G.n - 1) - 0.5) * G.spread * 2 + (rnd(w) - 0.5) * G.spread * 0.3 : 0);
-        w.shots.push({ k: 'b', x, y, vx: s.vx + Math.cos(a) * G.speed, vy: s.vy + Math.sin(a) * G.speed, team: s.team, o: s.id, dmg: G.dmg, life: G.life, tg: -1, ...(s.gun && s.gun !== 'pulse' ? { wp: s.gun } : {}) });
+        w.shots.push({ k: 'b', x, y, vx: s.vx + Math.cos(a) * G.speed, vy: s.vy + Math.sin(a) * G.speed, team: s.team, o: s.id, dmg: G.dmg, life: G.life, tg: aimed, ...(s.gun && s.gun !== 'pulse' ? { wp: s.gun } : {}) });
       }
       s.wep -= G.cost;
       s.cd = G.cd;
@@ -186,7 +192,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
           const c = Math.cos(s.a), n = Math.sin(s.a);
           const under = s.subs?.some((x) => subAlive(x) && (s.x + c * x.ox - n * x.oy - m.x) ** 2 + (s.y + n * x.ox + c * x.oy - m.y) ** 2 < (x.r + 4) ** 2);
           m.pen = (m.pen ?? 0) + Math.hypot(m.vx - s.vx, m.vy - s.vy) * dt;
-          if (under || !inside || m.pen >= (m.k === 'm' ? HULL_PEN.missile : HULL_PEN.bolt)) {
+          if (under || !inside || m.pen >= (m.k === 'm' ? HULL_PEN.missile : m.tg >= 0 ? HULL_PEN.aimed : HULL_PEN.bolt)) {
             hitCapital(s, m.x, m.y, m.dmg, m.o, ev, m.wp);
             m.life = 0;
           }

@@ -1,6 +1,19 @@
 // Every feel and balance number lives here. Units: world units (~metres), seconds, radians.
 import type { ShipKind, SubKind } from './types';
 
+/**
+ * Pace of the fight (owner, 2026-12-16: "slowdown the pace just a little to make it easier to navigate and
+ * aim"). Fighter speeds and thrust, bolt, turret-bolt and missile speeds and the dodge kick are multiplied by
+ * this; turn rates are not, so you turn just as fast while everything crosses the screen slower. Shot lifetimes
+ * are divided by it, so ranges stay the same. Capital ships and haulers keep their speeds (mission timing).
+ */
+export const PACE = 0.85;
+/**
+ * Easier kills (same request: "easier to destroy enemies, and their subsystems"): the Heron's
+ * guns, enemy fighters' hull and shield, enemy capital parts' hp and enemy capital hulls. Enemy guns unchanged.
+ */
+export const KILL = { gun: 1.25, enemyFighter: 0.8, part: 0.65, enemyCapital: 0.85 };
+
 export interface ShipClass {
   /** collision radius */
   r: number;
@@ -43,8 +56,8 @@ export const CAPITAL_SCALE = { destroyer: 2.6, carrier: 2.8, freighter: 1.6, sta
 /** Multiply every coordinate in an SVG path (M/L/Z polygons only). */
 export const scalePath = (path: string, k: number): string => path.replace(/-?\d+(\.\d+)?/g, (n) => String(+(Number(n) * k).toFixed(1)));
 /** Parts move out with the hull; their size grows a bit less so they stay a precise target. */
-const scaleSubs = (subs: SubSpec[], k: number): SubSpec[] =>
-  subs.map((p) => ({ ...p, ox: Math.round(p.ox * k), oy: Math.round(p.oy * k), r: Math.round(p.r * (1 + (k - 1) * 0.45)), hp: Math.round(p.hp * 1.15) }));
+const scaleSubs = (subs: SubSpec[], k: number, hpK = 1): SubSpec[] =>
+  subs.map((p) => ({ ...p, ox: Math.round(p.ox * k), oy: Math.round(p.oy * k), r: Math.round(p.r * (1 + (k - 1) * 0.45)), hp: Math.round(p.hp * 1.15 * hpK) }));
 
 const DESTROYER_SUBS: SubSpec[] = [
   { kind: 'beam', name: 'Beam cannon', ox: 178, oy: 0, r: 24, hp: 450 },
@@ -82,19 +95,37 @@ export const SHIPS: Record<ShipKind, ShipClass> = {
   fighter: { r: 15, hull: 120, shield: 80, cruise: 370, fwd: 320, rev: 290, side: 300, maxTurn: 4.6, angAcc: 30, gunCd: 0.12, dmg: 9, mis: 8, cms: 6, pts: 0, cls: 'Heron interceptor', path: HERON },
   wing: { r: 15, hull: 110, shield: 70, cruise: 340, fwd: 300, rev: 250, side: 250, maxTurn: 3.0, angAcc: 13, gunCd: 0.14, dmg: 8, mis: 4, cms: 3, pts: 0, cls: 'Kite fighter', path: KITE },
   raider: { r: 14, hull: 82, shield: 34, cruise: 340, fwd: 300, rev: 210, side: 190, maxTurn: 3.3, angAcc: 14, gunCd: 0.18, dmg: 7, mis: 2, cms: 1, pts: 100, cls: 'Ashen raider', path: 'M21 0L7-3-1-11-10-12-7-4-11 0-7 4-10 12-1 11 7 3Z' },
-  destroyer: { r: Math.round(215 * CAPITAL_SCALE.destroyer), len: Math.round(430 * CAPITAL_SCALE.destroyer), wid: Math.round(112 * CAPITAL_SCALE.destroyer), hull: 3400, shield: 0, cruise: 50, fwd: 14, rev: 10, side: 5, maxTurn: 0.1, angAcc: 0.07, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 2000, cls: 'Pyre-class destroyer', subs: scaleSubs(DESTROYER_SUBS, CAPITAL_SCALE.destroyer),
+  destroyer: { r: Math.round(215 * CAPITAL_SCALE.destroyer), len: Math.round(430 * CAPITAL_SCALE.destroyer), wid: Math.round(112 * CAPITAL_SCALE.destroyer), hull: 3400, shield: 1100, cruise: 50, fwd: 14, rev: 10, side: 5, maxTurn: 0.1, angAcc: 0.07, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 2000, cls: 'Pyre-class destroyer', subs: scaleSubs(DESTROYER_SUBS, CAPITAL_SCALE.destroyer, KILL.part),
     path: scalePath('M215 0L160-26 120-30 70-50-30-56-150-52-205-38-215-20-215 20-205 38-150 52-30 56 70 50 120 30 160 26Z', CAPITAL_SCALE.destroyer) },
   carrier: { r: Math.round(265 * CAPITAL_SCALE.carrier), len: Math.round(530 * CAPITAL_SCALE.carrier), wid: Math.round(111 * CAPITAL_SCALE.carrier), hull: 6000, shield: 0, cruise: 90, fwd: 16, rev: 12, side: 6, maxTurn: 0.12, angAcc: 0.08, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Haven-class carrier', subs: scaleSubs(CARRIER_SUBS, CAPITAL_SCALE.carrier),
     path: scalePath('M265 0L230-40 150-80-200-88-265-60-265 60-200 88 150 80 230 40Z', CAPITAL_SCALE.carrier) },
   freighter: { r: 122, len: 243, wid: 83, hull: 1600, shield: 0, cruise: 70, fwd: 18, rev: 14, side: 8, maxTurn: 0.3, angAcc: 0.25, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Ore hauler',
     path: scalePath('M76 0L62-18 30-26-60-26-76-18-76 18-60 26 30 26 62 18Z', CAPITAL_SCALE.freighter) },
   // listening post: a slowly turning octagonal hub; stationary (no thrust)
-  station: { r: Math.round(150 * CAPITAL_SCALE.station), len: Math.round(300 * CAPITAL_SCALE.station), wid: Math.round(300 * CAPITAL_SCALE.station), hull: 2400, shield: 0, cruise: 0, fwd: 0, rev: 0, side: 0, maxTurn: 0.03, angAcc: 0.02, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 2500, cls: 'Ashen listening post', subs: scaleSubs(STATION_SUBS, CAPITAL_SCALE.station),
+  station: { r: Math.round(150 * CAPITAL_SCALE.station), len: Math.round(300 * CAPITAL_SCALE.station), wid: Math.round(300 * CAPITAL_SCALE.station), hull: 2400, shield: 900, cruise: 0, fwd: 0, rev: 0, side: 0, maxTurn: 0.03, angAcc: 0.02, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 2500, cls: 'Ashen listening post', subs: scaleSubs(STATION_SUBS, CAPITAL_SCALE.station, KILL.part),
     path: scalePath('M139 57L57 139L-57 139L-139 57L-139 -57L-57 -139L57 -139L139 -57Z', CAPITAL_SCALE.station) },
   interceptor: { r: 13, hull: 60, shield: 36, cruise: 420, fwd: 360, rev: 280, side: 280, maxTurn: 4.4, angAcc: 22, gunCd: 0.15, dmg: 6, mis: 0, cms: 2, pts: 150, cls: 'Ashen interceptor', path: 'M22 0L10-3 4-6-2-14-8-15-5-5-12-3-12 3-5 5-8 15-2 14 4 6 10 3Z' },
   gunship: { r: 28, hull: 320, shield: 130, cruise: 210, fwd: 150, rev: 120, side: 100, maxTurn: 1.3, angAcc: 3.5, gunCd: 0.35, dmg: 10, mis: 14, cms: 3, pts: 400, cls: 'Ashen lancer gunship', path: 'M30 0L22-7 10-9 6-22-6-24-10-12-24-12-30-6-30 6-24 12-10 12-6 24 6 22 10 9 22 7Z' },
   bomber: { r: 22, hull: 230, shield: 92, cruise: 250, fwd: 180, rev: 140, side: 110, maxTurn: 1.85, angAcc: 5.5, gunCd: 0.3, dmg: 14, mis: 4, cms: 2, pts: 300, cls: 'Ashen bomber', path: 'M23 0L12-8 2-9-10-20-22-14-19-6-23 0-19 6-22 14-10 20 2 9 12 8Z' },
 };
+// pace and kill-speed factors (PACE, KILL above), applied once here so every reader sees the same numbers
+/**
+ * Shields are graded (owner, 2026-12-16: "the higher shield strength, the less percent of weapons make it
+ * through"): a hit drains the shield by its full damage, and the shield stops `(shield/max) ** curve` of it; the
+ * rest reaches the hull. So the first shots on a fresh shield all splash off it, and as it drains more and more
+ * gets through. Fighter shields are `scale` times their old size, so a fight lasts a little less long than with
+ * the old all-or-nothing shields (1.5 would be even; 1.25 keeps kills a bit easier).
+ */
+export const SHIELD_LEAK = { curve: 0.5, scale: 1.25 };
+for (const [kind, k] of Object.entries(SHIPS) as [ShipKind, ShipClass][]) {
+  if (k.len === undefined) { k.cruise *= PACE; k.fwd *= PACE; k.rev *= PACE; k.side *= PACE; }
+  if (kind === 'fighter') k.dmg *= KILL.gun; // the Heron only: wingmen keep theirs, so missions still need you
+  if (kind === 'raider' || kind === 'interceptor' || kind === 'gunship' || kind === 'bomber') {
+    k.hull = Math.round(k.hull * KILL.enemyFighter); k.shield = Math.round(k.shield * KILL.enemyFighter);
+  }
+  if (kind === 'destroyer' || kind === 'station') k.hull = Math.round(k.hull * KILL.enemyCapital);
+  else k.shield = Math.round(k.shield * SHIELD_LEAK.scale);
+}
 
 export const FLIGHT = {
   /** how hard assist chases the wanted velocity (1/s); thrusters still cap the result */
@@ -119,7 +150,7 @@ export const FLIGHT = {
   newtonian: { slip: 1.54, drag: 1.65, thrust: 1.1 },
 };
 
-export const GUN = { speed: 950, life: 0.9, cost: 3 };
+export const GUN = { speed: 950 * PACE, life: 0.9 / PACE, cost: 3 };
 /**
  * Where bolts leave the hull: [forward, side] in metres from the ship's centre, alternating left/right.
  * Matched to the barrels on the ship's sprite (render/sprites; measured from the raw render). Kinds not
@@ -133,9 +164,9 @@ export const GIMBAL = { cone: 0.32 };
  * Multiplies max turn rate, angular acceleration and thruster acceleration.
  */
 export const AGILE = { turn: 1.8, angAcc: 2.2, accel: 1.5 };
-export const MISSILE = { dmg: 55, life: 6, speed: 640, accel: 520, turn: 3.4, launch: 160, lockTime: 1.2, lockRange: 1500, lockCone: 0.35, cooldown: 0.8 };
+export const MISSILE = { dmg: 55, life: 6 / PACE, speed: 640 * PACE, accel: 520 * PACE, turn: 3.4, launch: 160 * PACE, lockTime: 1.2, lockRange: 1500, lockCone: 0.35, cooldown: 0.8 };
 /** Capital-ship systems. */
-export const TURRET = { range: 1150, speed: 760, life: 1.45, dmg: 4, cooldown: 0.7, turn: 2.2, cone: 0.12 };
+export const TURRET = { range: 1150, speed: 760 * PACE, life: 1.45 / PACE, dmg: 4, cooldown: 0.7, turn: 2.2, cone: 0.12 };
 export const BEAM = {
   range: 2000,
   /** charge: the warning line tracks the target; fire: the beam drags slowly after it */
@@ -143,11 +174,14 @@ export const BEAM = {
   chargeTrack: 0.35, fireTrack: 0.07,
   dps: 170, width: 16,
 };
-/** While a shield generator stands, hull damage is multiplied by this. */
-export const SHIELDGEN = { factor: 0.25 };
 /**
- * A hit on a capital's subsystem also hurts the hull behind it: this fraction of the part's damage (after the
- * shield generator's cut), so knocking out parts visibly wrecks the ship too.
+ * Capitals with a shield generator carry a real shield (shield values in SHIPS) that recharges while the
+ * generator stands; once it's destroyed the shield collapses at `collapse` per second and never comes back.
+ */
+export const SHIELDGEN = { regen: 25, delay: 3, collapse: 400 };
+/**
+ * A hit on a capital's subsystem also hurts the hull behind it: this fraction of the part's damage (through its
+ * shield, like any hit), so knocking out parts visibly wrecks the ship too.
  */
 export const SUB_BLEED = 0.5;
 /**
@@ -175,9 +209,11 @@ export const STANDOFF = { extra: 900 };
 /**
  * Top-down, a shot over a capital's hull is flying above its deck: it travels up to this far across the
  * hull and strikes the first subsystem it passes over, or the hull plating if there's none in the way.
- * This lets you hit parts you haven't targeted, including ones in the middle like the shield generator.
+ * Plain bolts strike the plating close to where they land (`bolt`), so a strafing run walks its hits down
+ * the hull. Bolts fired at a targeted part (`aimed`) fly on across the deck to reach it, even one in the
+ * middle like the shield generator.
  */
-export const HULL_PEN = { bolt: 160, missile: 60 };
+export const HULL_PEN = { bolt: 40, aimed: 160, missile: 60 };
 
 /** Fighters bouncing off capital hulls. */
 export const HULL_BUMP = { bounce: 0.4, dmgPerSpeed: 0.12, minDmgSpeed: 60 };
@@ -201,9 +237,9 @@ export const ROCK = {
  * `cone` (cos of the angle) of the velocity it is thrown `sideAngle` rad off the path instead (owner: "it
  * should still throw you a bit to one side or the other"); the side follows the stick, else alternates.
  */
-export const DODGE = { speed: 380, cooldown: 1.6, cost: 15, sideAt: 0.6, cone: 0.7, sideAngle: 1.35 };
+export const DODGE = { speed: 380 * PACE, cooldown: 1.6, cost: 15, sideAt: 0.6, cone: 0.7, sideAngle: 1.35 };
 export const FLARE = { cooldown: 1, spoof: 0.75 };
-export const SHIELD = { delay: 1.5, regen: 9 };
+export const SHIELD = { delay: 1.5, regen: 9 * SHIELD_LEAK.scale };
 export const WEAPON_REGEN = 16;
 
 /**
@@ -233,13 +269,15 @@ export const GUNS = {
   flak: { name: 'Scatter cannon', blurb: 'Four-bolt spread, short range. Shreds fighters up close.', dmg: 5, cd: 0.24, cost: 6, speed: 820, life: 0.5, n: 4, spread: 0.16 },
   rail: { name: 'Rail driver', blurb: 'Slow, very fast heavy slugs. Rewards careful aim.', dmg: 34, cd: 0.55, cost: 12, speed: 1750, life: 0.75, n: 1, spread: 0 },
   ion: { name: 'Ion cannon', blurb: 'Strips shields and wrecks ship parts; weak on bare hull.', dmg: 9, cd: 0.15, cost: 4, speed: 900, life: 0.9, n: 1, spread: 0 },
-} as const;
+};
+for (const g of Object.values(GUNS)) { g.dmg *= KILL.gun; g.speed *= PACE; g.life /= PACE; }
 /** Player missiles. `n` per launch (swarm), `count` launches carried. */
 export const MISSILES = {
   seeker: { name: 'Seeker', blurb: 'Reliable homing missile.', dmg: 55, n: 1, count: 8, lock: 1.2, speed: 640, accel: 520, turn: 3.4, life: 6, cd: 0.8, launch: 160 },
   swarm: { name: 'Swarm pod', blurb: 'Four small missiles at once, quick lock. Hard to flare.', dmg: 18, n: 4, count: 6, lock: 0.7, speed: 720, accel: 700, turn: 4.6, life: 3.2, cd: 1.2, launch: 200 },
   torpedo: { name: 'Breaker torpedo', blurb: 'Slow, long lock, huge hit. Made for warships.', dmg: 170, n: 1, count: 3, lock: 2.4, speed: 380, accel: 200, turn: 1.4, life: 11, cd: 2, launch: 120 },
-} as const;
+};
+for (const m of Object.values(MISSILES)) { m.speed *= PACE; m.accel *= PACE; m.launch *= PACE; m.life /= PACE; }
 /** Damage multipliers: on shields, on fighter hull, on capital parts, on capital plating. */
 export const WEAPON_FX: Partial<Record<string, { shield: number; hull: number; part: number; plate: number }>> = {
   ion: { shield: 2.2, hull: 0.35, part: 1.8, plate: 0.3 },

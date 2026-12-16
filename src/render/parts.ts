@@ -222,9 +222,52 @@ function mast(ctx: CanvasRenderingContext2D, p: Subsystem, P: Pal, lw: number, n
   ctx.globalCompositeOperation = 'source-over';
 }
 
-/** A destroyed part: a charred, jagged crater with a broken stub and dying embers. */
-function wreck(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, lw: number, now: number): void {
-  const r = p.r, pts: [number, number][] = [];
+/** The sprite a part is drawn with (turret/beam/shield gen/engines/mast), or undefined when it has none. */
+function partSpriteName(p: Subsystem, enemy: boolean): string | undefined {
+  return p.kind === 'turret' ? (enemy ? 'part-turret-enemy' : 'part-turret-friend') : p.kind === 'beam' ? 'part-beam'
+    : p.kind === 'shieldgen' ? 'part-shieldgen' : p.kind === 'engine' ? 'part-engines' : p.kind === 'mast' ? 'part-mast' : undefined;
+}
+/** Charred copies of the part sprites (dark, sooty, a little red heat left), made once each. */
+const charred = new Map<string, HTMLCanvasElement>();
+function charredArt(name: string): HTMLCanvasElement | undefined {
+  const hit = charred.get(name);
+  if (hit) return hit;
+  const im = partArt(name);
+  if (!im) return undefined;
+  const c = document.createElement('canvas');
+  c.width = im.width; c.height = im.height;
+  const x = c.getContext('2d')!;
+  x.drawImage(im, 0, 0);
+  x.globalCompositeOperation = 'source-atop';
+  x.fillStyle = 'rgba(18,11,8,.78)';
+  x.fillRect(0, 0, c.width, c.height);
+  charred.set(name, c);
+  return c;
+}
+
+/**
+ * A destroyed part: its own sprite, charred and knocked askew, in soft soot with dying embers. The hull round it
+ * already shows the damaged art through the breach the blast tore (fx blowOut), so no drawn crater or outline
+ * (owner: the flat dark hexagons "don't look good").
+ */
+function wreck(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, lw: number, now: number, enemy: boolean, skipSprite: boolean): void {
+  const r = p.r, name = skipSprite ? undefined : partSpriteName(p, enemy), im = name ? charredArt(name) : undefined;
+  if (im || skipSprite) {
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.5);
+    g.addColorStop(0, 'rgba(8,5,4,.75)'); g.addColorStop(0.6, 'rgba(14,9,6,.4)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, TAU); ctx.fill();
+    if (im) {
+      const h = r * (p.kind === 'engine' ? 2.1 : 1.9), w = (h * im.width) / im.height;
+      ctx.save();
+      ctx.rotate((p.kind === 'turret' || p.kind === 'beam' ? la : 0) + (hash(p.id, 5) - 0.5) * 0.9);
+      ctx.translate((hash(p.id, 6) - 0.5) * r * 0.25, (hash(p.id, 7) - 0.5) * r * 0.25);
+      ctx.drawImage(im, -w / 2, -h / 2, w * 0.92, h * 0.92);
+      ctx.restore();
+    }
+    embers(ctx, p, r, now);
+    return;
+  }
+  const pts: [number, number][] = [];
   for (let i = 0; i < 11; i++) { const a = i * TAU / 11, d = r * (0.7 + 0.35 * hash(p.id, i + 90)); pts.push([Math.cos(a) * d, Math.sin(a) * d]); }
   const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.05);
   g.addColorStop(0, '#050303'); g.addColorStop(0.7, '#1a100c'); g.addColorStop(1, 'rgba(60,34,22,.9)');
@@ -238,12 +281,17 @@ function wreck(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, lw: numb
     ctx.fillStyle = '#241a18'; ctx.fillRect(r * 0.05, -r * 0.08, r * (0.5 + 0.4 * hash(p.id, 6)), r * 0.16);
     ctx.restore();
   }
+  embers(ctx, p, r, now);
+}
+
+/** A few flickering embers in a wrecked part. */
+function embers(ctx: CanvasRenderingContext2D, p: Subsystem, r: number, now: number): void {
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 5; i++) {
     const fl = 0.5 + 0.5 * Math.sin(now / (90 + 60 * hash(p.id, i + 60)) + i * 2);
     const a = hash(p.id, i + 70) * TAU, d = r * 0.5 * hash(p.id, i + 80);
     ctx.fillStyle = `rgba(255,${110 + 70 * fl},40,${0.25 + 0.5 * fl})`;
-    ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, r * 0.05, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, r * 0.06, 0, TAU); ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over';
 }
@@ -256,7 +304,7 @@ export function drawParts(ctx: CanvasRenderingContext2D, s: Ship, enemy: boolean
     const la = p.a - s.a, f = Math.max(0, p.hp / p.max);
     ctx.save();
     ctx.translate(p.ox, p.oy);
-    if (p.hp <= 0) { wreck(ctx, p, la, lw, now); ctx.restore(); continue; }
+    if (p.hp <= 0) { wreck(ctx, p, la, lw, now, enemy, p.kind === 'engine' && artEngines); ctx.restore(); continue; }
     if (p.kind === 'turret' || p.kind === 'beam') {
       const heat = p.kind === 'beam' ? (p.st === 1 ? 1 - p.stT / BEAM.charge : p.st === 2 ? 1 : 0) : 0;
       turret(ctx, p, la, P, lw, p.kind === 'beam', heat, enemy);

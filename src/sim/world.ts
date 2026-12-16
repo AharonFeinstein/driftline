@@ -1,10 +1,10 @@
 import { makeSubs } from './capital';
 import { dist } from './math';
-import { ACE, SHIPS } from './tuning';
+import { ACE, PACE, SHIPS } from './tuning';
 import type { Ship, ShipKind, Team, World } from './types';
 
 export function createWorld(seed = 982451653): World {
-  return { t: 0, seed, nid: 1, ships: [], shots: [], planet: { x: 0, y: 0, r: 300, gm: 2.2e7, name: 'Thessaly' } };
+  return { t: 0, seed, nid: 1, ships: [], shots: [], planet: { x: 0, y: 0, r: 300, gm: 2.2e7 * PACE, name: 'Thessaly' } };
 }
 
 export function spawnShip(w: World, kind: ShipKind, team: Team, x: number, y: number, a: number, name: string): Ship {

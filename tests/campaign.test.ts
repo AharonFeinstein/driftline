@@ -3,7 +3,7 @@ import { newGame, player, tickGame, type Game } from '../src/game/campaign';
 import { MISSIONS } from '../src/game/missions';
 import { hitRock } from '../src/sim/capital';
 import { STEP, step } from '../src/sim/step';
-import { ROCK } from '../src/sim/tuning';
+import { ROCK, SHIPS } from '../src/sim/tuning';
 import { createWorld, spawnShip } from '../src/sim/world';
 
 function run(g: Game, secs: number, each?: (g: Game) => void): void {
@@ -22,7 +22,7 @@ describe('asteroids', () => {
     t.ai = false;
     const ev = [];
     for (let i = 0; i < 60; i++) ev.push(...step(w, { [p.id]: { fire: true } }, STEP));
-    expect(t.shield).toBe(34); // nothing got through the rock
+    expect(t.shield).toBe(SHIPS.raider.shield); // nothing got through the rock
     expect(ev.some((e) => e.t === 'rock')).toBe(true);
     p.vx = 600; // fly into it (with the stick centred the retros brake, so come in fast)
     let bumped = false;

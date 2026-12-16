@@ -253,6 +253,8 @@ function tick(): void {
   const ev = tickGame(game, cmd, STEP);
   fx.fromEvents(ev, game.pid, view, game.world);
   notePartHits(ev, game.world);
+  // shot down: cut whatever the radio was saying, so the call about it comes straight after
+  if (ev.some((e) => e.t === 'boom' && e.id === game.pid)) sound.hush();
   sound.fromEvents(ev, game.world, game.pid);
   if (touch.active) {
     for (const e of ev) if (e.t === 'mis' && e.id === game.pid) helper.armed = 0;
@@ -415,4 +417,11 @@ else boot(window.claude?.hot?.data ?? null);
 // artifact), where there is no manifest or worker file to load.
 if ('serviceWorker' in navigator && window.top === window && location.protocol !== 'file:' && !import.meta.env.DEV) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+// dev server: drop any offline worker and cache an earlier build left on this origin (it serves stale files)
+if ('serviceWorker' in navigator && import.meta.env.DEV) {
+  navigator.serviceWorker.getRegistrations().then((rs) => {
+    if (!rs.length) return;
+    Promise.all([...rs.map((r) => r.unregister()), caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k))))]).then(() => location.reload());
+  }).catch(() => {});
 }

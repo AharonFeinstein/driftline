@@ -10,6 +10,7 @@ import { type Device, prompt } from '../src/ui/prompts';
 export function voiceLines(): { key: string; who: string; voice: string; speed: number; text: string }[] {
   const said: [string, string][] = [];
   for (const m of MISSION_LIST) for (const tr of m.triggers) for (const a of tr.do) if (a.t === 'say') said.push([a.who, a.text]);
+  for (const m of MISSION_LIST) if (m.losePlayerSay) said.push([m.losePlayerSay.who, m.losePlayerSay.text]);
   const wing = ['Lark', 'Vane'];
   for (const t of KILL_LINES) said.push([CONTROL, t]);
   for (const n of wing) said.push([CONTROL, wingDownLine(n)]);

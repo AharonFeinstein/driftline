@@ -80,11 +80,19 @@ describe('training missions', () => {
     expect(m.status).toBe('won');
   });
 
-  it("you can't be destroyed in training", () => {
+  it('you can be shot down in training (the mission is lost), but your wingmen cannot', () => {
     const g = newGame('mission', 5, 'tut-capital');
-    const p = player(g)!;
-    for (let i = 0; i < 50; i++) hurt(p, 500, -1, []);
-    expect(p.dead).toBeFalsy();
-    expect(p.hull).toBeGreaterThan(0);
+    const p = player(g)!, lark = g.world.ships.find((s) => s.name === 'Lark')!;
+    for (let i = 0; i < 50; i++) hurt(lark, 500, -1, []);
+    expect(lark.dead).toBeFalsy();
+    p.shield = 0; p.hull = 1;
+    g.world.shots.push({ k: 'b', x: p.x, y: p.y, vx: 0, vy: 0, team: 1, o: -1, dmg: 50, life: 1, tg: -1 });
+    tickGame(g, {}, STEP);
+    expect(g.over).toBe(true);
+    expect(g.mission!.status).toBe('lost');
+    expect(g.mission!.endText).toBe('Training aborted: you were shot down.');
+    // the coach calls it on the radio
+    for (let i = 0; i < 60; i++) tickGame(g, {}, STEP);
+    expect(g.comms.some((c) => c.who === 'Instructor Venn' && c.text.includes("you're down"))).toBe(true);
   });
 });

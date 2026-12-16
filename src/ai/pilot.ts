@@ -2,7 +2,7 @@
 // (ev, evA, jit, tgt, mode, wp), so it serialises with the world.
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl, dist, lead, rnd, wrapA } from '../sim/math';
-import { hitR, hullValue, isCapital, subAlive, targetOf, type Target } from '../sim/targets';
+import { hitR, isCapital, subAlive, targetOf, type Target } from '../sim/targets';
 import { ACE, AVOID, BEAM, DODGE, DODGERS, ENEMY_AI, FORM, GUN, GUNSHIP_AI, RAIDER_SCREEN, ROUTE, SHIPS, STANDOFF, WARSHIP, WING_AUTO, WING_CAPITAL } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { maxHull, nearestHostile } from '../sim/world';
@@ -161,20 +161,6 @@ function avoidHulls(w: World, s: Ship, c: Command): Command {
     const nx = dx / d, ny = dy / d, tx = -ny * side, ty = nx * side; // outward + along the rim
     const sp = SHIPS[s.kind].cruise * 0.8;
     return { ...c, ...commandForVelocity(s, (nx * 0.6 + tx * 0.8) * sp, (ny * 0.6 + ty * 0.8) * sp), ab: false };
-  }
-  for (const o of w.ships) {
-    if (o === s || o.dead || !isCapital(o)) continue;
-    if (Math.abs(px - o.x) > SHIPS[o.kind].r + r && Math.abs(s.x - o.x) > SHIPS[o.kind].r + r) continue;
-    if (Math.min(hullValue(o, px, py, r), hullValue(o, s.x, s.y, r)) >= 1) continue;
-    // away from the hull's long axis, on the side we're on
-    const ca = Math.cos(o.a), sa = Math.sin(o.a), dx = s.x - o.x, dy = s.y - o.y;
-    const along = dx * ca + dy * sa, side = -dx * sa + dy * ca;
-    const k = SHIPS[o.kind], ax = along / (k.len! / 2), ay = side / (k.wid! / 2);
-    let nx: number, ny: number;
-    if (Math.abs(ax) > Math.abs(ay) * 1.4) { nx = ca * Math.sign(along); ny = sa * Math.sign(along); }
-    else { nx = -sa * Math.sign(side || 1); ny = ca * Math.sign(side || 1); }
-    const sp = SHIPS[s.kind].cruise;
-    return { ...c, ...commandForVelocity(s, o.vx + nx * sp, o.vy + ny * sp), ab: false };
   }
   return c;
 }

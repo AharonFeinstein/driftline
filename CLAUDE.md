@@ -23,18 +23,17 @@ Everything must stay original: names, ships, factions, story, art, sound.
   (`tests/balance.run.ts`; env `BAL_MISSION=lifeline BAL_SEEDS=12 BAL_SECS=300`, `skirmish` reports the
   wave). Run it after any combat/AI tuning and quote the result in STATUS.md.
 - `npm run build`: type-check, Vite build to `dist/`, then `scripts/inline.mjs` packs it into one file,
-  `dist-single/index.html`. That file is what gets published as the claude.ai artifact.
+  `dist-single/index.html`. That file was the claude.ai artifact (no longer updated).
 - `npm run shot -- [--name N] [--seconds S] [--cmd '{"thrust":1,"fire":true}'] [--phone] [--start]`:
   screenshot of the built game in macOS WebKit (`scripts/wkshot.swift`, compiled once to `scripts/.bin/`).
   Writes `shots/<name>.png` and prints a JSON summary. It opens the page with `?shot`, which exposes
   `window.__driftline` (`run(seconds, cmd)`, `draw()`, `info()`, `place(x,y,a)`, `skirmish()`); that hook is off
-  in normal play. `--place x,y,a` moves the player first (e.g. next to the destroyer); `--skirmish 1` for waves; `--kill Name1,Name2` destroys ships (break-up shots); `--zoom Z` holds the camera zoom (whole-planet shots);
+  in normal play. `--place x,y,a` moves the player first (e.g. next to the destroyer); `--skirmish 1` for waves; `--kill Name1,Name2` destroys ships (break-up shots); `--zoom Z` holds the camera zoom (whole-planet shots); `--strafe Name,passes,noShield,bolts,coolMs` walks gun hits down a capital's hull (damage shots);
   `--sound 1` runs 4 s of combat with Web Audio on first (catches audio runtime errors; nobody listens).
-- **Republish** (the claude.ai artifact): after every push to `main`, `npm run build`, then `publish_files`
-  `dist-single/index.html` as `index.html` to slug `a418fb71-ad09-4734-9cd0-17778ce8aaac`. A project hook
-  (`.claude/settings.json` -> `scripts/republish-hook.sh`) reminds Claude after a `git push` to main. The menu
-  and pause card show `build <commit count>` (`__VERSION__`, vite.config.ts; `+` = uncommitted
-  changes), so both the artifact and Pages can be checked against `git rev-list --count HEAD`.
+- **The claude.ai artifact** (slug `a418fb71-ad09-4734-9cd0-17778ce8aaac`) is no longer updated (owner,
+  2026-12-16): push to GitHub only. If asked to publish it again: `npm run build`, then `publish_files`
+  `dist-single/index.html` as `index.html`. The menu and pause card show `build <commit count>`
+  (`__VERSION__`, vite.config.ts; `+` = uncommitted changes), checkable against `git rev-list --count HEAD`.
 - `prototype/index.html`: the original single-file prototype, kept for reference only.
 - **Web app**: pushing to `main` on GitHub (`AharonFeinstein/driftline`, public) runs
   `.github/workflows/pages.yml` (verify, build, deploy `dist/` to Pages):
@@ -129,7 +128,7 @@ scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (scree
 ## Rules
 
 - Ask before adding npm dependencies. Current: vite, typescript, vitest (dev only).
-- Don't commit or push; the owner reviews. Publishing the artifact is fine when asked.
+- Don't commit or push; the owner reviews. Don't republish the artifact unless asked.
 - Keep everything original.
 
 @STATUS.md

@@ -5,9 +5,12 @@ import { BAY as BAY_SPEC, SHIPS } from '../../sim/tuning';
 import type { MissionDef, SpawnSpec } from '../mission';
 
 const COACH = 'Instructor Venn';
-const TOUGH = 25; // training: your hull never drops below this
+/** shot down in training: the coach calls it, then the debrief offers another go */
+const DOWN = { who: COACH, text: "Kestrel, you're down. That one would have killed you out there. Shake it off and fly it again." };
+// training: your wingmen can't be shot down (the lessons need them); you can die (owner, 2026-12-16)
+const TOUGH = 25;
 
-const kestrel = (x: number, y: number, a: number): SpawnSpec => ({ kind: 'fighter', team: 0, name: 'Kestrel', x, y, a, player: true, minHull: TOUGH });
+const kestrel = (x: number, y: number, a: number): SpawnSpec => ({ kind: 'fighter', team: 0, name: 'Kestrel', x, y, a, player: true });
 const wing = (x: number, y: number, a: number): SpawnSpec[] => [
   { kind: 'wing', team: 0, name: 'Lark', x: x - 80, y: y - 80, a, slot: -1, minHull: TOUGH },
   { kind: 'wing', team: 0, name: 'Vane', x: x - 80, y: y + 80, a, slot: 1, minHull: TOUGH },
@@ -67,7 +70,8 @@ export const FLIGHT_SCHOOL: MissionDef = {
       { t: 'say', who: COACH, text: 'Clean landing. That is flight school done, Kestrel.' },
       { t: 'win', text: 'Flight school complete. Next: live fire.' }] },
   ],
-  losePlayerText: 'Training aborted.',
+  losePlayerText: 'Training aborted: you were shot down.',
+  losePlayerSay: DOWN,
 };
 
 // ---------------------------------------------------------------- 2. Live fire
@@ -110,7 +114,8 @@ export const LIVE_FIRE: MissionDef = {
       { t: 'say', who: COACH, text: 'Both down. Good shooting. That is live fire done.' },
       { t: 'win', text: 'Live fire complete. Next: taking apart a capital ship.' }] },
   ],
-  losePlayerText: 'Training aborted.',
+  losePlayerText: 'Training aborted: you were shot down.',
+  losePlayerSay: DOWN,
 };
 
 // ---------------------------------------------------------------- 3. Capital ships
@@ -141,7 +146,7 @@ export const CAPITAL_DRILL: MissionDef = {
   },
   triggers: [
     { when: { t: 'time', at: 0 }, do: [{ t: 'stage', name: 'Shield generator' },
-      { t: 'hint', ctl: 'target' }, { t: 'say', who: COACH, text: "Capital ships are taken apart, not shot down. {target} cycles through her parts. Start with the shield generator in the middle: while it stands, her hull shrugs off three quarters of the damage. Lark and Vane hold formation until you give them orders." }] },
+      { t: 'hint', ctl: 'target' }, { t: 'say', who: COACH, text: "Capital ships are taken apart, not shot down. {target} cycles through her parts. Start with the shield generator in the middle: while it stands, her shields keep coming back and stop most of what you throw. Lark and Vane hold formation until you give them orders." }] },
     { when: { t: 'did', what: 'beamWarn' }, do: [
       { t: 'hint', ctl: 'dodge', secs: 6 }, { t: 'say', who: COACH, text: 'Red line! That is her beam charging. Get off the line before it fires: {dodge}.' }] },
     { when: { t: 'subDown', ship: HULK, kind: 'shieldgen' }, do: [
@@ -162,5 +167,6 @@ export const CAPITAL_DRILL: MissionDef = {
       { t: 'say', who: COACH, text: 'And there she goes. You took a destroyer apart, Kestrel. Training complete.' },
       { t: 'win', text: 'The Old Ember is scrap. You are cleared for the Ore Lane.' }] },
   ],
-  losePlayerText: 'Training aborted.',
+  losePlayerText: 'Training aborted: you were shot down.',
+  losePlayerSay: DOWN,
 };

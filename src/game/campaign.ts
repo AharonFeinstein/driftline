@@ -164,7 +164,11 @@ function applyRules(g: Game, ev: SimEvent[]): void {
         else if (killer && killer.team === 0 && killer.ai && !killer.route && chance(w, e.id, 0.6)) say(g, killer.name, pick(w, e.id, WING_KILL_LINES));
       } else if (e.id === g.pid) {
         g.over = true;
-        if (m && m.status === 'active') { m.status = 'lost'; m.endText = missionDef(g)!.losePlayerText; }
+        if (m && m.status === 'active') {
+          const def = missionDef(g)!;
+          m.status = 'lost'; m.endText = def.losePlayerText;
+          if (def.losePlayerSay) say(g, def.losePlayerSay.who, def.losePlayerSay.text, 0.8);
+        }
       } else if (e.kind === 'wing') say(g, CONTROL, wingDownLine(e.name));
       else if (e.kind === 'freighter') say(g, e.name, HAULER_BREACH);
     } else if (e.t === 'flee') say(g, e.name, ACE_FLEE);

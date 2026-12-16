@@ -398,7 +398,8 @@ function drawTargetPanel(ctx: CanvasRenderingContext2D, p: Ship, t: Target, tx: 
   bar(ctx, tx + 14, ty + 66, 90, s.hull / maxHull(s), col, 'Hull', Math.ceil(s.hull));
   if (parts.length) {
     const gen = parts.find((x) => x.kind === 'shieldgen');
-    if (gen) txt(ctx, gen.hp > 0 ? 'Shield gen up: hull takes ¼ damage' : 'Shield generator down', tx + 14, ty + 88, gen.hp > 0 ? C.shield : C.ink2, 11, 'left', 500);
+    if (gen && (gen.hp > 0 || s.shield > 0)) bar(ctx, tx + 14, ty + 88, 90, k.shield ? s.shield / k.shield : 0, C.shield, gen.hp > 0 ? 'Shield' : 'Failing', Math.ceil(s.shield));
+    else if (gen) txt(ctx, 'Shield generator down', tx + 14, ty + 88, C.ink2, 11, 'left', 500);
     parts.forEach((x, i) => {
       const px = tx + 14 + (i % 2) * 96, py = ty + 110 + Math.floor(i / 2) * 17, alive = x.hp > 0;
       ctx.fillStyle = alive ? col : 'rgba(216,230,240,.2)';

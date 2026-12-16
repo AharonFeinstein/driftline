@@ -29,6 +29,20 @@ describe('gimballed guns', () => {
     const b = w.shots.find((s) => s.o === p.id)!;
     expect(Math.abs(Math.atan2(b.vy, b.vx))).toBeLessThan(0.01);
   });
+  it('fire along the nose at a whole capital, but angle onto a picked part of it', () => {
+    for (const pickPart of [false, true]) {
+      const w = arena();
+      const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'); p.ai = false;
+      const d = spawnShip(w, 'destroyer', 1, 1400, 250, 0, 'them'); d.ai = false;
+      const part = d.subs!.find((x) => x.kind === 'shieldgen')!;
+      p.tgt = pickPart ? part.id : d.id;
+      step(w, { [p.id]: { fire: true, gimbal: true } }, STEP);
+      const b = w.shots.find((s: Shot) => s.o === p.id)!;
+      const ang = Math.atan2(b.vy, b.vx);
+      if (pickPart) { expect(ang).toBeGreaterThan(0.1); expect(b.tg).toBe(part.id); }
+      else { expect(Math.abs(ang)).toBeLessThan(0.01); expect(b.tg).toBe(-1); }
+    }
+  });
 });
 
 describe('phone assists', () => {

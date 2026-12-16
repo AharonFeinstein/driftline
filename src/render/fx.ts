@@ -2,7 +2,7 @@
 import { TAU } from '../sim/math';
 import { SHIPS } from '../sim/tuning';
 import type { Ship, SimEvent, World } from '../sim/types';
-import { addBreach, addScar, liveryOf, SHIP_ART_SCALE } from './scene';
+import { addBreach, addHit, addScar, liveryOf, SHIP_ART_SCALE } from './scene';
 import { damageSprite, rockSprite, shipSprite } from './shipArt';
 import { blob, chunk, pebble, shatter, type Fragment } from './wreck';
 import { C, drawGlow } from './draw';
@@ -10,8 +10,19 @@ import { toScreen, type View } from './view';
 import { maxHull } from '../sim/world';
 
 interface P {
-  /** debris: a spinning shard; arc: a shield ripple segment centred on angle `a` */
-  kind: 'spark' | 'smoke' | 'ring' | 'flash' | 'debris' | 'arc';
+  /**
+   * debris: a spinning shard; fire: a solid fireball blob (white-hot, then yellow, orange, dull red) that reads
+   * on bright hull metal where an additive glow washes out; shield: a ship's shield shell lighting up where a shot
+   * struck it (`shieldHit`)
+   */
+  kind: 'spark' | 'smoke' | 'ring' | 'flash' | 'debris' | 'fire' | 'shield';
+  /** shield: the struck point on the shell and the shell's half-axes, in the ship's frame (m) */
+  hx?: number;
+  hy?: number;
+  sa?: number;
+  sb?: number;
+  /** shield: a capital's shell traced round its hull art (else an ellipse/circle of half-axes sa, sb) */
+  shell?: Shell;
   a?: number;
   spin?: number;
   /** follow this ship (shield ripples stay on the ship) */
@@ -91,22 +102,70 @@ export class Fx {
     }
   }
 
-  /** A plating chunk tears off a capital at ship-frame (ux, uy), leaving a breach. */
-  private tearPlate(s: Ship, ux: number, uy: number, r: number, pid: number): void {
-    const poly = blob(ux, uy, r);
-    const f = chunk(shipSprite(s.kind, liveryOf(s, pid), s.id), poly);
-    addBreach(s, poly);
-    if (!f) return;
-    this.fling(f, 1, s.x, s.y, s.a, s.vx, s.vy, 45, 7 + Math.random() * 3, 5);
+  /**
+   * A plate blows out of a capital at ship-frame (ux, uy): a breach in the hull (the damaged art shows through it)
+   * and a small explosion. No sprite chunk flies off: the damage on the hull tells the story (owner: the flung
+   * chunks were "the worst looking part").
+   */
+  private blowOut(s: Ship, ux: number, uy: number, r: number): void {
+    addBreach(s, blob(ux, uy, r));
     const c = Math.cos(s.a), n = Math.sin(s.a), wx = s.x + ux * c - uy * n, wy = s.y + ux * n + uy * c;
-    this.add({ kind: 'flash', x: wx, y: wy, vx: 0, vy: 0, life: 0.3, size: r * 3, grow: 0, c: '#ffcf8a' });
-    this.sparks(wx, wy, 18, '#ffcf8a', 220, 1, s.vx, s.vy, 3);
-    this.debris(wx, wy, 6, 160, s.vx, s.vy, 6);
-    this.smoke(wx, wy, 6, s.vx, s.vy, 24, 2);
+    // sized to the blast, not the breach: a solid fireball you can see, but the ship stays readable round it
+    const b = Math.min(r, 26);
+    this.fireball(wx, wy, b * 1.3, 7, 0.75, s.vx, s.vy);
+    this.add({ kind: 'flash', x: wx, y: wy, vx: s.vx, vy: s.vy, life: 0.22, size: b * 2.6, grow: 0, c: '#ffd08a' });
+    this.add({ kind: 'ring', x: wx, y: wy, vx: s.vx, vy: s.vy, life: 0.35, size: b * 0.4, grow: b * 3.5, c: '#ffb07a' });
+    this.sparks(wx, wy, 10, '#ffcf8a', 200, 0.7, s.vx, s.vy, 2.6);
+    this.debris(wx, wy, 4, 150, s.vx, s.vy, 4);
+    this.smoke(wx, wy, 3 + Math.round(r / 10), s.vx, s.vy, r * 0.8, 2.2);
   }
   add(p: Omit<P, 'max'> & { max?: number }): void {
     this.list.push({ ...p, max: p.max ?? p.life });
     if (this.list.length > MAX) this.list.splice(0, this.list.length - MAX);
+  }
+
+  /**
+   * A small impact blast of size `b`, picked at random from a few kinds so hits vary: a fire pop, a jet of fire
+   * thrown one way, a hot flare that spits sparks, a smoky crump with shrapnel, and now and then a bigger pop with a
+   * little shock ring. Size jitters too.
+   */
+  blast(x: number, y: number, b: number, k: number, vx: number, vy: number): void {
+    const r = Math.random(), sz = b * (0.75 + Math.random() * 0.5), life = 0.32 + k * 0.1;
+    this.add({ kind: 'flash', x, y, vx, vy, life: 0.07, size: sz * 1.6, grow: 0, c: '#ff9a50' });
+    if (r < 0.32) { // pop: a tight cluster of fire
+      this.fireball(x, y, sz, 3, life, vx, vy);
+      this.sparks(x, y, 3, '#ffb36b', 170, 0.4, vx, vy, 2.4);
+    } else if (r < 0.54) { // jet: fire thrown out one way, sparks with it
+      const a = Math.random() * TAU, c = Math.cos(a), n = Math.sin(a);
+      for (let i = 0; i < 4; i++) {
+        const d = sz * i * 0.55, sp = 40 + i * 30;
+        this.add({ kind: 'fire', x: x + c * d, y: y + n * d, vx: vx + c * sp, vy: vy + n * sp, life: life * (1 - i * 0.15), size: sz * (0.75 - i * 0.13), grow: sz * 0.4, c: '' });
+      }
+      for (let i = 0; i < 4; i++) {
+        const sa = a + (Math.random() - 0.5) * 0.7, v = 150 + Math.random() * 120;
+        this.add({ kind: 'spark', x, y, vx: vx * 0.5 + Math.cos(sa) * v, vy: vy * 0.5 + Math.sin(sa) * v, life: 0.35, size: 2.4, grow: 0, c: '#ffc27a' });
+      }
+    } else if (r < 0.72) { // flare: one hot blob, a spit of sparks
+      this.add({ kind: 'fire', x, y, vx, vy, life: life * 0.8, size: sz * 0.8, grow: sz * 0.5, c: '' });
+      this.sparks(x, y, 7, '#ffd29a', 230, 0.45, vx, vy, 2.2);
+    } else if (r < 0.9) { // crump: a dull blob, dark smoke and shrapnel
+      this.fireball(x, y, sz * 0.8, 2, life * 0.8, vx, vy);
+      this.smoke(x, y, 2, vx, vy, sz * 0.9, 1.3);
+      this.debris(x, y, 2, 130, vx, vy, 3);
+    } else { // now and then a bigger pop with a little shock ring
+      this.fireball(x, y, sz * 1.35, 4, life * 1.2, vx, vy);
+      this.add({ kind: 'ring', x, y, vx, vy, life: 0.25, size: sz * 0.3, grow: sz * 2.6, c: '#ffb07a' });
+      this.smoke(x, y, 1, vx, vy, sz, 1.1);
+    }
+  }
+
+  /** A fireball: `n` solid fire blobs clustered round (x, y), carried along at (vx, vy). */
+  fireball(x: number, y: number, size: number, n: number, life: number, vx = 0, vy = 0): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, d = i ? size * (0.3 + Math.random() * 0.7) : 0, sp = 10 + Math.random() * size * 0.6;
+      this.add({ kind: 'fire', x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: vx + Math.cos(a) * sp, vy: vy + Math.sin(a) * sp,
+        life: life * (0.6 + Math.random() * 0.5), size: size * (i ? 0.45 + Math.random() * 0.35 : 0.7), grow: size * 0.6, c: '' });
+    }
   }
 
   sparks(x: number, y: number, n: number, c: string, speed: number, life: number, vx = 0, vy = 0, size = 3): void {
@@ -131,24 +190,62 @@ export class Fx {
     }
   }
 
-  /** Visual weight of a hit scales with its damage. */
-  private impact(e: { x: number; y: number; id: number; dmg: number }, w: World | undefined, pid: number, v: View): void {
+  /**
+   * Visual weight of a hit scales with its damage. Shields are graded (SHIELD_LEAK): `ab` is the share the shield
+   * stopped. That much shows as the shield shell lighting up; the rest as a blast on the hull. So the first shots
+   * on a fresh shield splash off it, and as it drains more and more of them burst on the plating.
+   */
+  private impact(e: { x: number; y: number; id: number; dmg: number; ab?: number; beam?: true }, w: World | undefined, pid: number, v: View): void {
     const ship = w?.ships.find((s) => s.id === e.id);
-    const k = Math.min(1, e.dmg / 20), dot = e.dmg < 6; // beams hit every step for a few points: keep those light
+    // a beam burns every step for a few points: keep those light
+    const k = Math.max(0.35, Math.min(1, e.dmg / 20)), dot = !!e.beam, ab = e.ab ?? 0, thru = 1 - ab;
     const vx = ship?.vx ?? 0, vy = ship?.vy ?? 0;
+    if (ship && ab > 0.05 && (!dot || Math.random() < 0.2)) this.shieldHit(ship, e.x, e.y, ab, dot ? 0.6 : 1);
+    const burst = !dot && Math.random() < thru;
+    if (ship && SHIPS[ship.kind].len !== undefined) {
+      // capital plating: the hit shows as damage on the hull (scene.ts addHit), not a shower of sparks
+      const blow = e.dmg * thru > 0.3 ? addHit(ship, e.x, e.y, e.dmg * thru) : undefined;
+      if (burst) {
+        // a little explosion on the plating (one of several kinds, so a burst of hits never looks stamped out)
+        this.blast(e.x, e.y, (7 + Math.max(9, e.dmg) * 0.35) * (0.7 + 0.3 * thru), k, vx, vy);
+        addScar(ship, e.x, e.y, (7 + e.dmg * 0.6) * (0.5 + 0.5 * thru));
+      } else if (dot && Math.random() < 0.06 * thru) addScar(ship, e.x, e.y, 10 + Math.random() * 8);
+      if (blow) this.blowOut(ship, blow[0], blow[1], 15 + Math.random() * 12);
+      return;
+    }
     if (dot) {
-      this.sparks(e.x, e.y, 2, '#ffd0a0', 220, 0.35, vx, vy, 2.5);
-      if (Math.random() < 0.15) this.smoke(e.x, e.y, 1, vx, vy, 10, 0.9);
-      if (ship && SHIPS[ship.kind].len !== undefined && Math.random() < 0.06) addScar(ship, e.x, e.y, 10 + Math.random() * 8);
-    } else {
-      this.add({ kind: 'flash', x: e.x, y: e.y, vx: vx * 0.5, vy: vy * 0.5, life: 0.09 + k * 0.06, size: 16 + e.dmg * 1.2, grow: 0, c: '#fff0d0' });
-      this.sparks(e.x, e.y, 6 + Math.round(e.dmg * 0.6), '#ffb36b', 200 + k * 160, 0.5, vx, vy, 2.6);
-      this.sparks(e.x, e.y, 3, '#ffffff', 120, 0.2, vx, vy, 2);
+      if (Math.random() < thru) this.sparks(e.x, e.y, 2, '#ffd0a0', 220, 0.35, vx, vy, 2.5);
+      if (Math.random() < 0.15 * thru) this.smoke(e.x, e.y, 1, vx, vy, 10, 0.9);
+    } else if (burst) {
+      // fighters: a small explosion on the hull too (no white disc)
+      this.blast(e.x, e.y, 5 + e.dmg * 0.3, k, vx, vy);
       this.debris(e.x, e.y, 1 + Math.round(k * 3), 140 + k * 120, vx, vy, 3 + k * 3);
       this.smoke(e.x, e.y, 1 + Math.round(k * 2), vx, vy, 8 + k * 10, 1.1);
-      if (ship && SHIPS[ship.kind].len !== undefined) addScar(ship, e.x, e.y, 8 + e.dmg * 0.9);
     }
-    if (e.id === pid) v.cam.shake = Math.min(10, v.cam.shake + e.dmg * 0.4);
+    if (e.id === pid) v.cam.shake = Math.min(10, v.cam.shake + e.dmg * (0.15 + 0.25 * thru));
+  }
+
+  /**
+   * A shot splashing off a shield: the shell round the ship (an ellipse hugging a capital's hull, a circle round a
+   * fighter) lights up from the struck point, with a hex lattice glowing through it and a ripple running out
+   * across it. `str` (0..1) is how much of the hit the shield stopped.
+   */
+  shieldHit(ship: Ship, x: number, y: number, str: number, life = 1): void {
+    const K = SHIPS[ship.kind], cap = K.len !== undefined, shell = cap ? shellOf(ship) : undefined;
+    const sa = cap ? K.len! / 2 + 30 : K.r * SHIP_ART_SCALE + 8, sb = cap ? K.wid! / 2 + 30 : sa;
+    const c = Math.cos(ship.a), n = Math.sin(ship.a), dx = x - ship.x, dy = y - ship.y;
+    let lx = dx * c + dy * n, ly = -dx * n + dy * c;
+    if (shell) { // onto the traced shell, along the line from the ship's centre
+      const an = Math.atan2(ly, lx), rr = shellR(shell, an);
+      lx = Math.cos(an) * rr; ly = Math.sin(an) * rr;
+    } else {
+      const e = Math.hypot(lx / sa, ly / sb);
+      if (e < 1e-3) { lx = sa; ly = 0; } else { lx /= e; ly /= e; } // onto the shell
+    }
+    // a few at once per ship at most: a stream of hits keeps the newest
+    const mine = this.list.filter((p) => p.kind === 'shield' && p.ship === ship);
+    if (mine.length >= (cap ? 5 : 3)) mine[0].life = 0;
+    this.add({ kind: 'shield', x: ship.x, y: ship.y, vx: 0, vy: 0, life: 0.55 * life, size: Math.min(1, 0.35 + str * 0.75), grow: 0, c: '', ship, hx: lx, hy: ly, sa, sb, shell });
   }
 
   fromEvents(ev: SimEvent[], pid: number, v: View, w?: World): void {
@@ -162,20 +259,9 @@ export class Fx {
         }
           break;
         case 'hit':
+        case 'shd':
           this.impact(e, w, pid, v);
           break;
-        case 'shd': {
-          // a ripple across the face of the shield bubble that took it, plus a spit of blue sparks
-          const ship = w?.ships.find((s) => s.id === e.id);
-          if (ship) {
-            const a = Math.atan2(e.y - ship.y, e.x - ship.x), R = SHIPS[ship.kind].r * SHIP_ART_SCALE + 8;
-            this.add({ kind: 'arc', x: ship.x, y: ship.y, vx: 0, vy: 0, life: 0.35, size: R, grow: 6, c: C.shield, a, ship });
-            this.add({ kind: 'arc', x: ship.x, y: ship.y, vx: 0, vy: 0, life: 0.22, size: R + 3, grow: 10, c: '#e8f8ff', a, ship });
-          } else this.add({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.22, size: 10, grow: 50, c: C.shield });
-          this.sparks(e.x, e.y, 5, '#bfe8ff', 160, 0.3, ship?.vx ?? 0, ship?.vy ?? 0, 2.2);
-          if (e.id === pid) v.cam.shake = Math.min(6, v.cam.shake + e.dmg * 0.15);
-          break;
-        }
         case 'bump':
           this.sparks(e.x, e.y, 14, '#ffd9a0', 160, 0.5);
           if (e.id === pid) v.cam.shake = Math.min(12, v.cam.shake + e.v * 0.05);
@@ -184,11 +270,10 @@ export class Fx {
           const s = w?.ships.find((o) => o.name === e.ship && !o.dead);
           if (s) {
             const c = Math.cos(s.a), n = Math.sin(s.a), dx = e.x - s.x, dy = e.y - s.y;
-            this.tearPlate(s, dx * c + dy * n, -dx * n + dy * c, 34 + Math.random() * 16, pid);
+            this.blowOut(s, dx * c + dy * n, -dx * n + dy * c, 34 + Math.random() * 16);
           }
-          // a tight blast: flash, a fast small shock ring, sparks and lingering smoke (no screen-filling rings)
-          this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.3, size: 75, grow: 0, c: '#ffcf8a' });
-          this.sparks(e.x, e.y, 34, '#ffcf8a', 240, 0.9, 0, 0, 2.6);
+          // the blast itself is blowOut's; just sparks and lingering smoke on top
+          this.sparks(e.x, e.y, 12, '#ffcf8a', 240, 0.9, 0, 0, 2.6);
           this.smoke(e.x, e.y, 18, 0, 0, 26, 2.6);
           this.add({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.35, size: 14, grow: 120, c: '#ffb07a' });
           v.cam.shake = Math.min(10, v.cam.shake + (e.by === pid ? 6 : 2));
@@ -207,7 +292,8 @@ export class Fx {
             for (let i = 0; i < 7; i++) {
               const o = (Math.random() - 0.5) * len, a = Math.random() * 6.283, d = Math.random() * len * 0.15;
               const x = e.x + o * Math.cos(a) + d, y = e.y + o * Math.sin(a) + d;
-              this.sparks(x, y, 24, '#ffcf8a', 300, 1.4, e.vx, e.vy, 3.5);
+              this.fireball(x, y, 55 + Math.random() * 35, 7, 1.1, e.vx, e.vy);
+              this.sparks(x, y, 12, '#ffcf8a', 300, 1.4, e.vx, e.vy, 3.5);
               this.smoke(x, y, 8, e.vx, e.vy, 50, 2.6);
             }
             this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.7, size: len * 1.3, grow: 0, c: '#ffe2b0' });
@@ -216,9 +302,9 @@ export class Fx {
             break;
           }
           const r = SHIPS[e.kind].r;
-          this.add({ kind: 'flash', x: e.x, y: e.y, vx: e.vx * 0.3, vy: e.vy * 0.3, life: 0.35, size: r * 5, grow: 0, c: '#ffcf8a' });
-          this.sparks(e.x, e.y, 26 + r, '#ffcf8a', 280, 1.1, e.vx, e.vy, 3.5);
-          this.sparks(e.x, e.y, 10, '#ffffff', 140, 0.5, e.vx, e.vy, 2.5);
+          this.fireball(e.x, e.y, r * 1.6, 6, 0.6, e.vx * 0.5, e.vy * 0.5);
+          this.add({ kind: 'flash', x: e.x, y: e.y, vx: e.vx * 0.3, vy: e.vy * 0.3, life: 0.35, size: r * 6, grow: 0, c: '#ffcf8a' });
+          this.sparks(e.x, e.y, 14 + (r >> 1), '#ffcf8a', 280, 1.1, e.vx, e.vy, 3.5);
           this.smoke(e.x, e.y, 10 + (r >> 1), e.vx, e.vy, r * 0.9, 1.8);
           this.add({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.6, size: r, grow: 240, c: e.team ? '#ff7a5c' : C.fr });
           const p = v.cam;
@@ -257,10 +343,10 @@ export class Fx {
     for (const s of w.ships) {
       const k = SHIPS[s.kind], frac = Math.max(0, s.hull / maxHull(s)), last = this.seen.get(s.id) ?? 1;
       if (k.len !== undefined) {
-        // every CHUNK_EVERY of hull lost, a slab of plating tears away near the hull's edge
-        if (Math.floor(frac / CHUNK_EVERY) < Math.floor(last / CHUNK_EVERY) && frac > 0) {
+        // painted capitals (no damage art, so no hit wounds): every CHUNK_EVERY of hull lost, a plate blows out
+        if (!damageSprite(s.kind, s.id) && Math.floor(frac / CHUNK_EVERY) < Math.floor(last / CHUNK_EVERY) && frac > 0) {
           const t = Math.random() * TAU, along = Math.cos(t) * k.len * 0.4, side = Math.sin(t) * k.wid! * 0.38;
-          this.tearPlate(s, along, side, 26 + Math.random() * 22, pid);
+          this.blowOut(s, along, side, 26 + Math.random() * 22);
         }
       } else if (last > 0.5 && frac <= 0.5 && frac > 0) {
         // a fighter at half hull sheds a piece: a small chip off its sprite spins away
@@ -345,16 +431,28 @@ export class Fx {
       ctx.restore();
     }
     ctx.globalAlpha = 1;
+    // fireballs: solid, normal blending, colour by age, swelling as they burn out
+    for (const p of this.list) {
+      if (p.kind !== 'fire') continue;
+      const a = p.life / p.max, [x, y] = toScreen(v, p.x, p.y), r = Math.max(1.5, (p.size + p.grow * (1 - a)) * z);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const core = a > 0.75 ? '255,250,225' : a > 0.5 ? '255,214,120' : a > 0.25 ? '255,140,50' : '170,60,30';
+      g.addColorStop(0, `rgba(${core},${Math.min(1, a * 1.8)})`);
+      g.addColorStop(0.55, `rgba(255,${a > 0.5 ? 150 : 90},40,${a * 0.85})`);
+      g.addColorStop(1, 'rgba(120,40,20,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    }
     ctx.globalCompositeOperation = 'lighter';
     for (const p of this.list) {
       if (p.kind === 'smoke') continue;
-      if (p.kind === 'arc') {
-        const a = p.life / p.max, sx = p.ship ? p.ship.x : p.x, sy = p.ship ? p.ship.y : p.y, [x, y] = toScreen(v, sx, sy);
-        ctx.strokeStyle = p.c;
-        ctx.globalAlpha = a;
-        ctx.lineWidth = 3 * a + 1;
-        ctx.beginPath(); ctx.arc(x, y, (p.size + p.grow * (1 - a)) * z, (p.a ?? 0) - 0.75, (p.a ?? 0) + 0.75); ctx.stroke();
-        ctx.globalAlpha = 1;
+      if (p.kind === 'fire') { // a hot halo round each fireball while it's young
+        const a = p.life / p.max;
+        if (a > 0.4) { const [x, y] = toScreen(v, p.x, p.y); drawGlow(ctx, '#ff9a40', x, y, (p.size + p.grow * (1 - a)) * z * 2.2, (a - 0.4) * 0.9); }
+        continue;
+      }
+      if (p.kind === 'shield' && p.ship) {
+        drawShieldHit(ctx, v, p, z);
         continue;
       }
       if (p.kind === 'debris' && p.c !== '#ffb070') continue;
@@ -383,4 +481,120 @@ export class Fx {
       this.list = this.list.filter((p) => p.life > 0);
     }
   }
+}
+
+/** A capital's shield shell: its hull silhouette (from the art), grown outwards and smoothed, as a star polygon. */
+interface Shell { path: Path2D; r: Float32Array; big: number }
+const SHELL = { bins: 160, pad: 22, minAlpha: 90 };
+const shells = new WeakMap<object, Shell>();
+
+/** The traced shell for a capital's current hull sprite (traced once per sprite, cached). */
+function shellOf(ship: Ship): Shell | undefined {
+  const sp = shipSprite(ship.kind, liveryOf(ship, -1), ship.id), hit = shells.get(sp);
+  if (hit) return hit;
+  const W = 240, H = Math.max(8, Math.round((W * sp.ey) / sp.ex));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  if (!cx) return undefined;
+  cx.drawImage(sp.img, 0, 0, W, H);
+  let data: Uint8ClampedArray;
+  try { data = cx.getImageData(0, 0, W, H).data; } catch { return undefined; }
+  const n = SHELL.bins, r = new Float32Array(n);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    if (data[(j * W + i) * 4 + 3] < SHELL.minAlpha) continue;
+    const x = ((i + 0.5) / W) * 2 * sp.ex - sp.ex, y = ((j + 0.5) / H) * 2 * sp.ey - sp.ey;
+    const b = Math.floor(((Math.atan2(y, x) + Math.PI) / TAU) * n) % n, d = Math.hypot(x, y);
+    if (d > r[b]) r[b] = d;
+  }
+  if (!r.some((v) => v > 0)) return undefined;
+  // grow round each bin's neighbours (so the shell clears the hull's corners), then smooth, then pad
+  const grown = new Float32Array(n), out = new Float32Array(n);
+  for (let b = 0; b < n; b++) { let m = 0; for (let k = -3; k <= 3; k++) m = Math.max(m, r[(b + k + n) % n]); grown[b] = m; }
+  for (let b = 0; b < n; b++) { let t = 0; for (let k = -3; k <= 3; k++) t += grown[(b + k + n) % n]; out[b] = t / 7 + SHELL.pad; }
+  const path = new Path2D();
+  for (let b = 0; b < n; b++) {
+    const an = ((b + 0.5) / n) * TAU - Math.PI;
+    if (b) path.lineTo(Math.cos(an) * out[b], Math.sin(an) * out[b]); else path.moveTo(Math.cos(an) * out[b], Math.sin(an) * out[b]);
+  }
+  path.closePath();
+  const sh = { path, r: out, big: Math.max(...out) };
+  shells.set(sp, sh);
+  return sh;
+}
+
+/** The shell's radius at angle `an` (ship frame), between bins. */
+function shellR(sh: Shell, an: number): number {
+  const n = sh.r.length, f = ((an + Math.PI) / TAU) * n - 0.5, b = Math.floor(f), t = f - b;
+  return sh.r[(b + n) % n] * (1 - t) + sh.r[(b + 1 + n) % n] * t;
+}
+
+/**
+ * The shield shell lighting up (Star Trek-like): a glow spreading from the struck point across the shell, a
+ * hex lattice showing through it, a ripple ring running outwards and the shell's rim catching the light; all in
+ * the ship's frame, clipped to the shell, so it rides along and turns with the ship.
+ */
+function drawShieldHit(ctx: CanvasRenderingContext2D, v: View, p: P, z: number): void {
+  const ship = p.ship!, t = 1 - p.life / p.max, a = (1 - t) * p.size, px = 1 / z; // px: one screen pixel, in m
+  const sh = p.shell, hx = p.hx!, hy = p.hy!, big = sh ? sh.big : Math.max(p.sa!, p.sb!);
+  const R = Math.min(big * 1.2, (0.25 + t * 0.9) * Math.max(big * 0.55, 60));
+  if (R * z < 1) return;
+  const [x, y] = toScreen(v, ship.x, ship.y);
+  const shellPath = (): void => { ctx.beginPath(); ctx.ellipse(0, 0, p.sa!, p.sb!, 0, 0, TAU); };
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(ship.a); ctx.scale(z, z);
+  ctx.save();
+  if (sh) ctx.clip(sh.path); else { shellPath(); ctx.clip(); }
+  // normal blending: an additive glow vanishes on the bright chrome hulls
+  // the glow, brightest at the struck point
+  const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, R);
+  g.addColorStop(0, `rgba(215,245,255,${0.75 * a})`);
+  g.addColorStop(0.18, `rgba(120,200,255,${0.45 * a})`);
+  g.addColorStop(0.6, `rgba(60,130,255,${0.14 * a})`);
+  g.addColorStop(1, 'rgba(40,90,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(hx - R, hy - R, 2 * R, 2 * R);
+  // hex lattice, fading out with the glow
+  const hs = big > 100 ? 20 : 4.5;
+  if (hs * z > 3 && hs * 3 < R * 2) {
+    const lg = ctx.createRadialGradient(hx, hy, 0, hx, hy, R * 0.9);
+    lg.addColorStop(0, `rgba(190,235,255,${0.8 * a})`);
+    lg.addColorStop(1, 'rgba(120,190,255,0)');
+    ctx.strokeStyle = lg; ctx.lineWidth = Math.max(0.7 * px, hs * 0.07);
+    ctx.beginPath();
+    const w = hs * Math.sqrt(3), rows = Math.ceil(R / (hs * 1.5)) + 1, cols = Math.ceil(R / w) + 1;
+    const r0 = Math.round(hy / (hs * 1.5)), c0 = Math.round(hx / w);
+    for (let r = r0 - rows; r <= r0 + rows; r++) {
+      const cy = r * hs * 1.5, off = (r & 1) * w / 2;
+      for (let q = c0 - cols; q <= c0 + cols; q++) {
+        const cx = q * w + off;
+        if ((cx - hx) ** 2 + (cy - hy) ** 2 > R * R) continue;
+        for (let i = 0; i < 6; i++) {
+          const an = Math.PI / 6 + (i * Math.PI) / 3, qx = cx + Math.cos(an) * hs, qy = cy + Math.sin(an) * hs;
+          if (i === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy);
+        }
+        ctx.closePath();
+      }
+    }
+    ctx.stroke();
+  }
+  // the ripple running out across the shell
+  ctx.strokeStyle = `rgba(200,240,255,${0.7 * a})`;
+  ctx.lineWidth = Math.max(1.2 * px, 3 * (1 - t));
+  ctx.beginPath(); ctx.arc(hx, hy, R * 0.85, 0, TAU); ctx.stroke();
+  // white-hot core
+  const cr = Math.max(6 * px, 18 * (1 - t * 0.5));
+  const cg = ctx.createRadialGradient(hx, hy, 0, hx, hy, cr);
+  cg.addColorStop(0, `rgba(255,255,255,${0.9 * a})`);
+  cg.addColorStop(1, 'rgba(160,220,255,0)');
+  ctx.fillStyle = cg;
+  ctx.fillRect(hx - cr, hy - cr, 2 * cr, 2 * cr);
+  ctx.restore();
+  // the shell's rim catching the light near the struck point
+  const rg = ctx.createRadialGradient(hx, hy, 0, hx, hy, R * 1.3);
+  rg.addColorStop(0, `rgba(200,240,255,${0.9 * a})`);
+  rg.addColorStop(1, 'rgba(100,180,255,0)');
+  ctx.strokeStyle = rg; ctx.lineWidth = Math.max(1.5 * px, 2.5);
+  ctx.lineJoin = 'round';
+  if (sh) ctx.stroke(sh.path); else { shellPath(); ctx.stroke(); }
+  ctx.restore();
 }

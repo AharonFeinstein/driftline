@@ -1,23 +1,30 @@
 // Capital ships: subsystems, damage routing, turrets, the beam cannon, hull collisions, repair bay.
 import { cl, lead, rnd, wrapA } from './math';
-import { BAY, BEAM, HULL_BUMP, MISSILES, ROCK, SHIELDGEN, SHIPS, SUB_BLEED, TURRET, WEAPON_FX, type SubSpec } from './tuning';
+import { BAY, BEAM, HULL_BUMP, MISSILES, ROCK, SHIELD_LEAK, SHIPS, SUB_BLEED, TURRET, WEAPON_FX, type SubSpec } from './tuning';
 import { hitR, hullValue, isCapital, subAlive, subPos, targetOf } from './targets';
 import type { Rock, Ship, SimEvent, Subsystem, World } from './types';
 
-/** Damage to a ship's hull/shield. `at` is where it landed (for effects). */
+/**
+ * Damage to a ship's hull/shield. `at` is where it landed (for effects). Shields are graded (SHIELD_LEAK): the hit
+ * drains the shield, which stops a share of it that shrinks as it drains; the rest goes on to the hull.
+ */
 export function hurt(s: Ship, dmg: number, src: number, ev: SimEvent[], at?: { x: number; y: number }, wp?: string, quiet = false): void {
   if (s.dead) return;
   s.hitT = 0;
-  // weapon multipliers (ion strips shields, barely scratches hull): the shield takes dmg*shield; whatever
-  // fraction of the hit it couldn't stop goes on to the hull at dmg*hull
-  const fx = wp ? WEAPON_FX[wp] : undefined, ds = dmg * (fx?.shield ?? 1);
+  // weapon multipliers (ion strips shields, barely scratches hull): the shield drains by dmg*shield
+  const fx = wp ? WEAPON_FX[wp] : undefined, ds = dmg * (fx?.shield ?? 1), max = SHIPS[s.kind].shield;
+  const f = max > 0 ? Math.min(1, s.shield / max) : 0;
   const absorbed = Math.min(s.shield, ds);
   s.shield -= absorbed;
-  const through = dmg * (1 - (ds > 0 ? absorbed / ds : 0)) * (fx?.hull ?? 1);
+  // the share it stops: by its strength before the hit, and only as much as it actually had left to give
+  const block = f > 0 && ds > 0 ? f ** SHIELD_LEAK.curve * (absorbed / ds) : 0;
+  const through = dmg * (1 - block) * (fx?.hull ?? 1);
   s.hull -= through;
   if (s.minHull !== undefined) s.hull = Math.max(s.minHull, s.hull);
   // quiet: a knock-on of a hit already reported (no second spark, sound or accuracy count)
-  if (!quiet) ev.push({ t: through > 0 ? 'hit' : 'shd', x: at?.x ?? s.x, y: at?.y ?? s.y, id: s.id, dmg, by: src });
+  if (!quiet) {
+    ev.push({ t: block > 0.5 ? 'shd' : 'hit', x: at?.x ?? s.x, y: at?.y ?? s.y, id: s.id, dmg, by: src, ...(block > 0 ? { ab: Math.round(block * 100) / 100 } : {}), ...(wp === 'beam' ? { beam: true as const } : {}) });
+  }
   if (s.hull <= 0) {
     s.dead = true;
     ev.push({ t: 'boom', x: s.x, y: s.y, vx: s.vx, vy: s.vy, a: s.a, id: s.id, kind: s.kind, team: s.team, name: s.name, by: src, group: s.group });
@@ -40,7 +47,7 @@ function damageSub(s: Ship, sub: Subsystem, dmg: number, src: number, ev: SimEve
   }
 }
 
-/** Route a hit at (x, y) on a capital: a live subsystem under it takes it, else the hull (reduced by a shield generator). */
+/** Route a hit at (x, y) on a capital: a live subsystem under it takes it, else the hull (through its shield). */
 export function hitCapital(s: Ship, x: number, y: number, dmg: number, src: number, ev: SimEvent[], wp?: string): void {
   const fx = wp ? WEAPON_FX[wp] : undefined;
   for (const sub of s.subs ?? []) {
@@ -49,43 +56,27 @@ export function hitCapital(s: Ship, x: number, y: number, dmg: number, src: numb
     if ((sx - x) ** 2 + (sy - y) ** 2 < (sub.r + 4) ** 2) {
       const d = dmg * (fx?.part ?? 1);
       damageSub(s, sub, d, src, ev);
-      hurt(s, d * SUB_BLEED * (hasLive(s, 'shieldgen') ? SHIELDGEN.factor : 1), src, ev, { x, y }, undefined, true);
+      hurt(s, d * SUB_BLEED, src, ev, { x, y }, undefined, true);
       return;
     }
   }
-  hurt(s, dmg * (fx?.plate ?? 1) * (hasLive(s, 'shieldgen') ? SHIELDGEN.factor : 1), src, ev, { x, y });
+  hurt(s, dmg * (fx?.plate ?? 1), src, ev, { x, y });
 }
 
-/** Push fighters out of capital hulls, with a bounce and some damage for hard hits. */
-export function collideHulls(w: World, ev: SimEvent[]): void {
-  const caps = w.ships.filter((s) => !s.dead && isCapital(s));
-  if (!caps.length) return;
+/**
+ * Fighters fly over capitals and haulers (owner, 2026-12-16: "should be able to just fly over them"): nothing
+ * pushes them out. A friendly fighter over a carrier's runway is on its deck (for the repair bay).
+ */
+export function collideHulls(w: World, _ev: SimEvent[]): void {
+  const carriers = w.ships.filter((s) => !s.dead && s.kind === 'carrier');
   for (const s of w.ships) {
     if (s.dead || isCapital(s)) continue;
-    const r = SHIPS[s.kind].r;
     let deck: Ship | undefined;
-    for (const c of caps) {
-      if (Math.abs(s.x - c.x) > SHIPS[c.kind].r + r || Math.abs(s.y - c.y) > SHIPS[c.kind].r + r) continue;
-      const e = hullValue(c, s.x, s.y, r);
-      if (e >= 1) continue;
-      if (onRunway(s, c, ev)) { deck = c; continue; }
-      const k = SHIPS[c.kind], A = k.len! / 2 + r, B = k.wid! / 2 + r;
-      const cs = Math.cos(c.a), sn = Math.sin(c.a), dx = s.x - c.x, dy = s.y - c.y;
-      let lx = dx * cs + dy * sn, ly = -dx * sn + dy * cs;
-      const f = 1 / Math.sqrt(Math.max(e, 1e-6));
-      lx *= f; ly *= f;
-      s.x = c.x + lx * cs - ly * sn;
-      s.y = c.y + lx * sn + ly * cs;
-      let nx = lx / (A * A), ny = ly / (B * B);
-      const nl = Math.hypot(nx, ny) || 1;
-      nx /= nl; ny /= nl;
-      const wx = nx * cs - ny * sn, wy = nx * sn + ny * cs;
-      const vn = (s.vx - c.vx) * wx + (s.vy - c.vy) * wy;
-      if (vn < 0) {
-        s.vx -= (1 + HULL_BUMP.bounce) * vn * wx;
-        s.vy -= (1 + HULL_BUMP.bounce) * vn * wy;
-        ev.push({ t: 'bump', x: s.x, y: s.y, id: s.id, v: -vn });
-        if (-vn > HULL_BUMP.minDmgSpeed) hurt(s, -vn * HULL_BUMP.dmgPerSpeed, -1, ev);
+    if (carriers.length) {
+      const r = SHIPS[s.kind].r;
+      for (const c of carriers) {
+        if (Math.abs(s.x - c.x) > SHIPS[c.kind].r + r || Math.abs(s.y - c.y) > SHIPS[c.kind].r + r) continue;
+        if (hullValue(c, s.x, s.y, r) < 1 && onRunway(s, c)) { deck = c; break; }
       }
     }
     s.deck = deck?.id;
@@ -99,29 +90,10 @@ function local(c: Ship, x: number, y: number): [number, number] {
   return [dx * cs + dy * sn, -dx * sn + dy * cs];
 }
 
-/**
- * A friendly fighter over a carrier's hull is on the runway if it came in along it (from the stern or the
- * bow) or is already on it. On it, the runway edges keep it there: pushed back in, bounced like a hull bump.
- */
-function onRunway(s: Ship, c: Ship, ev: SimEvent[]): boolean {
-  if (c.kind !== 'carrier' || c.team !== s.team) return false;
-  const [lx, ly] = local(c, s.x, s.y);
-  if (Math.abs(ly) <= BAY.halfW) return true;
-  if (s.deck !== c.id) return false;
-  const side = Math.sign(ly), cs = Math.cos(c.a), sn = Math.sin(c.a);
-  const ny = side * BAY.halfW;
-  s.x = c.x + lx * cs - ny * sn;
-  s.y = c.y + lx * sn + ny * cs;
-  // outward normal across the deck, and the ship's speed along it relative to the carrier
-  const wx = -sn * side, wy = cs * side;
-  const vn = (s.vx - c.vx) * wx + (s.vy - c.vy) * wy;
-  if (vn > 0) {
-    s.vx -= (1 + HULL_BUMP.bounce) * vn * wx;
-    s.vy -= (1 + HULL_BUMP.bounce) * vn * wy;
-    ev.push({ t: 'bump', x: s.x, y: s.y, id: s.id, v: vn });
-    if (vn > HULL_BUMP.minDmgSpeed) hurt(s, vn * HULL_BUMP.dmgPerSpeed, -1, ev);
-  }
-  return true;
+/** A friendly fighter over a carrier's hull is on its runway when it's over the runway strip. */
+function onRunway(s: Ship, c: Ship): boolean {
+  if (c.team !== s.team) return false;
+  return Math.abs(local(c, s.x, s.y)[1]) <= BAY.halfW;
 }
 
 /** Asteroids: ships (not capitals) are pushed out; shallow hits slide along the rock, steep ones bounce and hurt. */
@@ -292,7 +264,7 @@ function runBeam(w: World, s: Ship, sub: Subsystem, sx: number, sy: number, dt: 
       // distance from the ship to the beam segment
       const px = o.x - sx, py = o.y - sy, along = cl(px * c + py * n, 0, BEAM.range);
       const d = Math.hypot(px - c * along, py - n * along);
-      if (d < hitR(o) + BEAM.width / 2) hurt(o, BEAM.dps * dt, s.id, ev, { x: sx + c * along, y: sy + n * along });
+      if (d < hitR(o) + BEAM.width / 2) hurt(o, BEAM.dps * dt, s.id, ev, { x: sx + c * along, y: sy + n * along }, 'beam');
     }
     sub.stT -= dt;
     if (sub.stT <= 0) { sub.st = 0; sub.cd = BEAM.cooldown; }

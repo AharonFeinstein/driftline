@@ -106,6 +106,8 @@ export interface MissionDef {
   triggers: Trigger[];
   /** ends the mission as a loss if the player dies */
   losePlayerText: string;
+  /** said over the radio when the player is shot down (voiced) */
+  losePlayerSay?: { who: string; text: string };
   /** main-menu grouping and one-line description */
   menu: { group: 'Training' | 'Missions'; blurb: string };
   /** training: the debrief shows step times and accuracy (for tuning) */

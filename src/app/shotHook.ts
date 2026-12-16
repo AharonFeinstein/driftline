@@ -9,6 +9,7 @@ import type { Command, SimEvent } from '../sim/types';
 import { makeAce, spawnShip } from '../sim/world';
 import type { Fx } from '../render/fx';
 import type { View } from '../render/view';
+import { ageScars } from '../render/scene';
 import type { Sound } from '../audio/sound';
 
 /** What the hook needs from main.ts (which owns the game loop state). */
@@ -81,6 +82,29 @@ export function installShotHook(h: ShotHost): void {
         hitCapital(s, s.x + sub.ox * c - sub.oy * n, s.y + sub.ox * n + sub.oy * c, sub.hp + 1, g.pid, ev);
       }
       fxStep(ev);
+    },
+    /**
+     * strafing runs for damage screenshots: `passes` lines of gun hits walked down the hull of ship `name`
+     * through the normal hit path (shield generator knocked out first if `noShield`); the player is parked
+     * beside it so it's on screen
+     */
+    strafe(name: string, passes = 1, noShield = 1, bolts = 50, coolMs = 0) {
+      const g = h.game(), s = g.world.ships.find((o) => o.name === name), p = player(g);
+      if (!s || !p) return;
+      const k = SHIPS[s.kind], c = Math.cos(s.a), n = Math.sin(s.a), ev: SimEvent[] = [];
+      p.x = s.x - n * (k.wid! / 2 + 160); p.y = s.y + c * (k.wid! / 2 + 160); p.a = s.a - Math.PI / 2; p.vx = p.vy = 0;
+      if (noShield) for (const sub of s.subs ?? []) if (sub.kind === 'shieldgen') hitCapital(s, s.x + sub.ox * c - sub.oy * n, s.y + sub.ox * n + sub.oy * c, sub.hp + 1, g.pid, ev);
+      fxStep(ev.splice(0));
+      for (let i = 0; i < passes; i++) {
+        const oy = (((i * 0.37 + 0.2) % 1) - 0.5) * k.wid! * 0.6, x0 = -k.len! * 0.42, x1 = k.len! * 0.42;
+        for (let j = 0; j < bolts; j++) {
+          const ox = x0 + (x1 - x0) * (j / bolts) + (Math.random() - 0.5) * 12, jy = oy + (Math.random() - 0.5) * 18;
+          hitCapital(s, s.x + ox * c - jy * n, s.y + ox * n + jy * c, 11, g.pid, ev);
+          fxStep(ev.splice(0));
+          h.fx.draw(h.view, STEP * 6);
+        }
+      }
+      if (coolMs) ageScars(coolMs);
     },
     /** destroy ships by name through the normal damage path (break-up screenshots) */
     kill(names: string[]) {

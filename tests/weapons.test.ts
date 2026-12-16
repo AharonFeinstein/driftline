@@ -65,7 +65,7 @@ describe('loadout guns', () => {
 
   it('ion wrecks capital parts; a torpedo smashes plating', () => {
     const w = arena(), d = spawnShip(w, 'destroyer', 1, 0, 0, 0, 'D');
-    for (const s of d.subs!) if (s.kind === 'shieldgen') s.hp = 0; // no hull damage reduction
+    d.shield = 0; // no shield in the way
     const ev: SimEvent[] = [];
     const tur = d.subs!.find((x) => x.kind === 'turret')!;
     const c = Math.cos(d.a), n = Math.sin(d.a);

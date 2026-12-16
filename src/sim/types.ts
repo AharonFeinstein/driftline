@@ -137,7 +137,7 @@ export interface Shot extends Body {
   life: number;
   /** weapon that fired it (damage multipliers, missile flight); unset = plain pulse bolt / seeker */
   wp?: GunId | MslId;
-  /** missile target id, -1 for none */
+  /** missile target id, -1 for none; on a gun bolt, the capital part it was aimed at (it crosses the deck to it) */
   tg: number;
 }
 
@@ -212,7 +212,9 @@ export type SimEvent =
   /** a shot broke on an asteroid */
   | { t: 'rock'; x: number; y: number }
   | { t: 'rockBreak'; x: number; y: number; r: number; seed: number; vx: number; vy: number }
-  | { t: 'hit' | 'shd'; x: number; y: number; id: number; dmg: number; by?: number }
+  /** `beam`: a beam's continuous burn (a few points every step), not a single strike */
+  /** ab: the share of the hit the shield stopped (0..1, absent = none); 'shd' when it stopped most of it */
+  | { t: 'hit' | 'shd'; x: number; y: number; id: number; dmg: number; by?: number; ab?: number; beam?: true }
   | { t: 'boom'; x: number; y: number; vx: number; vy: number; a: number; id: number; kind: ShipKind; team: Team; name: string; by: number; group?: string }
   | { t: 'lock'; id: number }
   | { t: 'mis'; id: number; tg: number }
