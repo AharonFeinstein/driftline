@@ -70,14 +70,28 @@ PARTS = {
 EDITS = {
     'fighter': ('fighter-v1', 'Edit the attached game sprite. Keep the ship EXACTLY the same: same shape, size, position, '
                 'colours, chrome style, nose pointing right, same flat magenta background. Only add two slim, clearly visible '
-                'gun cannon barrels, one on each side at the wing roots next to the fuselage, running parallel to the '
-                'fuselage and pointing forward to the right, their muzzles ending about level with the front of the canopy. '
-                'Dark gunmetal barrels with a small amber ring at each muzzle.'),
+                'gun cannons, one on each side at the wing roots next to the fuselage, pointing forward to the right. '
+                'They are SHORT: they stick out only a little beyond the wing root leading edge, and their muzzles end '
+                'well BEHIND the canopy, far back from the nose. Dark gunmetal with a small amber ring at each muzzle.'),
 }
+
+# Battle-damaged hulls: an edit of the intact render. `process` gives them the intact silhouette and crop,
+# so the game can show damage through holes and scorch marks exactly in place (render/scene.ts drawDamage).
+DAMAGED = ['destroyer', 'carrier', 'freighter-0', 'freighter-1', 'freighter-2', 'station']
+DMG = ('Edit the attached game sprite: show the SAME ship heavily battle-damaged. Keep the silhouette, size, '
+       'position and orientation EXACTLY identical, every outer edge in the same place, and keep the flat magenta '
+       'background. Inside the hull outline only: blasted and missing armour plates, torn holes showing dark '
+       'interior decks and twisted girders, black soot and scorch burns, a few holes with molten glowing orange '
+       'edges, scratched bare metal. Spread the damage over the whole hull. Same polished chrome render style, '
+       'not hand painted.')
 
 
 def gen(name: str) -> str:
-    if name in EDITS:
+    if name.endswith('-dmg'):
+        base = name[:-4]
+        _, _, _, aspect, size, _ = SPECS[base]
+        img, mime, prompt = open(os.path.join(RAW, base + '.png'), 'rb').read(), 'image/png', DMG
+    elif name in EDITS:
         ref, prompt = EDITS[name]
         img, mime, aspect, size = open(os.path.join(RAW, ref + '.png'), 'rb').read(), 'image/png', '4:3', '1K'
     elif name in PARTS:
@@ -110,8 +124,41 @@ def gen(name: str) -> str:
         return f'{name}: error {e} {getattr(e, "read", lambda: b"")()[:300]!r}'
 
 
+def key(src):
+    """Magenta background -> alpha, with the fringe despilled."""
+    from PIL import Image
+    w, h = src.size
+    px = src.load()
+    out = Image.new('RGBA', (w, h))
+    op = out.load()
+    for y in range(h):
+        for x in range(w):
+            r, g, b = px[x, y]
+            m = min(r, b) - g
+            a = 255 if m < 60 else 0 if m > 150 else int(255 * (150 - m) / 90)
+            if 0 < a < 255:
+                r, b = r - m * (255 - a) // 255, b - m * (255 - a) // 255
+            op[x, y] = (r, g, b, a)
+    return out
+
+
 def process(name: str) -> str:
     from PIL import Image
+    if name.endswith('-dmg'):
+        base = name[:-4]
+        intact = key(Image.open(os.path.join(RAW, base + '.png')).convert('RGB'))
+        dmg = Image.open(os.path.join(RAW, name + '.png')).convert('RGB').resize(intact.size, Image.LANCZOS)
+        # magenta Gemini left inside the hull (see-through holes) becomes dark interior
+        dk = key(dmg)
+        dark = Image.new('RGBA', dmg.size, (9, 7, 9, 255))
+        dmg = Image.alpha_composite(dark, dk)
+        dmg.putalpha(intact.getchannel('A'))  # the intact silhouette, so it lines up exactly
+        out = dmg.crop(intact.getbbox())
+        ow = SPECS[base][5]
+        out = out.resize((ow, max(1, round(out.height * ow / out.width))), Image.LANCZOS)
+        path = os.path.join(OUT, name + '.webp')
+        out.save(path, 'WEBP', quality=80, method=6)
+        return f'{name}: {out.width}x{out.height} {os.path.getsize(path) // 1024} KB'
     src = Image.open(os.path.join(RAW, name + '.png')).convert('RGB')
     w, h = src.size
     px = src.load()
@@ -148,7 +195,7 @@ def process(name: str) -> str:
 
 
 if __name__ == '__main__':
-    cmd, names = sys.argv[1], sys.argv[2:] or list(SPECS) + list(PARTS)
+    cmd, names = sys.argv[1], sys.argv[2:] or list(SPECS) + list(PARTS) + [n + '-dmg' for n in DAMAGED]
     if cmd == 'gen':
         with cf.ThreadPoolExecutor(5) as ex:
             for r in ex.map(gen, names): print(r, flush=True)

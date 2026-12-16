@@ -3,7 +3,7 @@ import { TAU } from '../sim/math';
 import { SHIPS } from '../sim/tuning';
 import type { Ship, SimEvent, World } from '../sim/types';
 import { addBreach, addScar, liveryOf, SHIP_ART_SCALE } from './scene';
-import { shipSprite } from './shipArt';
+import { damageSprite, shipSprite } from './shipArt';
 import { blob, chunk, shatter, type Fragment } from './wreck';
 import { C, drawGlow } from './draw';
 import { toScreen, type View } from './view';
@@ -69,7 +69,8 @@ export class Fx {
   /** A ship breaks apart: its sprite in jagged burning pieces. */
   private breakUp(s: { kind: Ship['kind']; team: number; id: number }, x: number, y: number, a: number, vx: number, vy: number, pid: number): void {
     const k = SHIPS[s.kind], big = k.len !== undefined;
-    const sp = shipSprite(s.kind, liveryOf(s, pid), s.id), sc = big ? 1 : SHIP_ART_SCALE;
+    // a dying ship breaks up from its battle-damaged art when it has some
+    const sp = damageSprite(s.kind, s.id) ?? shipSprite(s.kind, liveryOf(s, pid), s.id), sc = big ? 1 : SHIP_ART_SCALE;
     for (const f of shatter(sp, big ? 7 : 4 + Math.floor(Math.random() * 2))) {
       this.fling(f, sc, x, y, a, vx, vy, big ? 22 : 150, big ? 9 + Math.random() * 4 : 1.6 + Math.random() * 1.4, big ? 6 : 10);
     }

@@ -377,3 +377,12 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   old render kept as `fighter-v1.png`) to add two wing-root cannons; their muzzles measured at (35, +-7) m
   -> `GUN_PORTS.fighter` in tuning.ts, used by step.ts (other kinds unchanged, so AI fire is the same). The
   muzzle flash now moves with the ship so it stays on the barrel tip at speed. Test in weapons.test.ts.
+- **Shorter gun barrels** (owner: "the players gun ports come out too much, they are almost in line with the
+  nose"): Heron re-edited with short wing-root cannons ending well behind the canopy (old renders kept as
+  `fighter-v1/v2.png`); muzzles measured at (16, +-14) m -> `GUN_PORTS.fighter`.
+- **Gemini damaged hulls**: `<name>-dmg.webp` for destroyer, carrier, 3 haulers, station (`DAMAGED` in
+  sprites.py: an edit of the intact render; `process` forces the intact silhouette/crop so it lines up, and
+  magenta left in holes becomes dark interior). scene.ts `woundLayer()` shows the damaged art through soft
+  seeded blotches (more as hull drops) and every breach, cached per ship until the wounds change; breaches
+  keep only a cooling rim. Break-up slabs (fx.ts) cut from the damaged art. Fighters keep the code damage.
+- Artifact republishing stopped (owner, 2026-12-16): push to Pages only.

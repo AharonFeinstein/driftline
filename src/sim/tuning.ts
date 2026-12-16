@@ -125,7 +125,7 @@ export const GUN = { speed: 950, life: 0.9, cost: 3 };
  * Matched to the barrels on the ship's sprite (render/sprites; measured from the raw render). Kinds not
  * listed fire from (10, +-5) x their size (r / 15).
  */
-export const GUN_PORTS: Partial<Record<ShipKind, [number, number]>> = { fighter: [35, 7] };
+export const GUN_PORTS: Partial<Record<ShipKind, [number, number]>> = { fighter: [16, 14] };
 /** Gimballed guns (phones): how far off the nose bolts may angle to meet the target (rad). */
 export const GIMBAL = { cone: 0.32 };
 /**

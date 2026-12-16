@@ -4,7 +4,7 @@ import { BAY, BEAM, SHIPS } from '../sim/tuning';
 import { isCapital, subPos } from '../sim/targets';
 import type { Planet, Ship, World } from '../sim/types';
 import { C, drawGlow, txt } from './draw';
-import { artEngines, shipSprite, type Livery } from './shipArt';
+import { artEngines, damageSprite, shipSprite, type Livery, type Sprite } from './shipArt';
 import { toScreen, type View } from './view';
 import { drawParts } from './parts';
 import { maxHull } from '../sim/world';
@@ -446,10 +446,63 @@ export function drawGate(v: View, gate: [number, number] | undefined): void {
 }
 
 /** Scorch marks and fires on a capital hull, more of them the more it's hurt. Positions are fixed per ship. */
+/** Per ship: the damaged hull art cut to its current wounds, rebuilt only when they change. */
+const wounds = new Map<number, { key: string; img: HTMLCanvasElement }>();
+/** Damage-mask resolution relative to the hull sprite (it is soft, so half is plenty). */
+const WOUND_RES = 0.5;
+
+/**
+ * The damaged hull sprite seen through the ship's wounds: soft blotches that spread as the hull drops (the
+ * same seeded spots the procedural damage uses) and every breach where plating tore away.
+ */
+function woundLayer(s: Ship, dmg: Sprite, n: number, len: number, wid: number): HTMLCanvasElement | undefined {
+  const holes = (scars.get(s.id) ?? []).filter((sc) => sc.hole);
+  if (!n && !holes.length) return undefined;
+  const key = `${n}:${holes.length}`, old = wounds.get(s.id);
+  if (old?.key === key) return old.img;
+  const W = Math.ceil(dmg.img.width * WOUND_RES), H = Math.ceil(dmg.img.height * WOUND_RES);
+  const img = old?.img ?? document.createElement('canvas');
+  img.width = W; img.height = H;
+  const c = img.getContext('2d')!;
+  c.setTransform(W / (dmg.ex * 2), 0, 0, H / (dmg.ey * 2), W / 2, H / 2); // ship units, origin at the centre
+  for (let i = 0; i < n; i++) {
+    const hx = (hash(s.id, i, 1) - 0.5) * len * 0.8, hy = (hash(i, s.id, 2) - 0.5) * wid * 0.7, r = wid * (0.08 + hash(s.id, i, 3) * 0.12) * 1.6;
+    const g = c.createRadialGradient(hx, hy, 0, hx, hy, r);
+    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,.85)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(hx, hy, r, 0, TAU); c.fill();
+  }
+  c.fillStyle = '#000';
+  for (const h of holes) {
+    c.beginPath(); h.hole!.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath();
+    c.fill();
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = 'source-in';
+  c.drawImage(dmg.img, 0, 0, W, H);
+  c.globalCompositeOperation = 'source-over';
+  wounds.set(s.id, { key, img });
+  return img;
+}
+
 function drawDamage(ctx: CanvasRenderingContext2D, s: Ship, len: number, wid: number): void {
   const hurt = 1 - s.hull / maxHull(s);
   const n = Math.floor(hurt * 14);
   const now = performance.now();
+  // generated damage art: show it through the wounds, then only the fires on top
+  const dmg = damageSprite(s.kind, s.id);
+  if (dmg) {
+    const layer = woundLayer(s, dmg, n, len, wid);
+    if (layer) ctx.drawImage(layer, -dmg.ex, -dmg.ey, dmg.ex * 2, dmg.ey * 2);
+    if (hurt > 0.5) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < n; i += 3) {
+        const hx = (hash(s.id, i, 1) - 0.5) * len * 0.8, hy = (hash(i, s.id, 2) - 0.5) * wid * 0.7, r = wid * (0.08 + hash(s.id, i, 3) * 0.12);
+        drawGlow(ctx, '#ff7a30', hx, hy, r * (0.4 + 0.2 * Math.sin(now / 90 + i)), 0.55);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    return;
+  }
   for (let i = 0; i < n; i++) {
     const hx = (hash(s.id, i, 1) - 0.5) * len * 0.8, hy = (hash(i, s.id, 2) - 0.5) * wid * 0.7, r = wid * (0.08 + hash(s.id, i, 3) * 0.12);
     const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r);
@@ -495,11 +548,12 @@ export function addBreach(s: Ship, hole: [number, number][]): void {
 }
 
 /** Forget scars (new game). */
-export function clearScars(): void { scars.clear(); }
+export function clearScars(): void { scars.clear(); wounds.clear(); }
 
 function drawScars(ctx: CanvasRenderingContext2D, s: Ship): void {
   const list = scars.get(s.id);
   if (!list) return;
+  const art = !!damageSprite(s.kind, s.id);
   const now = performance.now();
   for (const sc of list) {
     if (sc.hole) {
@@ -507,6 +561,12 @@ function drawScars(ctx: CanvasRenderingContext2D, s: Ship): void {
       ctx.beginPath();
       sc.hole.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.closePath();
+      if (art) {
+        // the damaged hull art shows through (drawDamage); just the cooling rim and its glow
+        ctx.strokeStyle = `rgba(255,${90 + heat * 70},40,${heat * 0.75})`; ctx.lineWidth = 2; ctx.stroke();
+        if (heat > 0) { ctx.globalCompositeOperation = 'lighter'; drawGlow(ctx, '#ff7a30', sc.x, sc.y, 30, heat * 0.7); ctx.globalCompositeOperation = 'source-over'; }
+        continue;
+      }
       ctx.fillStyle = '#07060a';
       ctx.fill();
       ctx.strokeStyle = `rgba(255,${90 + heat * 70},40,${0.25 + heat * 0.5})`;

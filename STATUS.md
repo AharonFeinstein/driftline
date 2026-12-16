@@ -3,14 +3,13 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (phone camera ~30% closer; Gemini chrome sprites; carrier runway landing)_
+_Last updated: 2026-12-16 (Gemini damaged hulls; Heron gun ports; phone camera closer; carrier runway)_
 
 ## Where the game is
 
 Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening Post) / Skirmish, plus a
-narrated intro played as live engine scenes. Published as a public claude.ai artifact (slug
-`a418fb71-ad09-4734-9cd0-17778ce8aaac`, publish `dist-single/index.html` as `index.html`, `shared_live: public`) and as an
-installable web app on GitHub Pages.
+narrated intro played as live engine scenes. Published as an installable web app on GitHub Pages. The claude.ai artifact
+(slug `a418fb71-...`) is no longer updated (owner, 2026-12-16), whatever the post-push hook says.
 
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
   (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
@@ -25,7 +24,9 @@ installable web app on GitHub Pages.
 - **Missions**: data in `src/game/missions/`; story outcomes carry between missions (`driftline-story`).
 - **Ship art**: generated sprites (`src/render/sprites/*.webp`, `scripts/sprites.py`: Gemini from concept sheets
   in `shots/concepts/`, magenta keyed); 2 Kite and 3 hauler variants by ship id; painter is the fallback.
-  Subsystems too (`part-*.webp`: turrets per side, beam, dome, mast, engines); damage/wreck/glow stay code.
+  Subsystems too (`part-*.webp`). Capitals/haulers have Gemini damaged hulls (`*-dmg.webp`) shown through
+  wounds and breaches and used for break-up slabs; fighters' damage, glow and fire stay code. Heron fires from
+  its two wing-root barrels (`GUN_PORTS`).
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
 - **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler).
 

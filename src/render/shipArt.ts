@@ -98,6 +98,20 @@ function extents(path: string): [number, number] {
   return [ex, ey];
 }
 
+/**
+ * The battle-damaged version of a ship's hull sprite (render/sprites/<name>-dmg.webp: same silhouette and
+ * frame as the intact one), if it has one. scene.ts shows it through hits and breaches; wrecks use it.
+ */
+export function damageSprite(kind: ShipKind, id = 0): Sprite | undefined {
+  const name = artName(kind, id), im = art.get(name + '-dmg');
+  if (!im) return undefined;
+  const key = 'art:' + name + '-dmg', hit = cache.get(key);
+  if (hit) return hit;
+  const sp = imageSprite(kind, name, im);
+  cache.set(key, sp);
+  return sp;
+}
+
 /** The hull sprite for a ship: its generated art (variant picked by `id`), else the painted one. */
 export function shipSprite(kind: ShipKind, livery: Livery, id = 0): Sprite {
   const name = artName(kind, id), im = art.get(name);
