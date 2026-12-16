@@ -2,10 +2,9 @@
 import './style.css';
 import { type Game, type Mode, missionDef, newGame, player, say, tickGame } from './game/campaign';
 import { hostileTargets, isCapital, targetOf } from './sim/targets';
-import { aimSteered, buildCommand, handFlying, inputMode, type Scheme } from './input/command';
-import { autopilot, orderAt, type Order } from './input/autopilot';
+import { aimSteered, buildCommand, inputMode, type Scheme } from './input/command';
 import { ASSIST, assist, newAssist } from './input/assist';
-import { attachKeyboard, attachPointer, attachSticks, attachTouch, clicks, keys, pad, pollGamepad, ptr, STICK_R, touch } from './input/devices';
+import { attachKeyboard, attachPointer, attachSticks, attachTouch, keys, pad, pollGamepad, ptr, STICK_R, touch } from './input/devices';
 import { lead } from './sim/math';
 import { predictPath } from './sim/flight';
 import { STEP } from './sim/step';
@@ -13,10 +12,10 @@ import { hitCapital } from './sim/capital';
 import type { Command, Loadout, Ship, SimEvent } from './sim/types';
 import { Fx } from './render/fx';
 import { notePartHits } from './render/parts';
-import { beamThreat, drawCrosshair, drawHUD, drawMarkers, drawOrder, jumpGate } from './render/hud';
+import { beamThreat, drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
 import { clearScars, drawBays, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette, showLabels } from './render/scene';
-import { CAPITAL_FRAME, createView, toScreen, toWorld, updateCamera } from './render/view';
-import { DEFAULT_LOADOUT, GUNS, MISSILES, SHIPS, UNLOCKS } from './sim/tuning';
+import { CAPITAL_FRAME, createView, toScreen, updateCamera } from './render/view';
+import { DEFAULT_LOADOUT, DODGE, GUNS, MISSILES, SHIPS, UNLOCKS } from './sim/tuning';
 import { Sound } from './audio/sound';
 import { VOICED } from './audio/voiceKey';
 import { type Brief, type LoadoutPick, Overlay, type TrainingReport } from './ui/overlay';
@@ -91,7 +90,6 @@ function launch(mode: Mode, id = missionId): void {
   fx.reset();
   clearScars();
   overShown = false;
-  order = undefined;
   view.cam.init = false;
   resume();
 }
@@ -190,17 +188,14 @@ function action(code: string): void {
   }
   if (code === 'KeyM') { sound.muted = !sound.muted; say(game, 'System', sound.muted ? 'Sound off.' : 'Sound on.'); return; }
   if (code === 'KeyN') {
-    scheme = scheme === 'simple' ? 'classic' : scheme === 'classic' ? 'command' : 'simple';
-    order = undefined;
-    say(game, 'System', scheme === 'simple' ? 'Simple controls: mouse aims, W forward, A and D strafe.'
-      : scheme === 'classic' ? 'Classic controls: W thrust, A and D turn, Q and E strafe.'
-      : 'Click to command: click a spot, an enemy or a friendly. Space guns, F missile, W A S D to fly by hand.');
+    scheme = scheme === 'simple' ? 'classic' : 'simple';
+    say(game, 'System', scheme === 'simple' ? 'Simple controls: mouse aims, W forward, A and D strafe.' : 'Classic controls: W thrust, A and D turn, Q and E strafe.');
     return;
   }
   const p = player(game);
   if (!running || !p) return;
   if (code === 'MissileTap') { helper.armed = helper.armed > 0 ? 0 : ASSIST.armFor; return; }
-  if (code === 'Dodge' || (code === 'KeyQ' && scheme !== 'classic') || code === 'ControlLeft' || code === 'ControlRight') { dodgeReq = true; return; }
+  if (code === 'Dodge' || (code === 'KeyQ' && scheme === 'simple') || code === 'ControlLeft' || code === 'ControlRight') { dodgeReq = true; return; }
   switch (code) {
     case 'KeyT': {
       const ids = hostileTargets(game.world, p);
@@ -223,20 +218,19 @@ function action(code: string): void {
 attachKeyboard(action, () => { if (overlay.open) { overlay.confirm(); return true; } return false; });
 attachPointer(view.cv, action);
 attachTouch(el('pad'), action);
-// touch: a quick tap anywhere gives your ship an order (fly there / attack / escort)
-attachSticks(view.cv, (x, y) => command(x, y));
-
-/** Click-to-command (owner): the autopilot's current order, and a ping where it was given. */
-let order: Order | undefined;
-let ping: { x: number; y: number; t: number } | undefined;
-function command(sx: number, sy: number): void {
+// touch: a quick tap on the right half targets the enemy (or capital part) nearest the tap
+attachSticks(view.cv, (x, y) => {
   const p = player(game);
   if (!running || !p) return;
-  const [x, y] = toWorld(view, sx, sy);
-  order = orderAt(game.world, p, x, y, 60 / view.cam.z);
-  ping = { x, y, t: performance.now() };
-  if (order.k === 'attack') { pending.tgt = order.id; }
-}
+  let best: number | undefined, bd = 70;
+  for (const id of hostileTargets(game.world, p)) {
+    const t = targetOf(game.world, id);
+    if (!t) continue;
+    const [sx, sy] = toScreen(view, t.x, t.y), d = Math.hypot(sx - x, sy - y);
+    if (d < bd) { bd = d; best = id; }
+  }
+  if (best !== undefined) pending.tgt = best;
+});
 
 /** Phone vibration on hits and kills (Android; iOS ignores it). */
 let lastBuzz = 0;
@@ -312,6 +306,12 @@ function contextButtons(): void {
   el('bFlare').classList.toggle('hide', !inbound && h?.ctl !== 'flare');
   el('bDodge').classList.toggle('pulse', !!p && beamThreat(game, p) > 0);
   document.querySelector('#pad .mis')?.classList.toggle('armed', helper.armed > 0);
+  // counts and readiness live on the buttons (the phone HUD has no status panel)
+  if (p) {
+    setCount('bMis', 'Missile', p.mis);
+    setCount('bFlare', 'Flare', p.cms);
+    el('bDodge').classList.toggle('cd', (p.dcd ?? 0) > 0 || p.ab < DODGE.cost);
+  }
   // the Wing button names the order the wingmen are following
   const wm = w.ships.find((s) => s.ai && s.team === 0 && !s.dead && !SHIPS[s.kind].len)?.mode;
   const label = WING_LABEL[wm ?? ''] ?? '';
@@ -319,8 +319,13 @@ function contextButtons(): void {
   if (bw.dataset.cur !== label) { bw.dataset.cur = label; bw.innerHTML = label ? `Wing<br><small>${label}</small>` : 'Wing'; }
   for (const o of document.querySelectorAll<HTMLElement>('#wing button')) o.classList.toggle('cur', o.dataset.o === wm);
 }
+function setCount(id: string, name: string, n: number): void {
+  const b = el(id), v = String(n);
+  if (b.dataset.n !== v) { b.dataset.n = v; b.innerHTML = `${name}<br><small>${v}</small>`; }
+}
 const WING_LABEL: Record<string, string> = { auto: 'Auto', attack: 'Attack', form: 'Form', disable: 'Engines', turrets: 'Turrets' };
 
+let stickUsed = false;
 /** The thumbsticks: where each thumb landed and how far it has pushed; faint hints when not held. */
 function drawSticks(): void {
   if (!view.touch || !started || game.over) return;
@@ -328,6 +333,8 @@ function drawSticks(): void {
   const h = tutorialHint(), lit = !!h && STICK_HINTS.has(h.ctl);
   const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180);
   const one = (st: typeof touch.mv, hx: number, hy: number, label: string) => {
+    if (st) stickUsed = true;
+    else if (stickUsed && !lit) return; // after the first touch the resting ring just clutters the view
     const ox = st ? st.ox : hx, oy = st ? st.oy : hy;
     ctx.strokeStyle = lit ? `rgba(255,190,90,${0.4 + 0.5 * pulse})` : st ? 'rgba(216,230,240,.35)' : 'rgba(216,230,240,.12)';
     ctx.lineWidth = 2;
@@ -361,18 +368,8 @@ function strafeAim(p: Ship): number | undefined {
 
 function tick(): void {
   const p = player(game);
-  // mouse clicks in click-to-command: left gives an order, right hands control back
-  for (const c of clicks.splice(0)) if (scheme === 'command' && running) { if (c.b === 0) command(c.x, c.y); else order = undefined; }
-  if (order && (!p || handFlying())) order = undefined;
-  let base = p ? buildCommand(p, toScreen(view, p.x, p.y), scheme, dodgeReq, order ? undefined : strafeAim(p)) : {};
-  if (p && order) {
-    const r = autopilot(game.world, p, order);
-    order = r.order;
-    // the autopilot flies and shoots guns; missiles, flares, dodge, boost and extra trigger stay yours
-    base = { ...base, thrust: r.cmd.thrust, strafe: r.cmd.strafe, turn: r.cmd.turn, ab: base.ab || r.cmd.ab, fire: base.fire || r.cmd.fire, tgt: r.cmd.tgt !== p.tgt ? r.cmd.tgt : undefined };
-  }
-  const cmd: Command = { ...base, ...pending };
-  if (pending.tgt !== undefined) helper.manual = pending.tgt; // tapped or "Next target": keep it
+  const cmd: Command = p ? { ...buildCommand(p, toScreen(view, p.x, p.y), scheme, dodgeReq, strafeAim(p)), ...pending } : {};
+  if (pending.tgt !== undefined) helper.manual = pending.tgt; // tapped or the Target button: keep it
   if (p && touch.active && !pad.active) {
     const heading = Math.hypot(touch.mx, touch.my) > 0.35 ? Math.atan2(touch.my, touch.mx) : p.a;
     assist(helper, game.world, p, cmd, heading, STEP);
@@ -478,7 +475,6 @@ function render(now: number, dt: number): void {
   drawSticks();
   contextButtons();
   const aimOn = running && scheme === 'simple' && ptr.on && !pad.active;
-  if (running && p) drawOrder(view, w, p, order, ping);
   view.cv.classList.toggle('aim', aimOn);
   if (aimOn) drawCrosshair(view.ctx, ptr.x, ptr.y);
 }
@@ -528,8 +524,6 @@ if (new URLSearchParams(location.search).has('shot')) {
       render(performance.now(), 0);
     },
     draw: () => render(performance.now(), 0),
-    /** give the player an order at world (x, y), as a click there would */
-    order(x: number, y: number) { render(performance.now(), 0); const [sx, sy] = toScreen(view, x, y); running = true; command(sx, sy); render(performance.now(), 0); },
     /** move the player (screenshots of a specific spot) */
     place(x: number, y: number, a = 0) { const p = player(game); if (p) { p.x = x; p.y = y; p.a = a; p.vx = p.vy = 0; } },
     skirmish() { game = newGame('skirmish', 42); },

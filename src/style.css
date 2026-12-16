@@ -41,22 +41,24 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .note { font-size: 13px; color: var(--ink2); }
 .big { font: 600 40px/1 "Chakra Petch", sans-serif; color: var(--ink); }
 #pad { display: none; position: fixed; inset: 0; pointer-events: none; }
-#pad button { pointer-events: auto; border-radius: 50%; border: 1px solid rgba(216, 230, 240, .28); background: rgba(20, 30, 48, .5); color: var(--ink); font: 600 11px/1.1 "Chakra Petch", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#pad button { pointer-events: auto; border-radius: 50%; border: 1px solid rgba(216, 230, 240, .2); background: rgba(20, 30, 48, .28); color: var(--ink); font: 600 11px/1.1 "Chakra Petch", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #pad button.on { background: rgba(216, 230, 240, .32); }
 /* right thumb: two big buttons (Guns, Missile) in the corner, small ones in an arc above them */
-#pad .acts { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-#pad .acts .small { display: flex; gap: 7px; }
-#pad .acts .small button { width: 48px; height: 48px; font-size: 10px; }
-#pad .acts .big { display: flex; gap: 14px; align-items: flex-end; }
-#pad .acts .big button { width: 84px; height: 84px; font-size: 14px; }
-#pad .acts .big button.fire { width: 104px; height: 104px; background: rgba(63, 224, 192, .22); border-color: var(--fr); }
-#pad .acts .big button.mis { background: rgba(255, 170, 80, .16); border-color: rgba(255, 190, 120, .7); }
+#pad .acts { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+#pad .acts .small { display: flex; gap: 6px; }
+#pad .acts .small button { width: 42px; height: 42px; font-size: 10px; color: rgba(216, 230, 240, .8); }
+#pad button small { font-size: 10px; opacity: .75; }
+#pad button.cd { opacity: .4; }
+#pad .acts .big { display: flex; gap: 12px; align-items: flex-end; }
+#pad .acts .big button { width: 70px; height: 70px; font-size: 13px; }
+#pad .acts .big button.fire { width: 88px; height: 88px; background: rgba(63, 224, 192, .14); border-color: var(--fr); }
+#pad .acts .big button.mis { background: rgba(255, 170, 80, .1); border-color: rgba(255, 190, 120, .7); }
 #pad .top { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
 /* portrait: pause goes top-left, beside the status strip */
 @media (orientation: portrait) { #pad .top { left: max(10px, env(safe-area-inset-left)); transform: none; } }
-#pad .top button.sm { width: auto; min-width: 40px; height: 30px; padding: 0 10px; border-radius: 15px; }
+#pad .top button.sm { width: auto; min-width: 36px; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 10px; }
 /* wing orders: a 2x2 panel of big buttons above the thumb cluster; slide from Wing and release, or tap */
-#pad .menu { display: none; position: absolute; right: calc(max(12px, env(safe-area-inset-right)) + 250px); bottom: max(12px, env(safe-area-inset-bottom)); width: min(320px, calc(100vw - 24px)); grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border-radius: 14px; background: rgba(6, 12, 22, .82); border: 1px solid rgba(63, 224, 192, .35); }
+#pad .menu { display: none; position: absolute; right: calc(max(10px, env(safe-area-inset-right)) + 216px); bottom: max(12px, env(safe-area-inset-bottom)); width: min(320px, calc(100vw - 24px)); grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; border-radius: 14px; background: rgba(6, 12, 22, .82); border: 1px solid rgba(63, 224, 192, .35); }
 #pad .menu.open { display: grid; }
 #pad .menu p { grid-column: 1 / -1; margin: 0 0 2px; font: 600 11px "Chakra Petch", sans-serif; color: var(--ink2); text-align: center; }
 #pad .menu button { border-radius: 10px; height: 62px; padding: 0 12px; font-size: 11px; text-align: left; color: var(--ink2); background: rgba(20, 34, 54, .9); display: flex; flex-direction: column; justify-content: center; }

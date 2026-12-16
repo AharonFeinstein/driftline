@@ -5,8 +5,7 @@ import { isCapital, targetOf, type Target } from '../sim/targets';
 import { cl, dist, lead, TAU } from '../sim/math';
 import { BEAM, DODGE, SHIPS } from '../sim/tuning';
 import { maxHull } from '../sim/world';
-import type { Ship, World } from '../sim/types';
-import { AUTO, orderLabel, orderTarget, type Order } from '../input/autopilot';
+import type { Ship } from '../sim/types';
 import { bar, C, panel, txt, wrapText } from './draw';
 import { deviceOf, prompt, type Device } from '../ui/prompts';
 import { toScreen, type View } from './view';
@@ -270,66 +269,60 @@ function drawRadar(ctx: CanvasRenderingContext2D, g: Game, p: Ship, rx: number, 
 }
 
 /**
- * Phone HUD: thin and out of the way of both thumbs. Comms (2 lines) top left, status strip top centre
- * (under the pause button), radar and a one-line objective top right, a short target card under it.
+ * Phone HUD (owner: "cleaner on mobile, more visible play area"): no boxes, small and in the corners.
+ * Top left: the newest comms line on a faint scrim. Top centre: hull and shield as two thin bars under
+ * the pause button. Top right: a small radar, the objective in one line under it, then the target.
+ * Missile / flare counts and dodge readiness live on their buttons (main.ts contextButtons).
  */
 function drawCompact(v: View, g: Game, p: Ship, dev: Device): void {
   const ctx = v.ctx, w = g.world, W = v.W, H = v.H, k = SHIPS[p.kind];
-  const tall = H > W; // portrait: status + objective beside the radar, comms full width under them
-  const R = 40, rx = W - 12 - R, ry = 12 + R;
-  // layout
-  const sw = tall ? Math.min(220, rx - R - 10 - 62) : 190, sx = tall ? 62 : W / 2 - sw / 2, sy = tall ? 10 : 46;
-  const ow = tall ? rx - R - 10 - 10 : 170, ox = tall ? 10 : rx - R - 10 - ow, oy = tall ? 66 : 12;
-  const cx0 = 10, cw = tall ? W - 20 : Math.min(340, W * 0.36);
-  // objective (measured first: in portrait comms go under it)
-  const def = missionDef(g), m = g.mission;
-  const obj = def && m ? def.objectives.find((o) => o.kind === 'primary' && m.objectives[o.id] !== 'done') ?? def.objectives.find((o) => m.objectives[o.id] === 'open') : undefined;
-  const head = obj ? obj.text : def ? def.title : `Wave ${g.wave}`;
-  const ol = wrapText(ctx, head, ow - 16, 11).slice(0, 2);
-  const oh = 14 + ol.length * 14;
-  const cy0 = tall ? Math.max(oy + oh, ry + R) + 8 : 10;
-  // comms
-  const msgs = g.comms.filter((m) => w.t >= m.t && w.t - m.t < COMMS_SECONDS).slice(-2);
-  let commsBottom = cy0;
-  if (msgs.length) {
-    const lines = msgs.map((m) => ({ m, l: wrapText(ctx, prompt(m.text, dev), cw - 18, 12).slice(0, tall ? 4 : 3) }));
-    const h = lines.reduce((a, o) => a + 15 + o.l.length * 15, 0) + 8;
-    panel(ctx, cx0, cy0, cw, h);
-    commsBottom = cy0 + h;
-    let cy = cy0 + 10;
-    for (const { m, l } of lines) {
-      const col = m.who === CONTROL ? C.control : m.who === 'Warning' ? C.mg : m.who === 'System' ? C.ink2 : C.fr;
-      txt(ctx, m.who, cx0 + 9, cy + 6, col, 11);
-      cy += 15;
-      for (const s of l) { txt(ctx, s, cx0 + 9, cy + 6, C.ink, 12, 'left', 500); cy += 15; }
-    }
+  const R = 32, rx = W - 12 - R, ry = 10 + R;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.9)';
+  ctx.shadowBlur = 4;
+  // comms: the newest line only, fading out
+  const m = g.comms.filter((m) => w.t >= m.t && w.t - m.t < COMMS_SECONDS).at(-1);
+  if (m) {
+    const cw = Math.min(300, W * 0.34), l = wrapText(ctx, prompt(m.text, dev), cw - 16, 12).slice(0, 3);
+    const h = 26 + l.length * 15, fade = Math.min(1, (COMMS_SECONDS - (w.t - m.t)) / 1.5);
+    ctx.globalAlpha = fade;
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(4,8,16,.42)';
+    ctx.beginPath(); ctx.roundRect(8, 8, cw, h, 8); ctx.fill();
+    ctx.shadowBlur = 4;
+    const col = m.who === CONTROL ? C.control : m.who === 'Warning' ? C.mg : m.who === 'System' ? C.ink2 : C.fr;
+    txt(ctx, m.who, 16, 22, col, 10);
+    l.forEach((s, i) => txt(ctx, s, 16, 38 + i * 15, C.ink, 12, 'left', 500));
+    ctx.globalAlpha = 1;
   }
-  // status strip
-  panel(ctx, sx, sy, sw, 50);
-  const thin = (y: number, f: number, col: string, label: string) => {
-    txt(ctx, label, sx + 10, y + 5, C.ink2, 10);
-    ctx.fillStyle = 'rgba(216,230,240,.12)'; ctx.fillRect(sx + 50, y, sw - 60, 5);
-    ctx.fillStyle = col; ctx.fillRect(sx + 50, y, (sw - 60) * Math.max(0, Math.min(1, f)), 5);
+  // hull and shield: two thin bars, no labels (teal / blue; hull turns red when low)
+  const bw = 120, bx = W / 2 - bw / 2, by = 42;
+  const thin = (y: number, f: number, col: string) => {
+    ctx.fillStyle = 'rgba(216,230,240,.14)'; ctx.fillRect(bx, y, bw, 3);
+    ctx.fillStyle = col; ctx.fillRect(bx, y, bw * Math.max(0, Math.min(1, f)), 3);
   };
-  thin(sy + 10, p.hull / k.hull, p.hull < 40 ? C.ho : C.fr, 'Hull');
-  thin(sy + 22, p.shield / k.shield, C.shield, 'Shield');
-  const dcd = p.dcd ?? 0, canDodge = dcd <= 0 && p.ab >= DODGE.cost;
-  txt(ctx, `M ${p.mis}  F ${p.cms}  ${canDodge ? 'Dodge ✓' : 'Dodge …'}`, sx + 10, sy + 42, C.ink2, 10);
-  // radar + objective
+  thin(by, p.hull / k.hull, p.hull < 40 ? C.ho : C.fr);
+  thin(by + 6, p.shield / k.shield, C.shield);
+  // radar, objective under it, then the target
+  ctx.shadowBlur = 0;
   drawRadar(ctx, g, p, rx, ry, R);
-  panel(ctx, ox, oy, ow, oh);
-  ol.forEach((s, i) => txt(ctx, s, ox + 8, oy + 14 + i * 14, C.ink, 11, 'left', 500));
-  // target card
+  ctx.shadowBlur = 4;
+  const def = missionDef(g), ms = g.mission;
+  const obj = def && ms ? def.objectives.find((o) => o.kind === 'primary' && ms.objectives[o.id] !== 'done') ?? def.objectives.find((o) => ms.objectives[o.id] === 'open') : undefined;
+  const head = obj ? obj.text : def ? def.title : `Wave ${g.wave}`;
+  let y = ry + R + 16;
+  for (const s of wrapText(ctx, head, 170, 11).slice(0, 2)) { txt(ctx, s, W - 12, y, C.ink2, 11, 'right', 500); y += 14; }
   const t = targetOf(w, p.tgt);
   if (t) {
-    const s = t.ship, col = t.team ? C.ho : C.fr, ty = tall ? commsBottom + 8 : ry + R + 8, tw = 150, tx = W - 12 - tw;
-    panel(ctx, tx, ty, tw, 40);
-    txt(ctx, t.sub ? `${t.sub.name} · ${s.name}` : s.name, tx + 8, ty + 15, col, 11);
-    txt(ctx, `${Math.round(dist(p, t))} m`, tx + tw - 8, ty + 15, C.ink2, 10, 'right');
+    const s = t.ship, col = t.team ? C.ho : C.fr, tw = 130, tx = W - 12 - tw, ty = y + 6;
+    txt(ctx, t.sub ? `${t.sub.name} · ${s.name}` : s.name, W - 12, ty, col, 11, 'right');
+    txt(ctx, `${Math.round(dist(p, t))} m`, tx, ty + 14, C.ink2, 10);
     const f = t.sub ? t.sub.hp / t.sub.max : s.hull / maxHull(s);
-    ctx.fillStyle = 'rgba(216,230,240,.12)'; ctx.fillRect(tx + 8, ty + 26, tw - 16, 5);
-    ctx.fillStyle = col; ctx.fillRect(tx + 8, ty + 26, (tw - 16) * Math.max(0, f), 5);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(216,230,240,.14)'; ctx.fillRect(tx + 44, ty + 9, tw - 44, 3);
+    ctx.fillStyle = col; ctx.fillRect(tx + 44, ty + 9, (tw - 44) * Math.max(0, f), 3);
   }
+  ctx.restore();
   drawGuides(v, g, p);
   drawWarnings(ctx, g, p, W, H * 0.3, 14);
 }
@@ -415,49 +408,4 @@ export function drawCrosshair(ctx: CanvasRenderingContext2D, x: number, y: numbe
   ctx.stroke();
   ctx.fillStyle = C.fr;
   ctx.fillRect(x - 1, y - 1, 2, 2);
-}
-
-/** Click-to-command: a ping where you clicked, the order's marker, a line from your ship, and a label. */
-export function drawOrder(v: View, w: World, p: Ship, o: Order | undefined, ping?: { x: number; y: number; t: number }): void {
-  const { ctx } = v, z = v.cam.z, now = performance.now();
-  if (ping && now - ping.t < 600) {
-    const u = (now - ping.t) / 600, [x, y] = toScreen(v, ping.x, ping.y);
-    ctx.strokeStyle = `rgba(63,224,192,${0.8 * (1 - u)})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(x, y, 8 + u * 34, 0, TAU); ctx.stroke();
-  }
-  if (!o) return;
-  const t = orderTarget(w, o), enemy = o.k === 'attack';
-  const col = enemy ? C.ho : C.fr;
-  let wx: number, wy: number, r: number;
-  if (t) { wx = t.x; wy = t.y; r = Math.max(14, (t.sub ? t.r : t.r) * z + 8); }
-  else if (o.k === 'move' || o.k === 'hold') { wx = o.x; wy = o.y; r = o.k === 'hold' ? AUTO.holdR * z : 16 + Math.sin(now / 180) * 3; }
-  else return;
-  const [x, y] = toScreen(v, wx, wy), [px, py] = toScreen(v, p.x, p.y);
-  ctx.save();
-  // a faint dashed line from your ship
-  ctx.setLineDash([4, 8]);
-  ctx.lineDashOffset = -now / 40;
-  ctx.strokeStyle = enemy ? 'rgba(255,90,70,.35)' : 'rgba(63,224,192,.35)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
-  ctx.setLineDash(o.k === 'hold' ? [6, 10] : []);
-  ctx.strokeStyle = col;
-  ctx.globalAlpha = o.k === 'hold' ? 0.4 : 0.85;
-  ctx.lineWidth = 2;
-  if (o.k === 'move' || o.k === 'hold') {
-    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
-    ctx.globalAlpha = 0.85;
-    ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x - 3, y); ctx.moveTo(x + 3, y); ctx.lineTo(x + 9, y); ctx.moveTo(x, y - 9); ctx.lineTo(x, y - 3); ctx.moveTo(x, y + 3); ctx.lineTo(x, y + 9); ctx.stroke();
-  } else {
-    // corner brackets round the target
-    const k = r * 0.45;
-    ctx.beginPath();
-    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      ctx.moveTo(x + sx * r, y + sy * (r - k)); ctx.lineTo(x + sx * r, y + sy * r); ctx.lineTo(x + sx * (r - k), y + sy * r);
-    }
-    ctx.stroke();
-  }
-  ctx.restore();
-  txt(ctx, orderLabel(w, o), px, py + (SHIPS[p.kind].r + 34) * z + 14, enemy ? 'rgba(255,140,120,.9)' : 'rgba(120,240,210,.9)', 12, 'center');
 }

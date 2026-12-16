@@ -2,7 +2,7 @@
 
 The living "where are we" file. Update it at the end of every task; replace stale lines, keep it short.
 
-_Last updated: 2026-12-09 (intro + campaign missions Lifeline and Listening Post, branch `capital-ships`)_
+_Last updated: 2026-12-16 (click-to-command removed; cleaner phone HUD, branch `capital-ships`)_
 
 ## Where the game is
 
@@ -220,17 +220,6 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   shield generator mid-deck. Ore Lane idle (invulnerable player, 12 seeds): 10/12 wins.
 - **Flight School legs longer** (owner: "distances not far enough in 1st tutorial"): ~1.4 km, ~1.9 km,
   ~5 km boost leg, ~4 km back to marker 4, ~2.6 km to the bay. Scripted pilot: ~67 s (was ~54 s).
-- **Click / tap to command** (owner picked option 1, the hybrid): `src/input/autopilot.ts`, client-side,
-  only produces Commands. Tap (phone, anywhere: quick taps in the stick zone count too) or left click in the
-  new desktop scheme 'command' (N cycles simple -> classic -> command; there Space = guns, F = missile,
-  right click cancels). Click a spot: fly there, then hold the area (weave, fight fighters within 1.1 km).
-  Click an enemy fighter: circle it at ~420 m and shoot. Click a capital part: attack runs from that part's
-  side of the hull (break off near the part / the hull / after 10 s, swing out 1.5 km, come again).
-  Click a friendly: escort it (sit off its flank, fight what comes within 1.4 km). Dodges a beam lined up
-  on you. Any stick / movement key cancels the order. Missiles, flares, dodge stay manual. Marker, dashed
-  line and a label under your ship (`drawOrder` in hud.ts). Numbers: `AUTO`. Skirmish, 4 seeds: holding
-  the start area survives 45-180 s vs 3-39 s idle, but scores little: it doesn't play the game for you.
-  tests/autopilot.test.ts. Shot hook `--order x,y`. Not tried by hand yet.
 - **Intro and campaign start** (owner: "need some intro story before first mission too"; campaign
   missions 1-2 of the plan):
   - Intro: `src/game/story.ts` (6 narrated panels: the driftlines, Thessaly's driftstone, the Ashen Reach's
@@ -284,6 +273,15 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   time to kill them unchanged. Tried and dropped: bolt-dodging and harder strafing (both made them much
   slower to kill). An idle player in skirmish now dies in ~20 s (was ~50 s). Ore Lane, idle but
   invulnerable player: 7/8 wins (unchanged). Wingmen keep the old numbers.
+- **Click / tap to command removed** (owner: "doesn't work well"): the autopilot (commit 2ba82b9) was
+  reverted. A tap on phones targets the enemy / capital part nearest it again; desktop N toggles simple /
+  classic only.
+- **Cleaner phone HUD** (owner: "UI cleaner on mobile so there is more visible play area"): `drawCompact`
+  in hud.ts has no boxes: only the newest comms line on a faint scrim (fades out), hull/shield as two thin
+  unlabelled bars under the pause button, smaller radar (R 32) with the objective and target as plain
+  text under it. Missile/flare counts are on their buttons; Dodge dims while not ready. Buttons smaller
+  and more see-through (Guns 104 -> 88, Missile 84 -> 70, small 48 -> 42; "Next target" -> "Target").
+  The resting Move ring hides after the stick is first used (unless a tutorial step lights it).
 - **Portrait tried and dropped** (owner: "portrait doesn't work, forget it"): phones are landscape only again
   ("Turn your phone sideways" screen, manifest orientation landscape). The portrait HUD/thumb layout code
   is still there but unused (`tall` in hud.ts drawCompact, portrait media rules in style.css).
