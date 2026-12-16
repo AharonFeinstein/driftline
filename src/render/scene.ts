@@ -4,7 +4,7 @@ import { BAY, BEAM, SHIPS } from '../sim/tuning';
 import { isCapital, subPos } from '../sim/targets';
 import type { Planet, Ship, World } from '../sim/types';
 import { C, drawGlow, txt } from './draw';
-import { hasArt, shipSprite, type Livery } from './shipArt';
+import { artEngines, shipSprite, type Livery } from './shipArt';
 import { toScreen, type View } from './view';
 import { drawParts } from './parts';
 import { maxHull } from '../sim/world';
@@ -337,7 +337,7 @@ function drawCapital(v: View, s: Ship): void {
   ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
   drawDamage(ctx, s, len, wid);
   drawScars(ctx, s);
-  drawParts(ctx, s, enemy, z, hasArt(s.kind, s.id));
+  drawParts(ctx, s, enemy, z, artEngines(s.kind, s.id));
   // the hull shield shimmer while a shield generator stands and the ship is being hit
   if (shieldUp && s.hitT < 0.4) {
     ctx.strokeStyle = `rgba(143,216,255,${(1 - s.hitT / 0.4) * 0.5})`;

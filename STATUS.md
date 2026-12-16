@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (Gemini-generated chrome ship sprites; carrier runway landing)_
+_Last updated: 2026-12-16 (Gemini chrome sprites for hulls and capital subsystems; carrier runway landing)_
 
 ## Where the game is
 
@@ -25,6 +25,7 @@ installable web app on GitHub Pages.
 - **Missions**: data in `src/game/missions/`; story outcomes carry between missions (`driftline-story`).
 - **Ship art**: generated sprites (`src/render/sprites/*.webp`, `scripts/sprites.py`: Gemini from concept sheets
   in `shots/concepts/`, magenta keyed); 2 Kite and 3 hauler variants by ship id; painter is the fallback.
+  Subsystems too (`part-*.webp`: turrets per side, beam, dome, mast, engines); damage/wreck/glow stay code.
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
 - **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler).
 

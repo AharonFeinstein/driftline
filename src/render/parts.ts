@@ -6,6 +6,19 @@
 import { TAU } from '../sim/math';
 import { BEAM } from '../sim/tuning';
 import type { Ship, SimEvent, Subsystem, World } from '../sim/types';
+import { partArt } from './shipArt';
+
+/**
+ * Draw a generated part sprite centred on the part, `h` tall (world units; its round base is the full
+ * height, so h = base diameter). False if the sprite isn't loaded: draw the procedural part instead.
+ */
+function sprite(ctx: CanvasRenderingContext2D, name: string, h: number): number | false {
+  const im = partArt(name);
+  if (!im) return false;
+  const w = (h * im.width) / im.height;
+  ctx.drawImage(im, -w / 2, -h / 2, w, h);
+  return w / 2;
+}
 
 /** deterministic noise per part, so cracks and craters keep their shape frame to frame */
 const hash = (a: number, b: number) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -53,8 +66,23 @@ function mount(ctx: CanvasRenderingContext2D, r: number, P: Pal, lw: number): vo
   for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.84, Math.sin(a) * r * 0.84, r * 0.045, 0, TAU); ctx.fill(); }
 }
 
-function turret(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, P: Pal, lw: number, beam: boolean, heat: number): void {
+function turret(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, P: Pal, lw: number, beam: boolean, heat: number, enemy: boolean): void {
   const r = p.r;
+  // generated sprite: the whole turret turns; the beam's lens still glows at the barrel tip as it charges
+  ctx.save(); ctx.rotate(la);
+  const tip = sprite(ctx, beam ? 'part-beam' : enemy ? 'part-turret-enemy' : 'part-turret-friend', r * 1.9);
+  if (tip !== false) {
+    if (beam && heat > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      const x = tip * 0.96, lr = r * (0.2 + heat * 0.25), lg = ctx.createRadialGradient(x, 0, 0, x, 0, lr * 3);
+      lg.addColorStop(0, `rgba(255,${180 - heat * 120},${150 - heat * 110},${0.5 + heat * 0.5})`); lg.addColorStop(1, 'rgba(255,40,40,0)');
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(x, 0, lr * 3, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.restore();
+    return;
+  }
+  ctx.restore();
   mount(ctx, r * 0.95, P, lw);
   ctx.save();
   ctx.rotate(la);
@@ -93,9 +121,16 @@ function turret(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, P: Pal,
 
 function shieldGen(ctx: CanvasRenderingContext2D, p: Subsystem, P: Pal, lw: number, f: number, now: number): void {
   const r = p.r;
-  mount(ctx, r * 0.98, P, lw);
   const flicker = f < 0.5 ? 0.55 + 0.45 * Math.sin(now / 37 + p.id) * Math.sin(now / 91) : 1;
   const pulse = 0.5 + 0.5 * Math.sin(now / 420 + p.id);
+  if (sprite(ctx, 'part-shieldgen', r * 1.96) !== false) {
+    // a damaged dome flickers dark; the field ring breathes either way
+    if (flicker < 1) { ctx.fillStyle = `rgba(4,10,20,${(1 - flicker) * 0.8})`; ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = `rgba(160,230,255,${(0.25 + 0.35 * pulse) * flicker})`; ctx.lineWidth = lw * 2;
+    ctx.beginPath(); ctx.arc(0, 0, r * (1.0 + 0.08 * pulse), 0, TAU); ctx.stroke();
+    return;
+  }
+  mount(ctx, r * 0.98, P, lw);
   const g = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.05, 0, 0, r * 0.75);
   g.addColorStop(0, `rgba(200,245,255,${0.9 * flicker})`); g.addColorStop(0.45, `rgba(80,170,230,${0.85 * flicker})`); g.addColorStop(1, 'rgba(20,50,90,.95)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, TAU); ctx.fill();
@@ -116,6 +151,7 @@ function shieldGen(ctx: CanvasRenderingContext2D, p: Subsystem, P: Pal, lw: numb
 
 function engines(ctx: CanvasRenderingContext2D, p: Subsystem, P: Pal, lw: number, enemy: boolean): void {
   const r = p.r;
+  if (sprite(ctx, 'part-engines', r * 2.1) !== false) return;
   const g = ctx.createLinearGradient(-r * 0.5, 0, r * 0.5, 0);
   g.addColorStop(0, P.base); g.addColorStop(1, P.base2);
   ctx.fillStyle = g; ctx.fillRect(-r * 0.45, -r * 1.05, r * 0.9, r * 2.1);
@@ -164,9 +200,13 @@ function wear(ctx: CanvasRenderingContext2D, p: Subsystem, f: number, lw: number
 /** Sensor mast: a dish on a mount, sweeping round, with a blinking beacon. */
 function mast(ctx: CanvasRenderingContext2D, p: Subsystem, P: Pal, lw: number, now: number): void {
   const r = p.r;
-  mount(ctx, r * 0.98, P, lw);
   const a = now / 1400 + p.id;
   ctx.save(); ctx.rotate(a);
+  const art = sprite(ctx, 'part-mast', r * 1.96) !== false;
+  ctx.restore();
+  if (!art) mount(ctx, r * 0.98, P, lw);
+  ctx.save(); ctx.rotate(a);
+  if (art) ctx.globalAlpha = 0; // the sprite has its own dish: skip the drawn one (restore() resets alpha)
   // dish: a shallow bowl and its feed arm
   ctx.fillStyle = P.body; ctx.strokeStyle = P.dark; ctx.lineWidth = lw * 1.5;
   ctx.beginPath(); ctx.ellipse(r * 0.1, 0, r * 0.32, r * 0.8, 0, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -219,7 +259,7 @@ export function drawParts(ctx: CanvasRenderingContext2D, s: Ship, enemy: boolean
     if (p.hp <= 0) { wreck(ctx, p, la, lw, now); ctx.restore(); continue; }
     if (p.kind === 'turret' || p.kind === 'beam') {
       const heat = p.kind === 'beam' ? (p.st === 1 ? 1 - p.stT / BEAM.charge : p.st === 2 ? 1 : 0) : 0;
-      turret(ctx, p, la, P, lw, p.kind === 'beam', heat);
+      turret(ctx, p, la, P, lw, p.kind === 'beam', heat, enemy);
     } else if (p.kind === 'shieldgen') shieldGen(ctx, p, P, lw, f, now);
     else if (p.kind === 'mast') mast(ctx, p, P, lw, now);
     else if (!artEngines) engines(ctx, p, P, lw, enemy);

@@ -51,8 +51,13 @@ export const spritesReady: Promise<void> = typeof Image === 'undefined' ? Promis
   })),
 ).then(() => undefined);
 
-/** True once a ship kind's generated sprite is showing (its art includes engines). */
-export const hasArt = (kind: ShipKind, id = 0): boolean => art.has(artName(kind, id));
+/** A generated subsystem sprite (render/parts.ts), once decoded: 'part-turret-enemy', 'part-beam'... */
+export const partArt = (name: string): HTMLImageElement | undefined => art.get(name);
+
+/** Hull sprites that paint their own engine nozzles where the engine subsystems sit. */
+const ART_ENGINES = new Set<ShipKind>(['carrier']);
+/** True when a ship's hull sprite is showing and already shows its engines (parts.ts skips drawing them). */
+export const artEngines = (kind: ShipKind, id = 0): boolean => ART_ENGINES.has(kind) && art.has(artName(kind, id));
 
 const artName = (kind: ShipKind, id: number): string => {
   const n = VARIANTS[kind];

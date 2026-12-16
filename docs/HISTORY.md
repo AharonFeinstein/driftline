@@ -361,3 +361,11 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   Checked with the new `--kill` shot flag (`__driftline.kill`): break-up and torn plates cut the generated
   art like the painted hulls (fx `shatter`/`chunk` only need the sprite canvas). Subsystems (turrets, beam,
   dome, mast, engine boxes) are still drawn by `render/parts.ts`, not generated.
+- **Generated subsystems** (owner: "redo the turrets etc"): `part-*` entries in scripts/sprites.py, each
+  generated with its hull render as style reference: Ashen and Halcyon turrets, beam emitter, shield dome,
+  sensor dish, engine bank (16 KB each or less). `process` pads each image so the round base (tallest
+  stretch) is the centre = pivot. parts.ts draws the sprite at base diameter 1.9-2.1 r, rotating whole
+  turrets/beam/dish; on top the beam's charge glow sits at the barrel tip, a hit dome flickers dark, the
+  field ring breathes, the mast beacon blinks; wear, hit flash and wreck craters are unchanged. The carrier
+  still skips its engine boxes (its hull sprite has nozzles there: `ART_ENGINES`); the destroyer shows the
+  engine bank as its target.

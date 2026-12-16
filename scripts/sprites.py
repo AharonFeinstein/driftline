@@ -1,7 +1,8 @@
 # Ship sprites: generated with Gemini from the concept sheets, keyed and packed for the game.
 #
 #   python scripts/sprites.py gen [name ...]   # Gemini -> shots/sprites-raw/<name>.png (needs GEMINI_API_KEY)
-#   python scripts/sprites.py process          # raw -> src/render/sprites/<name>.webp (alpha, cropped)
+#   python scripts/sprites.py process [name ...]  # raw -> src/render/sprites/<name>.webp (alpha, cropped)
+#   (part-* sprites are the capital subsystems; they use the hull renders as style reference)
 #
 # Needs Pillow (any venv: `python -m venv v && v/bin/pip install pillow`). Concept sheets are in
 # shots/concepts/ (made with the same API, see docs/HISTORY.md). Every sprite faces +x (nose right),
@@ -46,14 +47,39 @@ SPECS = {
     'station': ('listening-post', 'the station', BARE + 'A circular space station filling the image height: two armoured rings, eight spokes, dark core, a few sensor dishes on the rim. Dark iron chrome with oxblood red panels and red glowing seams. No thrusters.', '1:1', '2K', 1400),
 }
 
+# Capital subsystems (render/parts.ts draws them over the hull, rotates turrets/beam/dish to aim, and adds
+# damage, glow and wreck on top). Style reference: the hull they sit on (shots/sprites-raw/<ref>.png).
+# `process` centres each on its pivot: the round base, found as the tallest stretch of the image.
+PART = (
+    'Render ONE single game sprite of a ship-mounted part, matching the style and colours of the attached '
+    'ship: polished chrome and brushed metal, crisp specular highlights, high detail, like a 3D render seen '
+    'from directly above - NOT hand painted, no ink outlines. Strict orthographic top-down view, centred, '
+    'filling about 90% of the image. Background: perfectly flat solid pure magenta #FF00FF, no shadow, no '
+    'glow on the background. No text. '
+)
+PARTS = {
+    'part-turret-enemy': ('destroyer', 'A heavy gun turret: a round armoured octagonal base ring with bolts, a sloped armoured housing on it, and twin long gun barrels pointing EXACTLY to the RIGHT. Dark gunmetal chrome with oxblood red panels and a thin glowing orange trim line. The base is the widest part; the barrels are thin.', '16:9', 256),
+    'part-turret-friend': ('carrier', 'A gun turret: a round armoured octagonal base ring with bolts, a sloped armoured housing on it, and twin long gun barrels pointing EXACTLY to the RIGHT. Silver chrome with teal panels and a thin teal trim line. The base is the widest part; the barrels are thin.', '16:9', 256),
+    'part-beam': ('destroyer', 'A beam cannon emitter turret: a round armoured octagonal base ring, a long heavy emitter housing with coil bands, ending in ONE thick barrel with a lens at the tip pointing EXACTLY to the RIGHT. Dark gunmetal chrome with oxblood red panels, faint red glow in the coil bands. The base is the widest part.', '16:9', 300),
+    'part-shieldgen': ('destroyer', 'A shield generator: a round glass dome with a glowing pale-blue hexagonal energy lattice inside, set in a round armoured chrome ring with bolts. Perfectly circular.', '1:1', 256),
+    'part-mast': ('station', 'A sensor mast: a round armoured base ring with a rotating radar dish on top whose curved bowl and feed arm face EXACTLY to the RIGHT, a small red beacon light in the middle. Dark gunmetal chrome with oxblood red accents. Circular footprint.', '1:1', 256),
+    'part-engines': ('destroyer', 'A bank of three large rocket engine nozzles side by side in a vertical row, their bell mouths opening EXACTLY to the LEFT, mounted in one armoured rectangular housing taller than it is wide. Dark gunmetal chrome with oxblood red panels, the nozzle throats dark (engines off).', '3:4', 256),
+}
+
 
 def gen(name: str) -> str:
-    ref, which, extra, aspect, size, _ = SPECS[name]
-    img = open(os.path.join(ROOT, 'shots', 'concepts', ref + '.jpg'), 'rb').read()
+    if name in PARTS:
+        ref, extra, aspect, _ = PARTS[name]
+        img = open(os.path.join(RAW, ref + '.png'), 'rb').read()
+        prompt, mime, size = PART + extra, 'image/png', '1K'
+    else:
+        ref, which, extra, aspect, size, _ = SPECS[name]
+        img = open(os.path.join(ROOT, 'shots', 'concepts', ref + '.jpg'), 'rb').read()
+        prompt, mime = STYLE + f'Reference design: {which} in the attached concept sheet. ' + extra, 'image/jpeg'
     body = {
         'contents': [{'parts': [
-            {'inline_data': {'mime_type': 'image/jpeg', 'data': base64.b64encode(img).decode()}},
-            {'text': STYLE + f'Reference design: {which} in the attached concept sheet. ' + extra},
+            {'inline_data': {'mime_type': mime, 'data': base64.b64encode(img).decode()}},
+            {'text': prompt},
         ]}],
         'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': aspect, 'imageSize': size}},
     }
@@ -91,7 +117,17 @@ def process(name: str) -> str:
             op[x, y] = (r, g, b, a)
     box = out.getbbox()
     out = out.crop(box)
-    ow = SPECS[name][5]
+    if name in PARTS and name != 'part-engines':
+        # pivot = middle of the columns where the part is (nearly) as tall as it gets: the round base
+        a = out.getchannel('A').load()
+        hs = [sum(1 for y in range(out.height) if a[x, y] > 128) for x in range(out.width)]
+        tall = [x for x, hh in enumerate(hs) if hh > 0.9 * max(hs)]
+        cx = (tall[0] + tall[-1]) / 2
+        half = max(cx, out.width - cx)
+        padded = Image.new('RGBA', (round(half * 2), out.height))
+        padded.paste(out, (round(half - cx), 0))
+        out = padded
+    ow = PARTS[name][3] if name in PARTS else SPECS[name][5]
     out = out.resize((ow, max(1, round(out.height * ow / out.width))), Image.LANCZOS)
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, name + '.webp')
@@ -100,7 +136,7 @@ def process(name: str) -> str:
 
 
 if __name__ == '__main__':
-    cmd, names = sys.argv[1], sys.argv[2:] or list(SPECS)
+    cmd, names = sys.argv[1], sys.argv[2:] or list(SPECS) + list(PARTS)
     if cmd == 'gen':
         with cf.ThreadPoolExecutor(5) as ex:
             for r in ex.map(gen, names): print(r, flush=True)
