@@ -2,7 +2,7 @@
 import { cl, lead, rnd, wrapA } from './math';
 import { BAY, BEAM, HULL_BUMP, MISSILES, ROCK, SHIELDGEN, SHIPS, SUB_BLEED, TURRET, WEAPON_FX, type SubSpec } from './tuning';
 import { hitR, hullValue, isCapital, subAlive, subPos, targetOf } from './targets';
-import type { Ship, SimEvent, Subsystem, World } from './types';
+import type { Rock, Ship, SimEvent, Subsystem, World } from './types';
 
 /** Damage to a ship's hull/shield. `at` is where it landed (for effects). */
 export function hurt(s: Ship, dmg: number, src: number, ev: SimEvent[], at?: { x: number; y: number }, wp?: string, quiet = false): void {
@@ -136,7 +136,7 @@ export function collideRocks(w: World, ev: SimEvent[]): void {
       const d = Math.sqrt(d2) || 1, nx = dx / d, ny = dy / d;
       s.x = r.x + nx * R;
       s.y = r.y + ny * R;
-      const rvx = s.vx - (r.vx ?? 0), rvy = s.vy - (r.vy ?? 0), vn = rvx * nx + rvy * ny;
+      const [ux, uy] = rockVel(r, w.t), rvx = s.vx - ux, rvy = s.vy - uy, vn = rvx * nx + rvy * ny;
       if (vn >= 0) continue;
       if (-vn <= ROCK.glance * Math.hypot(rvx, rvy)) {
         // a scrape: lose only the speed into the rock and slide on along it
@@ -153,10 +153,34 @@ export function collideRocks(w: World, ev: SimEvent[]): void {
   }
 }
 
-/** Broken-off rocks drift and coast to a stop. */
+/** 0..1 from a rock's seed and a salt (integer hash: the same on every engine, unlike Math.sin). */
+function seedFrac(seed: number, salt: number): number {
+  let h = Math.imul(seed ^ Math.imul(salt + 1, 0x9e3779b1), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** A rock's slow wander at time t: an ellipse round its home, sized and timed by its seed. [dx, dy] offset. */
+function wanderAt(seed: number, t: number): [number, number] {
+  const A = ROCK.wander * (0.6 + 0.4 * seedFrac(seed, 1)), om = (2 * Math.PI) / (ROCK.wanderT * (0.75 + 0.5 * seedFrac(seed, 2)));
+  const ph = 2 * Math.PI * seedFrac(seed, 3), e = (0.4 + 0.6 * seedFrac(seed, 4)) * (seedFrac(seed, 5) < 0.5 ? 1 : -1);
+  const th = 2 * Math.PI * seedFrac(seed, 6), u = A * Math.sin(om * t + ph), v = A * e * Math.cos(om * t + ph);
+  return [u * Math.cos(th) - v * Math.sin(th), u * Math.sin(th) + v * Math.cos(th)];
+}
+
+/** A rock's velocity right now: its wander plus any coasting from breaking off a bigger rock. */
+export function rockVel(r: Rock, t: number): [number, number] {
+  const a = wanderAt(r.seed, t), b = wanderAt(r.seed, t + 0.01);
+  return [(b[0] - a[0]) * 100 + (r.vx ?? 0), (b[1] - a[1]) * 100 + (r.vy ?? 0)];
+}
+
+/** Rocks wander slowly round their spots; broken-off pieces also drift and coast to a stop. */
 export function moveRocks(w: World, dt: number): void {
   const k = Math.exp(-ROCK.drag * dt);
   for (const r of w.rocks ?? []) {
+    const a = wanderAt(r.seed, w.t - dt), b = wanderAt(r.seed, w.t);
+    r.x += b[0] - a[0];
+    r.y += b[1] - a[1];
     if (r.vx === undefined || r.vy === undefined) continue;
     r.x += r.vx * dt;
     r.y += r.vy * dt;
@@ -173,7 +197,7 @@ export function hitRock(w: World, i: number, dmg: number, ev: SimEvent[]): void 
   r.hp = (r.hp ?? ROCK.hp100 * (r.r / 100) ** 2) - dmg;
   if (r.hp > 0) return;
   w.rocks!.splice(i, 1);
-  const vx = r.vx ?? 0, vy = r.vy ?? 0;
+  const [vx, vy] = rockVel(r, w.t);
   ev.push({ t: 'rockBreak', x: r.x, y: r.y, r: r.r, seed: r.seed, vx, vy });
   const cr = r.r * ROCK.split;
   if (cr < ROCK.minR) return;

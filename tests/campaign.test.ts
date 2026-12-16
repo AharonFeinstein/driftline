@@ -70,6 +70,18 @@ describe('asteroids', () => {
     expect(w.rocks).toEqual([]);
   });
 
+  it('rocks wander slowly round their spots and never stray far', () => {
+    const { w } = field([{ x: 900, y: 900, r: 80 }]);
+    let moved = 0, far = 0;
+    for (let i = 0; i < 60 * 120; i++) {
+      step(w, {}, STEP);
+      const d = Math.hypot(w.rocks![0].x - 900, w.rocks![0].y - 900);
+      moved = Math.max(moved, d); far = Math.max(far, d);
+    }
+    expect(moved).toBeGreaterThan(20);
+    expect(far).toBeLessThan(ROCK.wander * 2.1);
+  });
+
   it('the biggest rocks cannot be broken', () => {
     const { w } = field([{ x: 250, y: 0, r: ROCK.maxBreakR + 10 }]);
     hitRock(w, 0, 1e6, []);

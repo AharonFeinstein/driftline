@@ -409,3 +409,11 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
     the impact with an X and a pulsing arc on the rock (scene.ts `pathCrash`). Scrapes aren't flagged.
   - Balance: Lifeline 6/12 -> 9/12 (idle player; broken cover helps the wing). Listening Post 0/12 both
     (needs the player). Lanes through the fields not done yet.
+- **Asteroids, round 2** (owner: "look too much like moons ... they should move around slowly"): new
+  Gemini rocks prompted as irregular, non-spherical, fractured chunks with no round craters (old renders in
+  `shots/sprites-raw/rocks-v1/`). The game measures each sprite's solid area on load and draws it so that
+  area matches the collision circle (`rockArt().k`; tips poke out a little, dents dip in). Every rock now
+  wanders on a slow seeded ellipse round its spot (`ROCK.wander` 70 m, `wanderT` ~50 s: up to ~9 m/s;
+  integer hash, deterministic) and spins faster (`ROCK_SPIN` 0.12 rad/s max); collisions use the rock's
+  velocity (`rockVel`). Fields stay put; `placeRocks` leaves `wander` extra room round clear points and
+  between rocks (a slightly thinner field). Lifeline balance 7/12 (was 9/12 before the re-spacing; noisy).

@@ -112,26 +112,38 @@ export function damageSprite(kind: ShipKind, id = 0): Sprite | undefined {
   return sp;
 }
 
-/** Generated asteroid art (render/sprites/rock-N.webp): one picked by the rock's seed; undefined until loaded. */
-export function rockArt(seed: number): HTMLImageElement | undefined {
+/**
+ * Generated asteroid art (render/sprites/rock-N.webp), picked by the rock's seed; undefined until loaded.
+ * `k`: the square image's side over the diameter of a circle with the rock's solid area, so drawing it
+ * 2 r k wide makes the rock as big as its collision circle (irregular rocks poke out a little, dents in).
+ */
+export function rockArt(seed: number): { img: HTMLImageElement; k: number } | undefined {
   let n = 0;
   while (art.has('rock-' + n)) n++;
-  return n ? art.get('rock-' + (seed % n)) : undefined;
-}
-
-const rockCanvas = new Map<HTMLImageElement, HTMLCanvasElement>();
-/** A rock's art as a Sprite `r` metres in radius (drawn ROCK_ART_FIT wider), for cutting pebbles from. */
-export function rockSprite(seed: number, r: number, fit: number): Sprite | undefined {
-  const im = rockArt(seed);
-  if (!im) return undefined;
-  let c = rockCanvas.get(im);
-  if (!c) {
-    c = document.createElement('canvas');
-    c.width = im.width; c.height = im.height;
-    c.getContext('2d')!.drawImage(im, 0, 0);
-    rockCanvas.set(im, c);
+  if (!n) return undefined;
+  const img = art.get('rock-' + (seed % n))!;
+  let k = rockFit.get(img);
+  if (k === undefined) {
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    let solid = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 128) solid++;
+    k = solid ? img.width / (2 * Math.sqrt(solid / Math.PI)) : 1;
+    rockFit.set(img, k);
+    rockCanvas.set(img, c);
   }
-  return { img: c, ex: r * fit, ey: r * fit };
+  return { img, k };
+}
+const rockFit = new Map<HTMLImageElement, number>();
+const rockCanvas = new Map<HTMLImageElement, HTMLCanvasElement>();
+
+/** A rock's art as a Sprite `r` metres in radius (same size as drawRocks draws it), for cutting pebbles from. */
+export function rockSprite(seed: number, r: number): Sprite | undefined {
+  const a = rockArt(seed);
+  return a && { img: rockCanvas.get(a.img)!, ex: r * a.k, ey: r * a.k };
 }
 
 /** The hull sprite for a ship: its generated art (variant picked by `id`), else the painted one. */

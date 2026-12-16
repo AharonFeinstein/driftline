@@ -98,8 +98,8 @@ export function drawDust(v: View, vel: { vx: number; vy: number }): void {
   }
 }
 
-/** Generated rock art is drawn this much wider than the collision circle (edges are soft and lumpy). */
-export const ROCK_ART_FIT = 1.06;
+/** Asteroid spin, rad/s at most (each rock turns at -1..1 of it, by seed). */
+const ROCK_SPIN = 0.12;
 
 /** Asteroid outlines (the fallback before the art loads): a lumpy polygon per rock, cached as unit offsets. */
 const rockShape = new Map<number, { pts: [number, number][]; craters: [number, number, number][] }>();
@@ -123,15 +123,15 @@ export function drawRocks(v: View, w: World): void {
   for (const rk of w.rocks ?? []) {
     const [x, y] = toScreen(v, rk.x, rk.y), r = rk.r * z;
     if (x + r < 0 || x - r > W || y + r < 0 || y - r > H) continue;
-    const sh = rockOf(rk.seed), rot = rk.seed * 0.7 + (w.t * 0.02 * ((rk.seed % 5) - 2)) / 3;
+    const sh = rockOf(rk.seed), rot = rk.seed * 0.7 + w.t * ROCK_SPIN * (((rk.seed >> 3) % 7) - 3) / 3;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
-    const im = rockArt(rk.seed);
-    if (im) {
-      // generated art: the rock fills its square, so the square's side is the collision diameter (a hair more)
-      const d = r * 2 * ROCK_ART_FIT;
-      ctx.drawImage(im, -d / 2, -d / 2, d, d);
+    const ra = rockArt(rk.seed);
+    if (ra) {
+      // generated art, sized so the rock's area matches its collision circle
+      const d = r * 2 * ra.k;
+      ctx.drawImage(ra.img, -d / 2, -d / 2, d, d);
       ctx.restore();
       continue;
     }

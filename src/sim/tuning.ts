@@ -189,7 +189,11 @@ export const HULL_BUMP = { bounce: 0.4, dmgPerSpeed: 0.12, minDmgSpeed: 60 };
  * its radius, thrown out at `splitSpeed` m/s and slowed by `drag` /s; pieces under `minR` are dust (gone
  * from the sim: they don't collide or stop shots).
  */
-export const ROCK = { glance: 0.45, hp100: 400, maxBreakR: 140, split: 0.55, minR: 30, splitSpeed: 30, drag: 0.6 };
+export const ROCK = {
+  glance: 0.45, hp100: 400, maxBreakR: 140, split: 0.55, minR: 30, splitSpeed: 30, drag: 0.6,
+  /** every rock wanders slowly round its spot on an ellipse up to `wander` m across-ish, one lap per ~`wanderT` s */
+  wander: 70, wanderT: 50,
+};
 
 /**
  * Quick burst of velocity; assist then brakes you back to the speed you asked for. Costs boost fuel.

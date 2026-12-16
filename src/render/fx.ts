@@ -2,7 +2,7 @@
 import { TAU } from '../sim/math';
 import { SHIPS } from '../sim/tuning';
 import type { Ship, SimEvent, World } from '../sim/types';
-import { addBreach, addScar, liveryOf, ROCK_ART_FIT, SHIP_ART_SCALE } from './scene';
+import { addBreach, addScar, liveryOf, SHIP_ART_SCALE } from './scene';
 import { damageSprite, rockSprite, shipSprite } from './shipArt';
 import { blob, chunk, pebble, shatter, type Fragment } from './wreck';
 import { C, drawGlow } from './draw';
@@ -81,7 +81,7 @@ export class Fx {
     this.smoke(x, y, 3 + Math.round(r / 20), vx, vy, r * 0.3, 1.6);
     this.debris(x, y, 10 + Math.round(r / 6), 90 + r, vx, vy, 4);
     this.sparks(x, y, 10, '#e8d8c0', 160, 0.5, vx, vy, 2.5);
-    const sp = rockSprite(seed, r, ROCK_ART_FIT);
+    const sp = rockSprite(seed, r);
     if (!sp) return;
     const n = 5 + Math.floor(Math.random() * 4);
     for (let i = 0; i < n; i++) {

@@ -87,17 +87,19 @@ DMG = ('Edit the attached game sprite: show the SAME ship heavily battle-damaged
 
 # Asteroids (no reference image). Round-ish so the sim's collision circle matches; scene.ts drawRocks picks
 # one per rock by seed and rotates it, so the lighting is soft and the shape fills the square frame.
-ROCK = ('Render ONE single asteroid as a game sprite for an original 2D space game, seen from directly above, '
-        'centred, filling most of a SQUARE frame, its outline roughly round (no long spikes or thin arms), on a '
-        'perfectly flat solid pure magenta (#FF00FF) background with no shadow, no glow and no other objects. '
-        'Photoreal high-detail 3D render, soft even light from the upper left, NOT hand painted, no outlines. ')
+ROCK = ('Render ONE single small asteroid as a game sprite for an original 2D space game, seen from directly above, '
+        'centred, filling most of a SQUARE frame, on a perfectly flat solid pure magenta (#FF00FF) background with no '
+        'shadow, no glow and no other objects. It must look like a real ASTEROID, NOT a moon or planet: an irregular, '
+        'lumpy, NON-spherical chunk of rock with an uneven broken outline, fractured faces, sharp ridges and chipped '
+        'edges, NO big round craters. Photoreal high-detail 3D render, harsh light from the upper left with deep '
+        'shadows in the hollows, NOT hand painted, no outlines. ')
 ROCKS = {
-    'rock-0': 'Dark charcoal basalt, lumpy, with three or four impact craters and fine surface grit.',
-    'rock-1': 'Rusty brown iron-rich rock, angular facets and chipped edges, a few small craters.',
-    'rock-2': 'Pale grey pitted stone, potato shaped, many small craters, dusty regolith.',
-    'rock-3': 'Dark grey rock with a few thin cracks glowing faint icy blue mineral veins, otherwise matte stone.',
-    'rock-4': 'Blocky dark slate-grey rock with layered strata and sharp broken faces, some small craters.',
-    'rock-5': 'Brown-grey rubble-pile asteroid made of clumped boulders and gravel, irregular but compact.',
+    'rock-0': 'Dark charcoal basalt, an elongated potato shape about twice as long as wide, rough gritty surface.',
+    'rock-1': 'Rusty brown iron-nickel rock, an angular wedge with big flat fractured facets and a chipped corner.',
+    'rock-2': 'Pale grey stone, a lumpy peanut shape made of two fused lobes, pitted and gritty.',
+    'rock-3': 'Dark grey rock, a jagged irregular chunk with a few thin cracks glowing faint icy blue mineral veins.',
+    'rock-4': 'Blocky dark slate-grey shard with layered strata and sharp broken faces, irregular outline.',
+    'rock-5': 'Brown-grey rubble-pile asteroid of clumped boulders and gravel, irregular lumpy outline.',
 }
 
 

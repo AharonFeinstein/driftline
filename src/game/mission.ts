@@ -4,6 +4,7 @@
 import { rnd } from '../sim/math';
 import { subAlive } from '../sim/targets';
 import type { ShipKind, SubKind, Team, WingOrder, World } from '../sim/types';
+import { ROCK } from '../sim/tuning';
 import { makeAce, maxHull, spawnShip } from '../sim/world';
 
 export interface SpawnSpec {
@@ -223,8 +224,9 @@ export function placeRocks(w: World, def: MissionDef): void {
     for (let tries = 0, made = 0; made < f.n && tries < f.n * 30; tries++) {
       const a = rnd(w) * Math.PI * 2, d = Math.sqrt(rnd(w)) * f.r, r = f.min + rnd(w) * (f.max - f.min);
       const x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;
-      if (f.clear?.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr + r)) continue;
-      if (rocks.some((o) => Math.hypot(x - o.x, y - o.y) < o.r + r + 40)) continue;
+      // room for the rocks' slow wander (ROCK.wander) round their spots
+      if (f.clear?.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr + r + ROCK.wander)) continue;
+      if (rocks.some((o) => Math.hypot(x - o.x, y - o.y) < o.r + r + 40 + ROCK.wander)) continue;
       rocks.push({ x: Math.round(x), y: Math.round(y), r: Math.round(r), seed: Math.floor(rnd(w) * 1e6) });
       made++;
     }
