@@ -63,7 +63,9 @@ export const FLIGHT_SCHOOL: MissionDef = {
       { t: 'stage', name: 'Land' }, { t: 'objective', id: 'newton', state: 'done' }, { t: 'nav', x: BAY_AT[0], y: BAY_AT[1], r: 120, label: 'Halcyon runway' },
       { t: 'say', who: COACH, text: 'Last one: land on the Halcyon. Line up behind her stern, follow the lights onto the runway and slow right down on the deck. That is where you repair and rearm in a fight.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Land' }, { t: 'did', what: 'bay' }] }, do: [
-      { t: 'objective', id: 'dock', state: 'done' }, { t: 'nav' }, { t: 'win', text: 'Flight school complete. Next: live fire.' }] },
+      { t: 'objective', id: 'dock', state: 'done' }, { t: 'nav' },
+      { t: 'say', who: COACH, text: 'Clean landing. That is flight school done, Kestrel.' },
+      { t: 'win', text: 'Flight school complete. Next: live fire.' }] },
   ],
   losePlayerText: 'Training aborted.',
 };
@@ -104,7 +106,9 @@ export const LIVE_FIRE: MissionDef = {
       { t: 'objective', id: 'missile', state: 'done' }, { t: 'spawn', group: 'live' }, { t: 'spawn', group: 'wing' }, { t: 'stage', name: 'Dogfight' },
       { t: 'hint', ctl: 'strafe' }, { t: 'say', who: COACH, text: 'These two shoot back. Keep your guns on them while you slide out of their fire: {strafe}. Lark and Vane are with you: {attack} sends them after your target. If a missile comes at you, {flare}.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Dogfight' }, { t: 'groupGone', group: 'live' }] }, do: [
-      { t: 'objective', id: 'dogfight', state: 'done' }, { t: 'win', text: 'Live fire complete. Next: taking apart a capital ship.' }] },
+      { t: 'objective', id: 'dogfight', state: 'done' },
+      { t: 'say', who: COACH, text: 'Both down. Good shooting. That is live fire done.' },
+      { t: 'win', text: 'Live fire complete. Next: taking apart a capital ship.' }] },
   ],
   losePlayerText: 'Training aborted.',
 };
@@ -126,6 +130,7 @@ export const CAPITAL_DRILL: MissionDef = {
     { id: 'turrets', text: 'Destroy her turrets', kind: 'primary' },
     { id: 'beam', text: 'Destroy the beam cannon', kind: 'primary' },
     { id: 'engine', text: 'Destroy her engines', kind: 'primary' },
+    { id: 'kill', text: 'Destroy the Old Ember', kind: 'primary' },
   ],
   groups: {
     start: [
@@ -149,7 +154,13 @@ export const CAPITAL_DRILL: MissionDef = {
       { t: 'objective', id: 'beam', state: 'done' }, { t: 'stage', name: 'Engines' },
       { t: 'say', who: COACH, text: 'Last, her engines at the stern. No engines, no escape.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Engines' }, { t: 'subDown', ship: HULK, kind: 'engine' }] }, do: [
-      { t: 'objective', id: 'engine', state: 'done' }, { t: 'win', text: 'The Old Ember is toothless. You are cleared for the Ore Lane.' }] },
+      { t: 'objective', id: 'engine', state: 'done' }, { t: 'stage', name: 'Finish' },
+      { t: 'say', who: COACH, text: 'She is toothless and dead in the water. Now finish her: everything you have on the hull. {attack} brings your wing in.' }] },
+    // her wreck ends it whenever it happens (sink the hull early and the part objectives just stay open)
+    { when: { t: 'dead', name: HULK }, do: [
+      { t: 'objective', id: 'kill', state: 'done' },
+      { t: 'say', who: COACH, text: 'And there she goes. You took a destroyer apart, Kestrel. Training complete.' },
+      { t: 'win', text: 'The Old Ember is scrap. You are cleared for the Ore Lane.' }] },
   ],
   losePlayerText: 'Training aborted.',
 };

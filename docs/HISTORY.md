@@ -426,3 +426,15 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   big. Edges: a first try (uniform pale halo all round) looked like stickers; now the rock's silhouette in
   pale light sits under it nudged toward a fixed screen light (upper left, `ROCK_LIT`), giving a thin
   sunlit edge, plus a faint halo (`RIM` in shipArt.ts). Lifeline 7/12.
+- **Rock spin judder** (owner: "rotation still looks choppy"): the sim steps at a fixed 60 Hz and the render
+  drew the last step, so frames with 0 or 2 steps (any display not locked to 60 Hz, or rAF jitter) made
+  the slow spin stutter. `drawRocks(v, w, lead)` now draws rocks moved and turned on by the leftover
+  accumulator time (main.ts passes `acc`); cosmetic only. Ships/shots still draw the last step (same judder,
+  less visible); full render interpolation would fix that too.
+- **Training endings** (owner: capital training "should only end after the ship is completely destroyed";
+  in all training missions the victory card "delayed by a few seconds, and only after the audio saying
+  they completed finishes"): tut-capital gets a last step (engines down -> "finish her", objective `kill`);
+  the Old Ember's death wins at any stage (sinking her early can't strand the mission). Each training win
+  now has a spoken coach wrap-up (recorded). main.ts: the end card (all modes) waits `OVER.delay` 3 s, then
+  until `sound.talking()` (radio playing/queued) is false, capped at +15 s; cancelled on relaunch/menu.
+  Before: a fixed 1.6 s timer.

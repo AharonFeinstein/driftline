@@ -59,6 +59,11 @@ export class Radio {
     return `ok ${b.duration.toFixed(1)}s`;
   }
 
+  /** A line is playing, loading or waiting its turn. */
+  get speaking(): boolean {
+    return this.busy || this.queue.length > 0;
+  }
+
   /** Cut everything (pause, menu, mute). */
   stop(): void {
     this.queue = [];

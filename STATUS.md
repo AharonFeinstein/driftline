@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (breakable asteroids + crash warning; subsystem hits hurt the hull; Gemini rocks)_
+_Last updated: 2026-12-16 (training ends on the Old Ember's destruction; end card waits for the radio; smooth rocks)_
 
 ## Where the game is
 

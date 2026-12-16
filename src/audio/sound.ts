@@ -365,6 +365,11 @@ export class Sound {
     this.radio?.stop();
   }
 
+  /** The radio is still talking (or has a line queued). */
+  talking(): boolean {
+    return !!this.radio?.speaking;
+  }
+
   /** Speak a comms line over the radio (only lines that have a recording make a sound). */
   voice(who: string, text: string): void {
     if (this.ok()) this.radio?.say(who, text);

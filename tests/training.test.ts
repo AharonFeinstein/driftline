@@ -63,6 +63,23 @@ describe('training missions', () => {
     expect(m.status).toBe('won');
   });
 
+  it('the capital training only ends when the Old Ember is destroyed, not when her parts are', () => {
+    const g = newGame('mission', 5, 'tut-capital'), m = g.mission!;
+    const hulk = g.world.ships.find((s) => s.name === 'Old Ember')!;
+    const run = (secs: number) => { for (let t = 0; t < secs; t += STEP) tickGame(g, {}, STEP); };
+    for (const kind of ['shieldgen', 'turret', 'beam', 'engine'] as const) {
+      for (const sub of hulk.subs!) if (sub.kind === kind) sub.hp = 0;
+      run(0.3);
+    }
+    expect(m.objectives.engine).toBe('done');
+    expect(m.status).toBe('active');
+    // one huge bolt into her hull, through the game loop (deaths are seen from its events)
+    g.world.shots.push({ k: 'b', x: hulk.x - 60, y: hulk.y, vx: 900, vy: 0, team: 0, o: player(g)!.id, dmg: 1e6, life: 1, tg: -1 });
+    run(0.5);
+    expect(hulk.dead).toBe(true);
+    expect(m.status).toBe('won');
+  });
+
   it("you can't be destroyed in training", () => {
     const g = newGame('mission', 5, 'tut-capital');
     const p = player(g)!;

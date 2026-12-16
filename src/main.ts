@@ -45,6 +45,10 @@ const sound = new Sound();
 let missionId = MISSION_LIST[0].id;
 let game: Game = newGame('mission', undefined, missionId);
 let running = false, started = false, overShown = false;
+/** The end card, once the game is over: shown at `at` (ms) or later, once the radio is quiet. */
+let overPending: { at: number; show: () => void } | undefined;
+/** End card timing (ms): at least `delay` after the win/loss, then when the radio is done, but never past `maxWait` more. */
+const OVER = { delay: 3000, maxWait: 15000 };
 let scheme: Scheme = 'simple';
 const helper = newAssist();
 if (view.touch) document.body.classList.add('touch');
@@ -84,6 +88,7 @@ function launch(mode: Mode, id = missionId): void {
   fx.reset();
   clearScars();
   overShown = false;
+  overPending = undefined;
   view.cam.init = false;
   resume();
 }
@@ -91,6 +96,7 @@ function launch(mode: Mode, id = missionId): void {
 function menu(): void {
   running = false;
   started = false;
+  overPending = undefined;
   overlay.start(MISSION_LIST.map((m) => ({ id: m.id, title: m.title, blurb: m.menu.blurb, group: m.menu.group })), save.doneSet(), openBriefing, openSkirmish, () => playIntro(0));
 }
 
@@ -263,7 +269,8 @@ function tick(): void {
     const fresh = m?.status === 'won' && !wasDone ? save.unlockNames(m.id) : [];
     const debrief = m && b ? { ...b, won: m.status === 'won', text: m.endText + (fresh.length ? ` Unlocked for your loadout: ${fresh.join(', ')}.` : ''), report: trainingReport(), next: nextDef?.title } : undefined;
     const mode = game.mode, id = missionId;
-    setTimeout(() => { running = false; overlay.over(info(), debrief, () => launch(mode, id), menu, nextDef ? () => openBriefing(nextDef.id) : undefined); }, 1600);
+    // the end card waits a few seconds, and for the radio to finish (the last line is the wrap-up)
+    overPending = { at: performance.now() + OVER.delay, show: () => { running = false; overlay.over(info(), debrief, () => launch(mode, id), menu, nextDef ? () => openBriefing(nextDef.id) : undefined); } };
   }
 }
 
@@ -285,6 +292,11 @@ function frame(now: number): void {
     renderCine(cine, now, dt);
   } else render(now, dt);
   if (running) speakComms();
+  if (overPending && running && now >= overPending.at && (!sound.talking() || now > overPending.at + OVER.maxWait)) {
+    const show = overPending.show;
+    overPending = undefined;
+    show();
+  }
   sound.update(game.world, game.pid, running, introOn);
   requestAnimationFrame(frame);
 }
@@ -325,7 +337,7 @@ function render(now: number, dt: number): void {
     const aimed = aimSteered(scheme);
     drawPrediction(view, predictPath(p, aimed ? { ...lastCmd, turn: 0 } : lastCmd, w.planet, PREDICT_SECONDS), p.assist, w.rocks, SHIPS[p.kind].r);
   }
-  drawRocks(view, w);
+  drawRocks(view, w, running ? acc : 0);
   drawGate(view, jumpGate(game));
   // capitals under fighters, runway lights between
   for (const s of w.ships) if (isCapital(s)) drawShip(view, s, false);

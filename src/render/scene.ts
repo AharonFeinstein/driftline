@@ -1,5 +1,6 @@
 // The world: space, planet, shots, ships with visible thrusters, and the predicted path.
 import { TAU } from '../sim/math';
+import { rockVel } from '../sim/capital';
 import { BAY, BEAM, ROCK, SHIPS } from '../sim/tuning';
 import { isCapital, subPos } from '../sim/targets';
 import type { Planet, Rock, Ship, World } from '../sim/types';
@@ -122,14 +123,19 @@ function rockOf(seed: number) {
   return sh;
 }
 
-export function drawRocks(v: View, w: World): void {
-  const { ctx, W, H } = v, z = v.cam.z;
+/**
+ * `lead`: seconds since the last sim step. The sim steps at a fixed 60 Hz but frames don't line up with it
+ * (some frames get no step, some two), so rocks are drawn moved and turned on by `lead` to stay smooth.
+ */
+export function drawRocks(v: View, w: World, lead = 0): void {
+  const { ctx, W, H } = v, z = v.cam.z, t = w.t + lead;
   for (const rk of w.rocks ?? []) {
-    const [x, y] = toScreen(v, rk.x, rk.y), r = rk.r * z;
+    const [vx, vy] = rockVel(w, rk);
+    const [x, y] = toScreen(v, rk.x + vx * lead, rk.y + vy * lead), r = rk.r * z;
     if (x + r < 0 || x - r > W || y + r < 0 || y - r > H) continue;
     // all spin the same way, slowly; big rocks slower
     const spin = ROCK_SPIN * (0.4 + 0.6 * (((rk.seed >> 3) % 97) / 96)) * Math.min(1.5, Math.sqrt(60 / rk.r));
-    const sh = rockOf(rk.seed), rot = rk.seed * 0.7 + w.t * spin;
+    const sh = rockOf(rk.seed), rot = rk.seed * 0.7 + t * spin;
     // near its field's rim a rock fades, so drifting out and back in on the far side never pops
     const f = rk.f !== undefined ? w.rockFields?.[rk.f] : undefined;
     const fade = f ? Math.max(0, Math.min(1, (f.r - Math.hypot(rk.x - f.x, rk.y - f.y)) / ROCK_FADE + 0.15)) : 1;
