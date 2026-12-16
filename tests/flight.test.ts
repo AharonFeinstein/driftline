@@ -129,6 +129,27 @@ describe('helpers', () => {
 });
 
 describe('dodge and agility', () => {
+  it('a dodge along a fast flight path throws the ship to one side', async () => {
+    const { step } = await import('../src/sim/step');
+    const { SHIPS } = await import('../src/sim/tuning');
+    const w = createWorld();
+    w.planet.gm = 0;
+    const v = SHIPS.fighter.cruise * 1.7;
+    const s = spawnShip(w, 'fighter', 0, 5000, 0, 0, 'p');
+    s.vx = v;
+    step(w, { [s.id]: { dodge: 0, thrust: 1 } }, DT);
+    expect(Math.abs(s.vy)).toBeGreaterThan(200);
+    const first = Math.sign(s.vy);
+    // the next straight-ahead dodge goes the other way
+    s.vx = v; s.vy = 0; s.dcd = 0;
+    step(w, { [s.id]: { dodge: 0, thrust: 1 } }, DT);
+    expect(Math.sign(s.vy)).toBe(-first);
+    // a stick leaning left picks the left side
+    s.vx = v; s.vy = 0; s.dcd = 0;
+    step(w, { [s.id]: { dodge: -0.3, thrust: 1 } }, DT);
+    expect(s.vy).toBeLessThan(-200);
+  });
+
   it('bursts sideways, then assist brings the ship back to the asked speed', async () => {
     const { step } = await import('../src/sim/step');
     const { DODGE } = await import('../src/sim/tuning');

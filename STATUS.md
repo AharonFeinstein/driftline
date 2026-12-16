@@ -3,8 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (codebase tidy for AI work: main.ts split, chatter deterministic, balance tool,
-docs slimmed; on `main`)_
+_Last updated: 2026-12-16 (phone camera closer; dodge along a fast path throws you sideways)_
 
 ## Where the game is
 
@@ -14,7 +13,7 @@ narrated intro played as live engine scenes. Published as a private claude.ai ar
 installable web app on GitHub Pages.
 
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
-  (`DODGE`); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
+  (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
 - **Controls**: simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
   phones: floating Move stick + Guns/Missile, hold Guns to strafe-lock, phone assists (`src/input/assist.ts`).
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
@@ -33,6 +32,7 @@ installable web app on GitHub Pages.
 - Space dust yes, nav grid no. Planet is flown over (no collision). Phones are landscape only (portrait
   dropped; its layout code is unused). No click/tap-to-command autopilot (removed: "doesn't work well").
 - Guns never auto-fire on phones (`ASSIST.autoFire` off). The nose follows the phone stick.
+- Phones: camera closer than desktop (`CAMERA.touchDiv`/`touchMin`; "zoomed out too much on mobile", twice).
 - Capitals stay big and run off-screen; don't zoom out to fit them ("seems less impressive").
 - Wingmen default to Auto and should "generally be doing the right thing".
 - Enemies: kill time is right; they should fight back hard (`ENEMY_AI`). Ore Lane was once too hard.

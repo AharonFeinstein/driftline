@@ -320,3 +320,11 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
 
 - An off-screen target arrow can sit under the comms panel.
 - The `?shot` WebKit screenshots don't run requestAnimationFrame; `__driftline.run()` steps the sim itself.
+- **Phone camera closer, sideways dodge at speed** (owner: "zoomed out too much on mobile, also boost doesnt
+  work visually when moving forward fast, it should still throw you a bit to one side or the other"). A
+  landscape phone (~390 px tall) sat on the 0.55 zoom floor (x0.95 = 0.52), seeing as much space as a
+  monitor. Phones now use `cl(H / CAMERA.touchDiv 520, touchMin 0.72, 1.3)`: ~0.75 on a 390 px phone (~44%
+  closer). Dodge: forward at the structural limit (666 m/s) a forward dodge was clipped away. Now if speed >
+  `DODGE.sideAt` 0.6 x cruise and the dodge is within ~45 deg (`cone` 0.7) of the velocity, it goes
+  `sideAngle` 1.35 rad off the path, side from the stick lean else alternating (`Ship.dside`).
+  `dodgeAngle()` in step.ts. Ore Lane idle 8 seeds: 6/8 (unchanged).

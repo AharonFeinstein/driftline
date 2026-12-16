@@ -31,6 +31,17 @@ export function shiftEts(s: Ship, i: 0 | 1 | 2 | 3): void {
 }
 
 /** Advance the whole world by dt. `cmds` maps ship id to that ship's command for this step. */
+/** Where a dodge actually goes: along a fast flight path it is thrown off to one side (`DODGE`). */
+export function dodgeAngle(s: Ship, want: number, cruise: number): number {
+  const sp = Math.hypot(s.vx, s.vy);
+  if (sp < cruise * DODGE.sideAt) return want;
+  const va = Math.atan2(s.vy, s.vx), off = wrapA(want - va);
+  if (Math.cos(off) < DODGE.cone) return want;
+  const side = Math.abs(off) > 0.05 ? Math.sign(off) : -(s.dside ?? -1);
+  s.dside = side;
+  return va + side * DODGE.sideAngle;
+}
+
 export function step(w: World, cmds: Record<number, Command>, dt: number): SimEvent[] {
   const ev: SimEvent[] = [];
   const P = w.planet;
@@ -43,11 +54,12 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     if (c.tgt !== undefined) s.tgt = c.tgt;
     if (c.ets !== undefined) shiftEts(s, c.ets);
     if (c.dodge !== undefined && (s.dcd ?? 0) <= 0 && s.ab >= DODGE.cost) {
-      s.vx += Math.cos(c.dodge) * DODGE.speed;
-      s.vy += Math.sin(c.dodge) * DODGE.speed;
+      const a = dodgeAngle(s, c.dodge, k.cruise);
+      s.vx += Math.cos(a) * DODGE.speed;
+      s.vy += Math.sin(a) * DODGE.speed;
       s.dcd = DODGE.cooldown;
       s.ab -= DODGE.cost;
-      ev.push({ t: 'dodge', x: s.x, y: s.y, id: s.id, a: c.dodge });
+      ev.push({ t: 'dodge', x: s.x, y: s.y, id: s.id, a });
     }
     s.dcd = (s.dcd ?? 0) - dt;
 

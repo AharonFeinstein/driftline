@@ -158,8 +158,13 @@ export const HULL_PEN = { bolt: 160, missile: 60 };
 /** Fighters bouncing off capital hulls. */
 export const HULL_BUMP = { bounce: 0.4, dmgPerSpeed: 0.12, minDmgSpeed: 60 };
 
-/** Quick burst of velocity; assist then brakes you back to the speed you asked for. Costs boost fuel. */
-export const DODGE = { speed: 380, cooldown: 1.6, cost: 15 };
+/**
+ * Quick burst of velocity; assist then brakes you back to the speed you asked for. Costs boost fuel.
+ * A dodge along a fast flight path would only hit the speed limit, so above `sideAt` x cruise and within
+ * `cone` (cos of the angle) of the velocity it is thrown `sideAngle` rad off the path instead (owner: "it
+ * should still throw you a bit to one side or the other"); the side follows the stick, else alternates.
+ */
+export const DODGE = { speed: 380, cooldown: 1.6, cost: 15, sideAt: 0.6, cone: 0.7, sideAngle: 1.35 };
 export const FLARE = { cooldown: 1, spoof: 0.75 };
 export const SHIELD = { delay: 1.5, regen: 9 };
 export const WEAPON_REGEN = 16;

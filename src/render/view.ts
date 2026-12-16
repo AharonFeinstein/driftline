@@ -31,8 +31,10 @@ export interface View {
 /** touchPullback: phones pull back further near a warship (owner asked for the zoom-out on mobile too). */
 export const CAPITAL_FRAME = { range: 1300, lean: 0.2, margin: 1.15, maxPullback: 0.8, touchPullback: 0.6 };
 
+/** touchDiv/touchMin: phone base zoom (a landscape phone is ~390 px tall, which at the desktop divisor sat
+ *  on the 0.55 floor and showed as much space as a monitor on a tiny screen). */
 /** portraitZoom: a tall phone only sees ~390 px across, so it zooms out further to show the sides. */
-export const CAMERA = { portraitZoom: 0.72, touchZoom: 0.95, lookAhead: 0.18, follow: 3, zoomFollow: 0.6, speedFollow: 1.2, baseDiv: 720, minZoom: 0.72, zoomPerSpeed: 1 / 2200, shakeDecay: 6 };
+export const CAMERA = { portraitZoom: 0.72, touchDiv: 520, touchMin: 0.72, lookAhead: 0.18, follow: 3, zoomFollow: 0.6, speedFollow: 1.2, baseDiv: 720, minZoom: 0.72, zoomPerSpeed: 1 / 2200, shakeDecay: 6 };
 
 export function createView(cv: HTMLCanvasElement): View {
   const ctx = cv.getContext('2d');
@@ -61,7 +63,9 @@ export function updateCamera(v: View, p: Ship | undefined, dt: number, focus?: {
   c.oy = (Math.random() - 0.5) * c.shake * 2;
   if (!p) return;
   // phones see a little more of the fight (small screen, thumbs over the corners)
-  const base = cl(Math.min(v.W, v.H) / CAMERA.baseDiv, 0.55, 1.3) * (v.touch ? CAMERA.touchZoom : 1) * (v.touch && v.H > v.W ? CAMERA.portraitZoom : 1);
+  const m = Math.min(v.W, v.H);
+  const base = (v.touch ? cl(m / CAMERA.touchDiv, CAMERA.touchMin, 1.3) : cl(m / CAMERA.baseDiv, 0.55, 1.3))
+    * (v.touch && v.H > v.W ? CAMERA.portraitZoom : 1);
   const sp = Math.hypot(p.vx, p.vy);
   c.sp += (sp - c.sp) * Math.min(1, dt * CAMERA.speedFollow);
   let tx = p.x + p.vx * CAMERA.lookAhead, ty = p.y + p.vy * CAMERA.lookAhead;
