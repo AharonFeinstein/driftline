@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (Gemini chrome sprites for hulls and capital subsystems; carrier runway landing)_
+_Last updated: 2026-12-16 (phone camera ~30% closer; Gemini chrome sprites; carrier runway landing)_
 
 ## Where the game is
 
@@ -36,7 +36,7 @@ installable web app on GitHub Pages.
 - Space dust yes, nav grid no. Planet is flown over (no collision). Phones are landscape only (portrait
   dropped; its layout code is unused). No click/tap-to-command autopilot (removed: "doesn't work well").
 - Guns never auto-fire on phones (`ASSIST.autoFire` off). The nose follows the phone stick.
-- Phones: camera closer than desktop (`CAMERA.touchDiv`/`touchMin`; "zoomed out too much on mobile", twice).
+- Phones: camera closer than desktop (`CAMERA.touchDiv`/`touchMin`; "zoomed out too much on mobile", three times).
 - Capitals stay big and run off-screen; don't zoom out to fit them ("seems less impressive").
 - Wingmen default to Auto and should "generally be doing the right thing".
 - Enemies: kill time is right; they should fight back hard (`ENEMY_AI`). Ore Lane was once too hard.

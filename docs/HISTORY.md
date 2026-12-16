@@ -369,3 +369,6 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   field ring breathes, the mast beacon blinks; wear, hit flash and wreck craters are unchanged. The carrier
   still skips its engine boxes (its hull sprite has nozzles there: `ART_ENGINES`); the destroyer shows the
   engine bank as its target.
+- **Phone camera closer again** (owner: "make zoom even more on mobile", third time): `CAMERA.touchDiv`
+  520 -> 400, `touchMin` 0.72 -> 0.95: a 390 px landscape phone goes from ~0.75 to ~0.97 zoom (~30% closer).
+  The capital pull-back (`CAPITAL_FRAME.touchPullback` 0.6) is unchanged.
