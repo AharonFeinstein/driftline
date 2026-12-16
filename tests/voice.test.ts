@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { VOICES, voiceKey } from '../src/audio/voiceKey';
-import { ACE_DOWN, ACE_FLEE, ACE_NAME, BAY_LINE, CONTROL, aceEscaped, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, ORDER_REPLIES, WING_KILL_LINES, beamWarning, wingDownLine } from '../src/game/campaign';
+import { ACE_DOWN, ACE_FLEE, ACE_NAME, BAY_LINE, CONTROL, aceEscaped, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, ORDER_REPLIES, WING_KILL_LINES, beamWarning, wingDownLine } from '../src/game/chatter';
 import { MISSION_LIST } from '../src/game/missions';
 import { INTRO, NARRATOR } from '../src/game/story';
 import { type Device, prompt } from '../src/ui/prompts';

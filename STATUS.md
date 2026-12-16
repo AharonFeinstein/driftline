@@ -1,322 +1,61 @@
 # Status
 
-The living "where are we" file. Update it at the end of every task; replace stale lines, keep it short.
+The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
+of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (click-to-command removed; cleaner phone HUD, branch `capital-ships`)_
+_Last updated: 2026-12-16 (codebase tidy for AI work: main.ts split, chatter deterministic, balance tool,
+docs slimmed; on `main`)_
 
 ## Where the game is
 
-Playable flight-and-combat slice plus the first capital-ship mission, in Vite + TypeScript.
-Main menu: **Mission: Ore Lane** (briefing -> mission -> debrief) or **Skirmish** (the endless waves).
-Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce8aaac`
-(publish `dist-single/index.html` as `index.html`).
+Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening Post) / Skirmish, plus a
+narrated intro played as live engine scenes. Published as a private claude.ai artifact (slug
+`a418fb71-ad09-4734-9cd0-17778ce8aaac`, publish `dist-single/index.html` as `index.html`) and as an
+installable web app on GitHub Pages.
 
-- **Flight v2**: angular inertia; assist is a velocity-hold flight computer (cruise at full stick, brakes
-  when released, cancels gravity); Newtonian mode is raw thrust with a structural speed limit. Afterburner.
-  Planet with gravity and bounce damage.
-- **Readability**: predicted-path line (2.5 s, a bigger dot each second; blue with assist, magenta in
-  Newtonian), visible main engine / retro / lateral thrusters, ships drawn 1.35x their hit radius with a
-  long nose, calmer camera (smoothed speed zoom, small look-ahead), screen shake on hits.
-- **Combat**: twin guns with lead indicator, missile lock (hold the nose on target 1.2 s), homing missiles,
-  flares, shields that recharge, power routing (shields/weapons/engines in twelfths).
-- **Wing**: Lark and Vane fight on their own; orders attack-my-target / form-on-me; replaced after a wave.
-- **Waves**: raiders, bombers from wave 3, resupply between waves, comms story lines (Halcyon Control vs
-  the Ashen Reach, over the ice giant Thessaly).
-- **Controls ("simple", default with a mouse)**: mouse aims; keys are ship-relative (owner: "W should mean
-  forward in the direction the ship is facing"): W forward along the nose, S back, A/D strafe; without a
-  mouse A/D turn. (Was screen-relative WASD before.)
-  left click/Space guns, right click/F missile, Shift boost (any direction). DualSense uses the same model
-  (left stick move + throttle, right stick aim). "Classic" ship-relative keys (W thrust, A/D turn, Q/E
-  strafe) on N, and the default on phones (touch buttons). Logic in `src/input/command.ts`.
-- **Movement gap narrowed**: backwards/sideways top speed 80%/85% of forward, side/retro thrust 250.
-- **Motion cues** (owner: movement was hard to see away from the planet, no reference point): world-fixed
-  space dust that streaks with speed (owner: "dust is good") and stronger star parallax. A nav grid was
-  tried and removed (owner: "grid not so much").
-- **Drift halved** (owner asked for 50% less): `FLIGHT.thrustScale` 2 doubles all thrusters, assistGain 7.
-  Assist stop from cruise 237 m -> 117 m (0.9 s); Newtonian braking from top speed 744 m -> 369 m.
-  Numbers in `MOTION_CUES` in `src/render/scene.ts`.
-- **Agility** (owner: needs to maneuver quickly to avoid and flank): player flies a Heron interceptor
-  (cruise 370, turn 4.6 rad/s, angAcc 30 vs raider 3.0 / 12), sideways/back 90%/85% of cruise.
-  **Dodge** (Q simple, Ctrl classic, Circle, touch button): +380 m/s burst the way you're moving, 1.6 s
-  cooldown, 15 boost fuel; HUD shows ready/cooldown. `DODGE` in tuning.ts. AI doesn't dodge yet.
-- **Player livery** (owner: player should look different from wingmen): white hull, amber edge and wing
-  stripes, amber canopy, Heron silhouette (canards + twin fins). Wingmen: steel/teal Kite. Enemies: oxblood/red.
-- **Capital ships** (branch `capital-ships`): ellipse hulls you bounce off (`HULL_BUMP`), targetable
-  subsystems (T cycles ships, then each capital's live parts). Pyre-class destroyer: 4 turrets, beam
-  cannon, shield generator (hull takes 1/4 damage while it stands), engines (destroyed -> dead in space).
-  Capitals were made bigger (owner asked): destroyer 817 m, carrier 954 m, haulers 243 m (`CAPITAL_SCALE`
-  scales the authored paths and part offsets). Haven-class carrier Halcyon with a repair bay behind the stern (slow down inside: hull, shield, burner,
-  a missile + flare every 2 s). Ore haulers follow routes and jump out at the gate.
-  Beam: 3.5 s charge with a red dashed warning line that tracks its target, then 2 s of 170 dps dragged
-  slowly after it, 15 s cooldown. Turrets: 4 dmg / 0.7 s, 1000 m. Haulers 1600 hull. Numbers: `TURRET`, `BEAM`, `SHIELDGEN`,
-  `BAY` in tuning.ts; layouts in `DESTROYER_SUBS` / `CARRIER_SUBS`.
-- **Hitting untargeted parts** (owner asked): top-down, a shot over a capital is above its deck. Bolts
-  fly up to 110 m across the hull (`HULL_PEN`; missiles 60 m) and strike the first live part they pass
-  over, else the plating. Before, shots stopped at the hull edge, so interior parts (shield generator)
-  were unreachable unless a missile was locked on them. Comms say "Cinderfall: turret 2 destroyed." when
-  you knock one out.
-- **Wing orders**: C attack my target, V form, **B disable** (engines), **G turrets** (each wingman takes a
-  different part). Wingmen on their own fight fighters only; raiders screen escorts before haulers;
-  bombers go for big ships.
-- **One flight mode** (owner: "i dont want assist mode, just one flight mode, but make it 10% easier to
-  move around"). The player always flies the softened Newtonian model: raw thrust (x1.1,
-  `FLIGHT.newtonian.thrust`); when you aren't strafing, sideways slides die away at `slip` 1.54/s; with the
-  stick centred the retro thrusters brake at `drag` 1.65/s (from top speed: ~2.2 s, under 500 m). No toggle:
-  Z, the phone Assist button, L1 and the Command `ta` field are gone. AI pilots still fly with the assist
-  controller internally (`Ship.assist`), which nobody sees. History: pure Newtonian was too hard; a 3-mode
-  "Drift" version was built and removed (owner wanted one mode); drag 0.08 -> 1.5 (owner: hard to stop when
-  centring the stick) -> 1.65. Flight school's assist step became "Brake": stop inside marker 4.
-- **Engine sound** (owner: "sound effects for moving"): `Sound.engineMix()` keeps one engine voice for the
-  player and the 4 nearest fighters within 1.4 km. Owner: first version (saw drone + roar) "sounds too
-  much like a car, not futuristic impulse"; now: sine sub hum, a glassy whine (two sines 1.6% apart for
-  shimmer + a fifth, 5.5 Hz tremolo) that climbs with thrust (`Ship.tf`) and a lot with boost, a high
-  plasma rush, an airy hiss for lateral/retro jets; a little reverb. Others quieter, panned, enemies lower.
-  Boost ignition: sub drop + rising shimmer. Dodge: pop + falling whoosh + thump. Not heard.
-- **Training missions** (owner: "start with tutorial missions, use them to test and fine tune"):
-  `src/game/missions/training.ts`. 1 Flight school (markers: move, turn, boost; dodge x2; stop on a marker;
-  land in the carrier bay), 2 Live fire (3 drones; heavy drone by missile; dogfight with 2 aggressors
-  + wingmen), 3 Capital ships (Old Ember hulk: shield gen, turrets via wing order, beam, engines). You
-  can't die in training (`minHull` 25). Main menu lists Training / Missions / Skirmish; the next unfinished
-  one is highlighted; finished ones get a tick (localStorage `driftline-done`). Debrief after training
-  shows each step's time, gun accuracy and damage taken, and keeps the last 30 runs in localStorage
-  (`driftline-training-runs`) to compare while tuning. Scripted pilot finishes Flight school in ~54 s.
-  Mission engine additions: conds `near`, `nearShip`, `did` (player acts since the last stage), `slow`,
-  `flag`, `not`; actions `nav` (HUD nav marker), `flag`, `stage`. Mission text uses `{dodge}`-style
-  control names filled per device (`src/ui/prompts.ts`). Hit events now carry `by`.
-- **Enemies toughened** (owner, after the controls rework: "way better now, just a bit too easy"):
-  raider hull 70->82, shield 30->34, dmg 6->7, fire 0.2->0.18 s, turn 3.0->3.3 (angAcc 12->14), a little
-  faster; bomber hull 200->230, shield 80->92, dmg 12->14, fire 0.32->0.30 s, turn 1.7->1.85. Ore Lane with
-  an idle invulnerable player (8 seeds): still all wins, but a hauler is lost in 7/8 (was 3/8). Training
-  aggressors are raiders too, so they're a bit tougher (you still can't die in training).
-- **Mission scripting** (`src/game/mission.ts`): a mission is data: spawn groups, objectives, triggers
-  (`time`, `dead`, `subDown`, `arrived`, `lost`, `groupGone`, `all`/`any` -> `say`, `spawn`, `objective`,
-  `win`, `lose`). State is JSON in `Game.mission`.
-- **Ore Lane**: escort 3 haulers past the Cinderfall to the jump gate; need 2 of 3. 3 raiders at 25 s,
-  2 bombers + 1 raider at 55 s, 2 raiders at the gate at 95 s. Secondary: knock out the beam. Bonus: kill her.
-  Ships moved apart for the bigger hulls. Balance (idle invulnerable player, 8 seeds, haulers 1600):
-  wingmen win every time, sometimes losing a hauler. Owner found the first version **too hard**; eased (haulers 1400 -> 1600, beam 230 -> 170 dps and
-  11 -> 15 s cooldown, turrets 5/0.6 s -> 4/0.7 s, 2 fewer raiders). Balance check (sim, player idle and
-  invulnerable, 6 seeds): wingmen alone win every time but always lose one hauler, finishing ~108 s.
-  At hauler hull 2000 nothing is ever lost (too easy).
-- **Camera** near a hostile capital (`CAPITAL_FRAME` in view.ts): leans toward the nearest stretch of hull
-  and pulls back at most to 0.8x the normal zoom (`maxPullback`). The hull deliberately runs off-screen:
-  owner said zooming out further made the ship "seem less impressive".
-- **HUD**: objectives panel (mission), target panel shows subsystem armour or the capital's part list,
-  beam-on-your-line warning, jump gate and bigger capital marks on the radar.
-- **Ship art** (owner: "more detail on all the ships, textures"): `src/render/shipArt.ts` paints each
-  (kind, livery) once into an offscreen canvas: shaded hull, bevel, plating grid, panel lines, greebles,
-  lit windows, livery stripes / hazard chevrons, canopy glint, nav lights, nozzles; carrier deck with lights
-  and "04", destroyer prow armour and "CF-11", hauler ore containers and cab. Capitals show scorch marks
-  and fires as their hull drops. Live parts (engines, turrets, beam) are drawn on top.
-- **Carrier follows the convoy** (owner: "carrier should come along but stay out of combat"): `trail` on
-  a ship (mission SpawnSpec `trail`/`trailDist`) makes it hang 2.6 km behind the group, and never closer
-  to a hostile warship than beam range + `STANDOFF.extra` (900 m) + half its length; it slides around
-  that edge. Carrier cruise raised to 90. At 1.3 km trailing it sat in the dogfight lane and the wingmen
-  kept steering around its hull: convoy lost 6/6 idle runs; at 2.6 km it wins 6/6 like before.
-- **AI avoidance**: AI pilots steer around the planet and capital hulls (before, wingmen often died
-  crashing into Thessaly, which cost the convoy).
-- **Gun sound** (owner: "much better sound effects for the guns"): layered synth in `Sound.gun()`: click,
-  falling saw/square zap through a closing low-pass and saturation, sine thump, noise tail into a shared
-  reverb; ±4% pitch variation, stereo pan by position, alternating barrels; enemy lower/grittier, capital
-  turrets a heavy boom. Then made deeper/bassier (owner asked): zap 620->70 Hz, low-pass 2600->180 Hz,
-  louder longer thump (95 Hz), plus a sub sine (~52 Hz). Not checked by ear (no audio in the screenshot harness).
-- **Impact and missile sound** (owner asked): hull hits = crunch + thud + inharmonic metallic ring (plus a
-  muffled cockpit thud when it's you); shield hits = high sizzle + rising zing; missile 'pop' and ship
-  'boom' = layered explosion (crack, low-passed blast, two sine drops, rumble into reverb; capital booms
-  are 4x size). Missiles in flight: one looping rocket voice each (band-passed noise + low saw rumble) for
-  the 6 nearest within 1.6 km, panned, fading with distance, pitch rising as it closes; missiles aimed at
-  you are loudest. Launch = thump + rising whoosh. Impacts throttled (45-90 ms) so beams/crowds don't buzz.
-  `Sound.update()` runs every frame from main.ts.
-- **Destroyer manoeuvres** (owner: "should manoeuvre some, not stay stationary"): `warship()` in pilot.ts
-  closes to 1150 m of the nearest big hostile, circles it (switching direction every 20-40 s), swings the
-  bow onto its beam target while charging/firing, routes round the planet, leashed 1700 m from its start
-  (`WARSHIP` in tuning.ts). Capitals are exempt from gravity (station-keeping): its thrust couldn't beat
-  Thessaly's pull and it crashed. Balance (8 idle seeds): all wins, 3 haulers in 5, 2 in 3.
-- **Saves are per build** (owner saw the carrier not follow): the claude hot snapshot restored a game saved
-  by an older build, whose carrier had no `trail`. Snapshots now carry `__BUILD_ID__` (vite define) and an
-  older save is ignored.
-- **Impact visuals** (owner: "more graphical damage on impacts"): hits scale with damage: flash, sparks,
-  spinning debris shards (some glowing hot), smoke. Shield hits ripple an arc on the shield bubble facing
-  the shot. Capital hulls keep up to 60 scorch scars where they were hit (molten glow cooling to a dark burn,
-  stored in the ship's frame in scene.ts `addScar`). Fighters past half damage trail smoke; past 3/4 they burn.
-- **Planet is flown over** (owner: "planet can be flown over, not impactable"): no collision, no bump
-  damage, shots pass over it, AI no longer steers round it. Gravity eases to zero over the disc (was
-  1/r^2 all the way in, which would fling ships crossing the centre).
-- **Breakable ships** (owner: "more realistic damage, pieces of models break off"), `src/render/wreck.ts`,
-  cosmetic only: destroyed ships shatter into jagged pieces cut from their own sprite (fighters 4-5,
-  capitals 7) that tumble away burning; capitals shed a plating slab every 10% hull lost and when a part
-  is destroyed, leaving a permanent dark breach with a cooling hot rim; fighters lose a chip at half hull.
-  `?shot` hook `batter(name, frac, parts)` / `--batter Cinderfall,0.45,2` for screenshots.
-- **Phone controls** (owner: left joystick = movement, right = two buttons, guns and missiles): a floating
-  move stick on the left half (screen-relative, throttle by throw; the ship faces the way it moves). Big
-  Guns and Missile buttons bottom-right; small Next target / Wing (orders menu) / Flare / Dodge / Boost
-  above them; II and Assist top centre. Portrait shows "turn your phone sideways". `?touch` forces touch
-  mode; `npm run shot -- --phone` uses it. **Not tried on a real phone yet.**
-- **Hold Guns to strafe (phones)** (owner: "need a way to move and strafe, with just the one movement
-  joystick"): while the Guns button is held, the nose locks on the target's lead point (within 1.8 km;
-  otherwise it holds the heading it had) and the stick only moves the ship, so you can strafe, back off
-  and circle while shooting. Release and the nose follows the stick again. `strafeAim()` in main.ts ->
-  `buildCommand(..., holdAim)`. Live fire's dogfight line teaches it (`{strafe}` prompt).
-- **Phone assists** (owner picked all 8): `src/input/assist.ts`, client-side, only fills Command fields:
-  auto-target (nearest enemy ahead, fighters before capitals; a tapped / Next-target pick sticks until it
-  dies), **the nose always follows the stick** (owner: "ship should always aim the way the joystick is pointing
-  (or spin quickly) and manoeuvre quickly"; a combat-lock version that held the nose on the target was
-  replaced), with **phone handling** (sim `Command.agile`: turn x1.8, angular accel x2.2, thrust x1.5,
-  `AGILE` in tuning.ts), hostile bolts drawn 1.6x on phones, **gimballed guns**
-  (sim: `Command.gimbal`, bolts angle up to `GIMBAL.cone` 0.4 rad onto the lead point; phones only),
-  auto-fire (**switched off for now**, owner: "stop guns from auto-firing"; `ASSIST.autoFire`), one-tap missile (armed 8 s, fires when locked), auto-flares
-  at 380 m. Context buttons: Flare only shows with a missile inbound, Dodge pulses on beam threat. Phone
-  camera 0.78x zoom (`CAMERA.touchZoom`). Edge arrows to convoy, gate, and the carrier when hull < 50%.
-  Vibration on hits/kills (Android only).
-- **Look and sound**: glow sprites, smoke, flashes, vignette; filtered-noise synth sound.
+- **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
+  (`DODGE`); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
+- **Controls**: simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
+  phones: floating Move stick + Guns/Missile, hold Guns to strafe-lock, phone assists (`src/input/assist.ts`).
+- **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
+- **Wing**: Lark and Vane, Auto by default (`WING_AUTO`); orders attack / form / disable / turrets / auto.
+- **Capitals**: destroyer, carrier (repair bay), haulers, station; targetable subsystems, beam, turrets,
+  hull bumps, shots cross the deck (`HULL_PEN`); breakable-ship visuals; camera pulls back near capitals.
+- **Enemies**: raider, bomber, interceptor (dodges), lancer gunship, ace Vesk (flees at 30%).
+- **Missions**: data in `src/game/missions/`; story outcomes carry between missions (`driftline-story`).
+- **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
+- **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 6/8 wins (always loses a hauler).
 
-- **Tutorial hints** (owner: "make tutorial more intuitive, flashing dodge button"): mission action
-  `hint {ctl, n?, act?, secs?}` (state `m.hint`, short `m.flash`); every training step names its control.
-  Phones: that button flashes amber (`#pad .hint`), stick steps light the Move ring. Keyboard/controller:
-  a pulsing key label under the ship ("Q  Dodge 1 / 2"). Labels per device in `hintLabel()` (prompts.ts).
-- **Radio voice-overs** (owner: TTS filtered like a radio: metallic, digitally crunchy, faint static,
-  closing beep, static cuts out): the instructor's lines are recorded with the owner's local Kokoro
-  (`~/kokoro-tts`, voice af_heart, Apache-2.0) by `scripts/voice.py` into `public/voice/<hash>.m4a`, one
-  per device wording (36 lines, 1.3 MB). `tests/voice.test.ts` fails if a line has no recording or a stale
-  one is left (`VOICE_LIST=1 npx vitest run tests/voice.test.ts` then `~/kokoro-tts/.venv/bin/python
-  scripts/voice.py`). Played by `src/audio/radio.ts` (`RADIO` numbers): band-pass 380-3300 Hz, peaking
-  ring at 1750 Hz, 2.4 ms comb (tinny), quantised tanh crunch, band of hiss + crackle pops, squelch open,
-  1320 Hz closing beep then the static cuts dead. Queued (max 2 waiting). Single-file build embeds the
-  clips as base64 (`window.__DRIFTLINE_VOICE`). Only 'Instructor Venn' is voiced (`VOICED`).
-- **Wingmen vs warships** (owner: "wing mates should also automatically attack capital ships, right now
-  they just sit there"): with no enemy fighters left they follow your lead: once you're within 2.5 km of a
-  warship they take it apart (turrets/beam, then shield gen, then engines, one part each), if hull > 45%
-  and shields >= 50%, else they regroup. They dodge a beam charging at them / firing through them.
-  Left alone they'd abandon the convoy and die to turrets (Ore Lane lost 8/8). Ore Lane idle: 7/8 wins.
-  Training 3: wing holds formation until ordered (instructor says so).
-- **Capital subsystems redrawn** (owner: circles and their damage "don't look good"): `src/render/parts.ts`.
-  Turrets: octagonal armoured mount, sloped housing with team trim, twin barrels. Beam: emitter with coil
-  bands and a lens that glows as it charges. Shield gen: hex-lattice dome, flickers when damaged. Engines:
-  nozzle bank. Wear builds up (scorch, cracks, embers; smoke under 40%); a hit flashes a white outline.
-  Destroyed: charred jagged crater, bent barrel stub, embers (was a big glowing blob). Part blasts are
-  smaller (flash 120->75, ring grow 200->120).
-- **Wing orders on phones** (owner: "wingman menu not easy in either mode"): a 2x2 panel of big labelled
-  buttons (Attack / Form up / Engines / Turrets). Press Wing and slide onto an order and let go, or tap
-  Wing then tap an order; closes itself after 5 s. The Wing button shows the current order. Landscape:
-  panel sits left of the thumb buttons (doesn't cover the HUD); portrait: centred above them.
-  `npm run shot -- --wing` opens it.
-- **Voices for the escort mission** (owner asked): every speaker has its own Kokoro voice (`VOICES` in
-  src/audio/voiceKey.ts): Control bm_george, deck bm_lewis, Lark am_michael, Vane af_bella, haulers
-  am_adam / bm_daniel / bf_isabella, Warning af_nova (fast), instructor af_heart. Keys hash speaker + text.
-  Recorded: all mission lines plus the chatter campaign.ts can say (kill calls, order replies, wing down,
-  hauler breach, warnings, bay) - exported constants there, listed by tests/voice.test.ts. 96 lines, 2.3 MB.
-  Skirmish wave lines are not voiced (text only). Missile warning now reads "Drop flares." (all devices).
-- **Wingmen on Auto by default** (owner: "should by default be on auto and generally be doing the right
-  thing"): new order `auto` (R / L1 / Wing menu). They score enemies (`WING_AUTO` in pilot.ts): close to
-  them and to you, big bonus for one attacking a friendly warship or hauler, for one on your tail, for
-  bombers; ignore enemies >3.5 km from you that aren't attacking us; re-think every ~1.7 s; fall back on
-  you below 35% hull; with no fighters left, take the warship apart (as before). "Attack" now means your
-  target until it dies, then back to Auto. Ore Lane, idle invulnerable player, 12 seeds: 10/12 wins and
-  3 wingmen lost (was 9/12 and 5).
-- **Camera frames the Halcyon too**: the capital zoom-out works for our own carrier, not only enemy warships.
-- **Phone zoom and bigger destroyers** (owner: "zoomed out too much in general on mobile, and Old Ember
-  is not big enough"): `CAMERA.touchZoom` 0.78 -> 0.95. `CAPITAL_SCALE.destroyer` 1.9 -> 2.6 (1118 m; Old
-  Ember and Cinderfall are both Pyre-class). `HULL_PEN.bolt` 110 -> 160 so a bolt still reaches the
-  shield generator mid-deck. Ore Lane idle (invulnerable player, 12 seeds): 10/12 wins.
-- **Flight School legs longer** (owner: "distances not far enough in 1st tutorial"): ~1.4 km, ~1.9 km,
-  ~5 km boost leg, ~4 km back to marker 4, ~2.6 km to the bay. Scripted pilot: ~67 s (was ~54 s).
-- **Intro and campaign start** (owner: "need some intro story before first mission too"; campaign
-  missions 1-2 of the plan):
-  - Intro: `src/game/story.ts` (6 narrated panels: the driftlines, Thessaly's driftstone, the Ashen Reach's
-    dark gates, the Halcyon, Kestrel, and something in the rings answering the gates). First visit shows
-    a title card (its tap lets audio play), then the panels; Next/Enter, Skip, auto-advance; menu button
-    "The story so far" replays it (`driftline-intro`). Narrator bf_emma, played clean (`VOICES.plain`, no radio chain).
-  - **Intro animated in the engine** (owner: "intro story needs animation using game engine"):
-    `src/ui/intro.ts` builds one live World per panel (real sim + AI routes + renderer, scripted camera,
-    no HUD/labels; captions in a bottom bar over it). 0 haulers ride glowing driftline currents out of a
-    gate; 1 haulers in Thessaly's rings, driftstone glints; 2 the Cinderfall and raiders jump in on a red
-    current, its beam firing; 3 the Halcyon launches fighters over a convoy; 4 Kestrel (player livery) +
-    Lark and Vane fly an S, raiders cross; 5 a dark crystal spire in the ring pulses, a gate answers, the
-    Wren's scan reaches it. Shot hook `--intro N --seconds S`.
-  - Story outcomes: mission action `story {key,value}`, cond `story {key,is}`; saved on a win to
-    `driftline-story` and passed into later missions. Recorded so far: `vesk` (dead / escaped, Ore Lane),
-    `wren` (saved), `approach` (quiet / loud), `alarm` (yes / no), `post` (destroyed).
-  - Briefing choice: `MissionDef.choice` -> buttons on the briefing card; spawns group `start_<option>`;
-    cond `choice`. Also new: cond `hullBelow`, action `route` (send a ship off), SpawnSpec `hullMult` (`Ship.hm`,
-    used by `maxHull`), `MissionDef.rocks` / `planet`.
-  - Asteroids (`World.rocks`): ships bounce off (like hull bumps), shots break on them (cover, 'rock'
-    event sparks), AI steers past, seeded fields per mission, grey radar dots, lumpy cratered rocks.
-  - **Lifeline**: the survey ship Wren (2x hull) crippled in a ring field; hold 90 s while her engines
-    restart (raiders, interceptors, bombers), then escort her home past the gunship Harrow. Idle player
-    parked by the Wren: 5/6 wins.
-  - **Listening Post**: destroy Watchpost Sere (new `station` class: hub with 4 turrets, shield gen and a
-    new `mast` part). Approach on the briefing: quiet (you + Vane in the rocks; once spotted, 20 s to kill
-    the mast) or loud (full wing + defenders, 45 s). Mast alive at the deadline -> help (gunship Bastion
-    + fighters), and Vesk returns if he escaped Ore Lane. Can't be won idle (you must kill the station).
-  - tests/campaign.test.ts. Shot hooks: `--intro N`, `--mission id --choice quiet`.
-  - Not yet: campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using `approach`/`alarm`.
-- **Loadouts and new enemies** (owner picked "2 and 3" from the fun list):
-  - Guns (`GUNS` in tuning.ts): Pulse laser (default), Scatter cannon (4-bolt spread, short), Rail driver
-    (slow heavy fast slug), Ion cannon (`WEAPON_FX.ion`: shields x2.2, hull x0.35, ship parts x1.8).
-  - Missiles (`MISSILES`): Seeker x8 (default), Swarm pod x6 (4 small missiles per launch, quick lock),
-    Breaker torpedo x3 (long lock, 170 dmg, plating x2.5).
-  - Chosen on the briefing card (not training) and the new Skirmish card; saved on the device
-    (`driftline-loadout`). Unlocks (`UNLOCKS`): Live fire -> scatter + swarm, Capital ships -> ion +
-    torpedo, Ore Lane -> rail. Debrief names what a first win unlocked. AI ships keep their class guns.
-  - Each gun has its own bolt look and sound; torpedo = fat orange glow, swarm = small darts.
-  - Enemies: Ashen interceptor (fast, dodges bolts it sees coming: `DODGERS`), Ashen lancer gunship
-    (tough, holds ~1.1 km off and lobs missiles: `GUNSHIP_AI`); both hunt the escort fighters, not haulers
-    (when they went for haulers Ore Lane was lost 11/12). Ace Vesk (interceptor, `ACE`: 2.6x hull,
-    near-perfect aim, dodges a lot; breaks off at 30% hull and jumps out unless you finish him; gold name
-    + ring; voiced, bm_fable). Ore Lane: interceptor in the first wave, gunship at 75 s, Vesk + an
-    interceptor at 95 s. Skirmish: interceptors from wave 2, gunship from 4, Vesk on 5.
-  - Ore Lane idle invulnerable player, 12 seeds: 8/12 wins (was 10/12) - the player's help now matters.
-  - tests/weapons.test.ts. Screenshot hooks: `--brief ore-lane [--unlockAll]`, `--spawn interceptor,ace,gunship`.
-- **Enemies fight back harder** (owner: kill time is fine, "they should be better at fighting back"):
-  `ENEMY_AI` in tuning.ts. Steadier aim (jitter 0.12 -> 0.05), open fire at 880 m (was 820) from a wider
-  cone, raiders carry 2 missiles (~one per 4 s of lock). Scripted 1v2 duel: their damage per second +~50%,
-  time to kill them unchanged. Tried and dropped: bolt-dodging and harder strafing (both made them much
-  slower to kill). An idle player in skirmish now dies in ~20 s (was ~50 s). Ore Lane, idle but
-  invulnerable player: 7/8 wins (unchanged). Wingmen keep the old numbers.
-- **Click / tap to command removed** (owner: "doesn't work well"): the autopilot (commit 2ba82b9) was
-  reverted. A tap on phones targets the enemy / capital part nearest it again; desktop N toggles simple /
-  classic only.
-- **Cleaner phone HUD** (owner: "UI cleaner on mobile so there is more visible play area"): `drawCompact`
-  in hud.ts has no boxes: only the newest comms line on a faint scrim (fades out), hull/shield as two thin
-  unlabelled bars under the pause button, smaller radar (R 32) with the objective and target as plain
-  text under it. Missile/flare counts are on their buttons; Dodge dims while not ready. Buttons smaller
-  and more see-through (Guns 104 -> 88, Missile 84 -> 70, small 48 -> 42; "Next target" -> "Target").
-  The resting Move ring hides after the stick is first used (unless a tutorial step lights it).
-- **Portrait tried and dropped** (owner: "portrait doesn't work, forget it"): phones are landscape only again
-  ("Turn your phone sideways" screen, manifest orientation landscape). The portrait HUD/thumb layout code
-  is still there but unused (`tall` in hud.ts drawCompact, portrait media rules in style.css).
-- **Halcyon bigger** (owner asked): `CAPITAL_SCALE.carrier` 1.8 -> 2.8 (1484 m long); `BAY.ox` follows the
-  hull. Flight School keeps its bow where it was. Ore Lane idle (invulnerable player): 6/8 wins.
-- **Capital zoom-out on phones** (owner: "on mobile there should also be the zoom out on capital ship"):
-  an absolute zoom floor stopped it on phones (their base zoom was already below it). Now relative:
-  `CAPITAL_FRAME.touchPullback` 0.6 (desktop `maxPullback` 0.8).
-- **Installable web app** (owner: Install did nothing on Chrome mobile; the artifact runs in a frame
-  on claude.ai, so Chrome only sees claude.ai): public repo `AharonFeinstein/driftline`, GitHub Pages at
-  https://aharonfeinstein.github.io/driftline/ via `.github/workflows/pages.yml` on push to `main`.
-  Manifest (fullscreen, landscape), `sw.js` (page network-first, assets cache-first), icons drawn by a
-  script (Heron on a teal ring). The artifact is still published too.
+## Owner decisions (don't undo without asking)
 
-## Owner feedback
-
-- First prototype felt "cheap, old-school arcade" and the ship's movement was hard to predict.
-  Flight v2 was "better", but movement should be simpler: "think Fortnite controls for moving and
-  aiming". Simple scheme above is the response; **not yet played by the owner**.
-- Wants mobile play: twin-stick touch built, waiting on a real-phone try.
-- Wants: mouse control, PS5 controller (left stick move incl. throttle, right stick aim). Done; real
-  DualSense not tested yet (the artifact's sandboxed frame may block the Gamepad API; `npm run dev` works).
-- Co-op is the multiplayer focus, dogfighting second.
+- One flight mode, no assist toggle ("just one flight mode, 10% easier to move around").
+- Keys are ship-relative ("W should mean forward in the direction the ship is facing").
+- Space dust yes, nav grid no. Planet is flown over (no collision). Phones are landscape only (portrait
+  dropped; its layout code is unused). No click/tap-to-command autopilot (removed: "doesn't work well").
+- Guns never auto-fire on phones (`ASSIST.autoFire` off). The nose follows the phone stick.
+- Capitals stay big and run off-screen; don't zoom out to fit them ("seems less impressive").
+- Wingmen default to Auto and should "generally be doing the right thing".
+- Enemies: kill time is right; they should fight back hard (`ENEMY_AI`). Ore Lane was once too hard.
+- Engine sound should be "futuristic impulse", not a car. Guns deep and bassy.
+- Everything original; co-op is the multiplayer goal, PvP second.
 
 ## Next
 
-0. Owner plays the three training missions (desktop and phone) and reads the step times / accuracy in
-   the debrief; tune controls and difficulty from that.
-1. Owner plays flight v2 and gives feel notes (turn rate, braking, cruise speed, camera). Tune in
-   `src/sim/tuning.ts` / `CAMERA`.
-2. Owner plays Ore Lane: is it winnable and fun? Tune beam/turret/hauler numbers and spawn timings.
-   Not yet: "protect" wing order, AI dodging, capital-vs-capital fire, a second mission.
+0. Owner plays the training missions (desktop + phone) and reads the debrief times/accuracy; tune.
+1. Owner feel notes on flight (turn rate, braking, cruise, camera) -> `tuning.ts` / `CAMERA`.
+2. Ore Lane fun/winnable? Then campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using
+   the `approach`/`alarm` story keys.
 3. Two-player co-op over the network (authoritative server reusing `src/sim`, client prediction).
+
+## Engineering backlog (from the 2026-12-16 review)
+
+- `render/hud.ts` (411 lines) and `render/scene.ts` (499) and `audio/sound.ts` (531) are the next big
+  files; split by concern if a change gets awkward (e.g. hud: panels / radar / markers / compact).
+- Mission data files have 200-325 char lines; reflow when touching them.
+- Skirmish wave lines are not voiced.
 
 ## Known issues
 
 - An off-screen target arrow can sit under the comms panel.
-- The `?shot` WebKit screenshots don't run requestAnimationFrame; `__driftline.run()` steps the sim itself.
+- Real phone and real DualSense not tried yet. Audio never checked by ear.
+- `?shot` WebKit screenshots don't run requestAnimationFrame; `__driftline.run()` steps the sim itself.

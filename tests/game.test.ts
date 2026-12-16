@@ -19,6 +19,13 @@ describe('simulation', () => {
     expect(JSON.stringify(a.world)).toBe(JSON.stringify(b.world));
   });
 
+  it('the whole Game replays exactly, radio chatter included (no Math.random in game rules)', () => {
+    const run = () => { const g = newGame('skirmish', 9); runGame(g, 60, () => ({ fire: true, turn: 0.3, thrust: 0.5 })); return g; };
+    const a = run(), b = run();
+    expect(a.comms.length).toBeGreaterThan(1);
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+
   it('world state survives a JSON round trip (snapshots, network)', () => {
     const g = newGame('skirmish', 7);
     runGame(g, 5);

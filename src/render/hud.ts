@@ -1,6 +1,7 @@
 // Cockpit HUD: comms, target, ship status, power, radar, and in-world markers.
 import type { Game } from '../game/campaign';
-import { CONTROL, missionDef } from '../game/campaign';
+import { missionDef } from '../game/campaign';
+import { CONTROL } from '../game/chatter';
 import { isCapital, targetOf, type Target } from '../sim/targets';
 import { cl, dist, lead, TAU } from '../sim/math';
 import { BEAM, DODGE, SHIPS } from '../sim/tuning';

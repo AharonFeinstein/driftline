@@ -3,15 +3,10 @@
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl, dist, lead, rnd, wrapA } from '../sim/math';
 import { hitR, hullValue, isCapital, subAlive, targetOf, type Target } from '../sim/targets';
-import { ACE, BEAM, DODGE, DODGERS, ENEMY_AI, GUN, GUNSHIP_AI, SHIPS, STANDOFF, WARSHIP } from '../sim/tuning';
+import { ACE, AVOID, BEAM, DODGE, DODGERS, ENEMY_AI, FORM, GUN, GUNSHIP_AI, RAIDER_SCREEN, ROUTE, SHIPS, STANDOFF, WARSHIP, WING_AUTO, WING_CAPITAL } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { maxHull, nearestHostile } from '../sim/world';
 import { lockTime } from '../sim/step';
-
-const FORM = { back: 70, side: 75, gain: 1.6 };
-const ROUTE = { reach: 140 };
-/** Raiders go after any escort fighter within this range before attacking haulers. */
-const RAIDER_SCREEN = 1800;
 
 /** Hold a slot behind and beside the leader, matching its velocity. */
 export function formUp(s: Ship, leader: Ship): Command {
@@ -73,13 +68,6 @@ function partFor(w: World, s: Ship, leader: Ship | undefined, mode: 'disable' | 
   return parts[(s.slot > 0 ? 1 : 0) % parts.length].id;
 }
 
-/**
- * Wingmen on their own, with no fighters left to fight, follow the leader's lead against an enemy warship:
- * once the leader is within `leaderNear` of it, they take it apart: guns (turrets, beam) first, then the
- * shield generator, then the engines, each wingman on a different part. (Left to themselves they'd leave a
- * convoy between fighter waves and die to the turrets: Ore Lane was lost 8/8 that way.)
- */
-const WING_CAPITAL = { range: 5000, order: [['turret', 'beam'], ['shieldgen', 'mast'], ['engine']] as const, minHull: 0.45, minShield: 0.5, leaderNear: 2500 };
 /** Healthy enough to take on a warship's guns; otherwise regroup on the leader while shields recharge. */
 const fitForCapital = (s: Ship) => s.hull > maxHull(s) * WING_CAPITAL.minHull && s.shield >= SHIPS[s.kind].shield * WING_CAPITAL.minShield;
 function warshipPart(w: World, s: Ship, leader: Ship): Target | undefined {
@@ -109,13 +97,6 @@ function beamDodge(w: World, s: Ship): number | undefined {
   return undefined;
 }
 
-/**
- * Wingmen on auto (owner: by default they should "generally be doing the right thing"): fight whatever
- * threatens the group most. Score = closeness to them and to the leader, plus big bonuses for an enemy
- * attacking a friendly warship or hauler (bombers on the convoy), for one on the leader's tail, and for
- * bombers. Enemies far from the leader that aren't attacking anyone of ours are left alone (stay escort).
- */
-export const WING_AUTO = { leash: 3500, protect: 1500, onLeader: 800, bomber: 400, leaderWeight: 0.5, rethink: 0.01, retreatHull: 0.35 };
 function bestThreat(w: World, s: Ship, leader: Ship): Ship | undefined {
   const A = WING_AUTO;
   let best: Ship | undefined, bs = -Infinity;
@@ -166,9 +147,6 @@ function chooseTarget(w: World, s: Ship, leader: Ship | undefined): Target | und
   t = pick ? targetOf(w, pick.id) : undefined;
   return t;
 }
-
-/** Look ahead this far (s) and keep this margin (m) from capital hulls. */
-const AVOID = { ahead: 0.9, margin: 70 };
 
 /** If the ship is about to fly into a capital hull, steer the velocity out and away from it. */
 function avoidHulls(w: World, s: Ship, c: Command): Command {

@@ -218,3 +218,31 @@ export const ACE = { hullMult: 2.6, jitter: 0.02, dodgeChance: 0.5, fleeAt: 0.3,
 export const DODGERS = { miss: 2.2, look: 0.35, chance: 0.12 };
 /** Gunships hang back at this range and lob missiles. */
 export const GUNSHIP_AI = { standoff: 1100, missile: 0.008 };
+
+// ---- AI pilots (src/ai/pilot.ts) ----
+/** Wingman formation slot behind/beside the leader, and how hard they chase it. */
+export const FORM = { back: 70, side: 75, gain: 1.6 };
+/** A waypoint counts as reached within this distance. */
+export const ROUTE = { reach: 140 };
+/** Raiders go after any escort fighter within this range before attacking haulers. */
+export const RAIDER_SCREEN = 1800;
+/**
+ * Wingmen on their own, with no fighters left to fight, follow the leader's lead against an enemy warship:
+ * once the leader is within `leaderNear` of it, they take it apart: guns (turrets, beam) first, then the
+ * shield generator, then the engines, each wingman on a different part. (Left to themselves they'd leave a
+ * convoy between fighter waves and die to the turrets: Ore Lane was lost 8/8 that way.)
+ */
+export const WING_CAPITAL = { range: 5000, order: [['turret', 'beam'], ['shieldgen', 'mast'], ['engine']] as const, minHull: 0.45, minShield: 0.5, leaderNear: 2500 };
+/**
+ * Wingmen on auto (owner: by default they should "generally be doing the right thing"): fight whatever
+ * threatens the group most. Score = closeness to them and to the leader, plus big bonuses for an enemy
+ * attacking a friendly warship or hauler (bombers on the convoy), for one on the leader's tail, and for
+ * bombers. Enemies far from the leader that aren't attacking anyone of ours are left alone (stay escort).
+ */
+export const WING_AUTO = { leash: 3500, protect: 1500, onLeader: 800, bomber: 400, leaderWeight: 0.5, rethink: 0.01, retreatHull: 0.35 };
+/** Look ahead this far (s) and keep this margin (m) from capital hulls. */
+export const AVOID = { ahead: 0.9, margin: 70 };
+
+// ---- Phone input (main.ts) ----
+/** Holding Guns on a phone locks the nose on the target's lead point within this range. */
+export const STRAFE_LOCK = { range: 1800 };

@@ -6,8 +6,10 @@ export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber' | 'interceptor' 
 export type GunId = 'pulse' | 'flak' | 'rail' | 'ion';
 export type MslId = 'seeker' | 'swarm' | 'torpedo';
 export interface Loadout { gun: GunId; msl: MslId }
-/** attack: free/my target; form: on my wing; disable: go for a capital's engines; turrets: strip its guns */
-/** auto (default): wingmen pick their own fights; attack: your target until it dies, then auto. */
+/**
+ * Wing orders. auto (default): wingmen pick their own fights; attack: your target until it dies, then auto;
+ * form: on your wing; disable: go for a capital's engines; turrets: strip its guns.
+ */
 export type WingOrder = 'auto' | 'attack' | 'form' | 'disable' | 'turrets';
 export type SubKind = 'engine' | 'turret' | 'beam' | 'shieldgen' | 'mast';
 
@@ -76,9 +78,9 @@ export interface Ship extends Body {
   msl?: MslId;
   /** named enemy ace: dodges, aims better, retreats when beaten */
   ace?: boolean;
-  /** flying off the field (an ace breaking away); removed once far enough */
   /** hull multiplier for a one-off sturdier ship (mission data) */
   hm?: number;
+  /** flying off the field (an ace breaking away); removed once far enough */
   fleeing?: boolean;
   /** current target id, -1 for none */
   tgt: number;

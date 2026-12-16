@@ -9,6 +9,7 @@ import type { Command, Loadout, Ship, SimEvent, World } from '../sim/types';
 import { byId, createWorld, makeAce, nearestHostile, spawnShip } from '../sim/world';
 import { check, newMissionState, placeRocks, spawnGroup, type Act, type MissionState } from './mission';
 import { MISSIONS } from './missions';
+import { ACE_DOWN, ACE_FLEE, ACE_NAME, aceEscaped, BAY_LINE, beamWarning, chance, CONTROL, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, ORDER_REPLIES, pick, WAVE_LINES, WING_KILL_LINES, WINGMEN, wingDownLine } from './chatter';
 
 export interface Msg {
   who: string;
@@ -31,16 +32,6 @@ export interface Game {
   mission?: MissionState;
 }
 
-export const CONTROL = 'Halcyon Control';
-export const WINGMEN = ['Lark', 'Vane'] as const;
-const WAVE_LINES = [
-  'Kestrel, Ashen Reach raiders are hitting the ore lanes over Thessaly. Clear them out.',
-  'More raiders dropping in from the outer belt. Vectoring them to you.',
-  'Heavy signature. That is a bomber, Kestrel. Lock it up and use your missiles.',
-  'They are committing everything they have left. Hold the lane.',
-  'Ace on the board: that is Vesk. Everything they have, Kestrel. Hold on.',
-];
-const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
 export const player = (g: Game): Ship | undefined => byId(g.world, g.pid);
 export const missionDef = (g: Game) => (g.mission ? MISSIONS[g.mission.id] : undefined);
@@ -135,26 +126,6 @@ function resupply(g: Game): void {
   say(g, CONTROL, `Wave ${g.wave} clear. Rearming you: +4 missiles, +3 flares, hull patched.${missing.length ? ' Replacement wingmen launching.' : ''} Next contacts in five seconds.`);
 }
 
-// Radio chatter that can happen in any mission (exported so tests/voice.test.ts can list it for recording).
-export const ACE_NAME = 'Vesk';
-export const ACE_FLEE = 'Not today. This is not over, Kestrel.';
-export const ACE_DOWN = 'Vesk is down! That was their ace, Kestrel. Outstanding.';
-export const aceEscaped = (name: string) => `${name} broke off and jumped out. We will see that one again.`;
-export const KILL_LINES = ['Good kill, Kestrel.', 'Confirmed kill. Keep it up.', 'Splash one for Kestrel.'];
-export const WING_KILL_LINES = ['Splash one.', 'Got him.', 'That one is mine, Kestrel.', 'Scratch one raider.'];
-export const wingDownLine = (name: string) => `${name} is down. Ejection confirmed, SAR is on the way.`;
-export const HAULER_BREACH = 'Hull breach! We are breaking up!';
-export const MISSILE_WARNING = 'Missile launch detected. Drop flares.';
-export const beamWarning = (name: string) => `${name} is charging its beam. Watch for the red line.`;
-export const BAY_LINE = 'You are in the bay. Hold still, patching you up.';
-export const ORDER_REPLIES: Record<string, string[]> = {
-  auto: ['Copy, picking our own fights.', 'Weapons free.', 'We will cover you, Kestrel.'],
-  attack: ['Copy, engaging your target.', 'On it.', 'Moving to attack.'],
-  form: ['Forming on your wing.', 'Copy, coming back.', 'On your wing, Kestrel.'],
-  disable: ['Going for her engines.', 'Copy, disabling.', 'Engines it is.'],
-  turrets: ['Stripping her guns.', 'Copy, hitting the turrets.', 'Going after the turrets.'],
-};
-
 /** Count what the player does, for tutorial `did` conditions and the training debrief. */
 function countActs(g: Game, ev: SimEvent[], cmd: Command, dt: number): void {
   const m = g.mission, p = player(g);
@@ -189,8 +160,8 @@ function applyRules(g: Game, ev: SimEvent[]): void {
         if (e.name === ACE_NAME) { say(g, CONTROL, ACE_DOWN); if (m) m.story.vesk = 'dead'; }
         if (m) m.kills++;
         const killer = w.ships.find((s) => s.id === e.by);
-        if (e.by === g.pid) { if (Math.random() < 0.45) say(g, CONTROL, pick(KILL_LINES)); }
-        else if (killer && killer.team === 0 && killer.ai && !killer.route && Math.random() < 0.6) say(g, killer.name, pick(WING_KILL_LINES));
+        if (e.by === g.pid) { if (chance(w, e.id, 0.45)) say(g, CONTROL, pick(w, e.id, KILL_LINES)); }
+        else if (killer && killer.team === 0 && killer.ai && !killer.route && chance(w, e.id, 0.6)) say(g, killer.name, pick(w, e.id, WING_KILL_LINES));
       } else if (e.id === g.pid) {
         g.over = true;
         if (m && m.status === 'active') { m.status = 'lost'; m.endText = missionDef(g)!.losePlayerText; }
@@ -212,7 +183,7 @@ function applyRules(g: Game, ev: SimEvent[]): void {
       g.score += 500;
     } else if (e.t === 'order' && e.id === g.pid) {
       w.ships.filter((s) => s.team === 0 && s.ai && !s.route && s.kind === 'wing').forEach((s, i) =>
-        say(g, s.name, pick(ORDER_REPLIES[e.o]), 0.3 + i * 0.7));
+        say(g, s.name, pick(w, s.id, ORDER_REPLIES[e.o]), 0.3 + i * 0.7));
     }
   }
 }

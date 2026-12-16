@@ -11,7 +11,8 @@
     "verify": "tsc --noEmit && vitest run",
     "build": "tsc --noEmit && vite build && node scripts/inline.mjs",
     "preview": "vite preview",
-    "shot": "node scripts/shot.mjs"
+    "shot": "node scripts/shot.mjs",
+    "balance": "vitest run --config vitest.balance.config.ts --silent=false"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
