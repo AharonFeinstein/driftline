@@ -96,16 +96,45 @@ describe('capital ships', () => {
     expect(f.y).toBeLessThan(0);
   });
 
-  it("a carrier's bay repairs friendly fighters that slow down in it", () => {
+  it('a fighter flies onto the carrier runway from the stern, lands and is repaired', () => {
     const w = arena();
     const c = spawnShip(w, 'carrier', 0, 0, 0, 0, 'Halcyon');
-    const f = spawnShip(w, 'fighter', 0, BAY.ox, 0, 0, 'p');
+    const A = SHIPS.carrier.len! / 2;
+    const f = spawnShip(w, 'fighter', 0, -A - 300, 0, 0, 'p');
     f.hull = 40;
     f.mis = 0;
-    const ev = run(w, 5, () => ({ [f.id]: {}, [c.id]: {} }));
+    // fly in along the centre line, then let go of the stick: the retro thrusters stop us on the deck
+    run(w, 2, () => ({ [f.id]: { thrust: 1 }, [c.id]: {} }));
+    const ev = run(w, 6, () => ({ [f.id]: {}, [c.id]: {} }));
+    expect(f.x).toBeGreaterThan(-A);
+    expect(f.deck).toBe(c.id);
     expect(ev.some((e) => e.t === 'bay' && e.id === f.id)).toBe(true);
     expect(f.hull).toBeGreaterThan(110);
     expect(f.mis).toBeGreaterThanOrEqual(2);
+  });
+
+  it('the carrier hull still bumps a fighter that comes in from the side, and the runway edges hold it', () => {
+    const w = arena();
+    const c = spawnShip(w, 'carrier', 0, 0, 0, 0, 'Halcyon');
+    const B = SHIPS.carrier.wid! / 2;
+    const side = spawnShip(w, 'fighter', 0, 0, -B - 200, Math.PI / 2, 'side');
+    run(w, 3, () => ({ [side.id]: { thrust: 1 }, [c.id]: {} }));
+    expect(side.y).toBeLessThan(-B + 1);
+    expect(side.deck).toBeUndefined();
+    // already on the deck, pushing sideways: stays within the runway
+    const on = spawnShip(w, 'fighter', 0, -200, 0, Math.PI / 2, 'on');
+    run(w, 3, () => ({ [on.id]: { thrust: 1 }, [c.id]: {} }));
+    expect(on.deck).toBe(c.id);
+    expect(Math.abs(on.y)).toBeLessThanOrEqual(BAY.halfW + 0.01);
+  });
+
+  it('an enemy fighter cannot use the runway', () => {
+    const w = arena();
+    const c = spawnShip(w, 'carrier', 0, 0, 0, 0, 'Halcyon');
+    const A = SHIPS.carrier.len! / 2;
+    const e = spawnShip(w, 'raider', 1, -A - 300, 0, 0, 'e');
+    run(w, 3, () => ({ [e.id]: { thrust: 1 }, [c.id]: {} }));
+    expect(e.x).toBeLessThan(-A + 20);
   });
 });
 

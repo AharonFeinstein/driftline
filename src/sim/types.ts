@@ -118,8 +118,11 @@ export interface Ship extends Body {
   /** follow this mission group from behind (support ships like the carrier), at this distance */
   trail?: string;
   trailDist?: number;
-  /** inside a friendly carrier's repair bay this step */
+  /** landed on a friendly carrier's runway this step (repairing) */
   inBay?: boolean;
+  /** over this friendly carrier's runway, and its velocity (retro braking matches it) */
+  deck?: number;
+  deckV?: [number, number];
 }
 
 export interface Shot extends Body {

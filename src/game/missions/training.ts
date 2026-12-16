@@ -14,10 +14,10 @@ const wing = (x: number, y: number, a: number): SpawnSpec[] => [
 ];
 
 // ---------------------------------------------------------------- 1. Flight school
-// the bow stays where it was when the carrier grew; the bay is BAY.ox behind the centre (carrier faces +x)
+// the bow stays where it was when the carrier grew; the touchdown spot is BAY.ox behind the centre (carrier faces +x)
 const CARRIER: [number, number] = [-3723 - SHIPS.carrier.len! / 2, 2600];
 const BAY_AT: [number, number] = [CARRIER[0] + BAY_SPEC.ox, CARRIER[1]];
-// marker legs about doubled (owner: "distances not far enough"): ~1.4 km, ~1.9 km, ~5 km (boost), ~4 km back, then ~2.6 km to the bay
+// marker legs about doubled (owner: "distances not far enough"): ~1.4 km, ~1.9 km, ~5 km (boost), ~4 km back, then ~2.6 km to the runway
 const A: [number, number] = [-1950, 2600];
 const B: [number, number] = [-3600, 1150];
 const C: [number, number] = [1100, 200];
@@ -36,7 +36,7 @@ export const FLIGHT_SCHOOL: MissionDef = {
     { id: 'course', text: 'Fly the marker course', kind: 'primary' },
     { id: 'dodge', text: 'Dodge twice', kind: 'primary' },
     { id: 'newton', text: 'Stop on a marker', kind: 'primary' },
-    { id: 'dock', text: 'Land in the Halcyon bay', kind: 'primary' },
+    { id: 'dock', text: 'Land on the Halcyon', kind: 'primary' },
   ],
   groups: {
     start: [
@@ -60,8 +60,8 @@ export const FLIGHT_SCHOOL: MissionDef = {
       { t: 'stage', name: 'Brake' }, { t: 'nav', x: D[0], y: D[1], r: 170, label: 'Marker 4' }, { t: 'objective', id: 'dodge', state: 'done' },
       { t: 'hint', ctl: 'brake' }, { t: 'say', who: COACH, text: 'Your ship keeps its momentum. {brake} and the retro thrusters brake you. Fly to the marker and come to a stop inside it.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Brake' }, { t: 'near', x: D[0], y: D[1], r: 170 }, { t: 'slow', below: 40 }] }, do: [
-      { t: 'stage', name: 'Land' }, { t: 'objective', id: 'newton', state: 'done' }, { t: 'nav', x: BAY_AT[0], y: BAY_AT[1], r: 140, label: 'Halcyon bay' },
-      { t: 'say', who: COACH, text: 'Last one: land on the Halcyon. Fly slowly into the glowing ring behind her stern; that is where you repair and rearm in a fight.' }] },
+      { t: 'stage', name: 'Land' }, { t: 'objective', id: 'newton', state: 'done' }, { t: 'nav', x: BAY_AT[0], y: BAY_AT[1], r: 120, label: 'Halcyon runway' },
+      { t: 'say', who: COACH, text: 'Last one: land on the Halcyon. Line up behind her stern, follow the lights onto the runway and slow right down on the deck. That is where you repair and rearm in a fight.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Land' }, { t: 'did', what: 'bay' }] }, do: [
       { t: 'objective', id: 'dock', state: 'done' }, { t: 'nav' }, { t: 'win', text: 'Flight school complete. Next: live fire.' }] },
   ],
@@ -119,7 +119,7 @@ export const CAPITAL_DRILL: MissionDef = {
   training: true,
   briefing: [
     'The Old Ember is a retired Pyre-class destroyer the Reach left behind. Her guns still work. You will take her apart one system at a time.',
-    "You can't be shot down in training, and the Halcyon's bay is behind you if you want repairs.",
+    "You can't be shot down in training, and the Halcyon's runway is behind you if you want repairs.",
   ],
   objectives: [
     { id: 'shieldgen', text: 'Destroy the shield generator', kind: 'primary' },

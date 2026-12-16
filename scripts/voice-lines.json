@@ -105,11 +105,11 @@
   "text": "Your ship keeps its momentum. Let go of the left stick and the retro thrusters brake you. Fly to the marker and come to a stop inside it."
  },
  {
-  "key": "e3a78b89",
+  "key": "9559efbf",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
-  "text": "Last one: land on the Halcyon. Fly slowly into the glowing ring behind her stern; that is where you repair and rearm in a fight."
+  "text": "Last one: land on the Halcyon. Line up behind her stern, follow the lights onto the runway and slow right down on the deck. That is where you repair and rearm in a fight."
  },
  {
   "key": "cd578e46",
@@ -875,10 +875,10 @@
   "text": "Old Ember is charging its beam. Watch for the red line."
  },
  {
-  "key": "07194be0",
+  "key": "407ccb4b",
   "who": "Halcyon deck",
   "voice": "bm_lewis",
   "speed": 1.05,
-  "text": "You are in the bay. Hold still, patching you up."
+  "text": "You are down on the deck. Hold still, patching you up."
  }
 ]

@@ -332,3 +332,15 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   bit"). Holding Guns locked the nose on the target's lead point at full turn rate; now capped at
   `STRAFE_LOCK.turn` 0.55 x turn rate (main.ts clamps `Command.turn` while locked; fly() ramps to it, so no
   overshoot). Gimbal cone `GIMBAL.cone` 0.4 -> 0.32 rad (23 -> 18 deg off the nose).
+- **Carrier runway landing** (owner: "much cooler if you could actually land on the runway of the carrier
+  instead of a circle behind it"): the repair ring is gone. A friendly fighter that meets the Halcyon's hull
+  inside the runway (|ly| <= `BAY.halfW` 52 m) is over the deck (`Ship.deck`): no hull bump, the runway
+  edges hold it instead (bounce like `HULL_BUMP`), and it can leave off the stern or the bow. Over the
+  deck, retro braking and assist work relative to the carrier (`Ship.deckV`, flight.ts), so letting go of
+  the stick parks you on a moving carrier. Landed = on the painted stretch (`BAY.land` -0.92..0.6 of the
+  half-length) under 110 m/s relative (was 150 in the ring): same repair/rearm. Enemies still bump. The
+  single stern engine block sat on the runway: now port/starboard engine banks (350 hp each; both must
+  die to stop her). Art: full-length runway, threshold bars, touchdown blocks; sequenced approach chevrons
+  behind the stern, landing stretch outline, label; fighters cast a shadow on the deck. Training coach line
+  and the deck's "landed" line re-recorded; the scripted test pilot lines up behind the stern first.
+  Ore Lane idle: 6/8 wins (unchanged).

@@ -228,6 +228,9 @@ export function drawShots(v: View, w: World): void {
   ctx.globalCompositeOperation = 'source-over';
 }
 
+const shadows: Partial<Record<Ship['kind'], Path2D>> = {};
+const shadowPath = (k: Ship['kind']): Path2D => (shadows[k] ??= new Path2D(SHIPS[k].path));
+
 export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
   if (isCapital(s)) { drawCapital(v, s); return; }
   const { ctx } = v, k = SHIPS[s.kind], z = v.cam.z;
@@ -238,6 +241,15 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
   ctx.translate(x, y);
   ctx.rotate(s.a);
   ctx.scale(z * SHIP_ART_SCALE, z * SHIP_ART_SCALE);
+  // over a carrier deck: a shadow on the runway, closer under the ship once it has landed
+  if (s.deck !== undefined) {
+    const off = (s.inBay ? 2.5 : 7) / SHIP_ART_SCALE, c = Math.cos(-s.a), n = Math.sin(-s.a);
+    ctx.save();
+    ctx.translate(off * c - off * n, off * n + off * c);
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    ctx.fill(shadowPath(s.kind));
+    ctx.restore();
+  }
   // main engine: always a faint idle glow, flame scales with thrust
   const bx = -k.r * 0.8;
   ctx.globalCompositeOperation = 'lighter';
@@ -365,20 +377,47 @@ export function drawBeams(v: View, w: World): void {
   }
 }
 
-/** The carrier's repair bay: a soft ring behind the stern. */
+/**
+ * Friendly carriers' runways (drawn over the hull, under fighters): sequenced approach lights running in
+ * from behind the stern, the landing stretch outlined (bright while you're on the deck), and a label.
+ */
 export function drawBays(v: View, w: World, pid: number): void {
-  const { ctx } = v, z = v.cam.z;
+  const { ctx } = v, z = v.cam.z, t = performance.now() / 1000;
+  const me = w.ships.find((o) => o.id === pid);
   for (const s of w.ships) {
-    if (s.kind !== 'carrier') continue;
-    const [bx, by] = subPos(s, BAY), [x, y] = toScreen(v, bx, by), r = BAY.r * z;
-    const me = w.ships.find((o) => o.id === pid), inside = !!me?.inBay;
-    ctx.setLineDash([8, 8]);
-    ctx.lineDashOffset = -performance.now() / 60;
-    ctx.strokeStyle = inside ? 'rgba(63,224,192,.9)' : 'rgba(63,224,192,.45)';
-    ctx.lineWidth = inside ? 2.5 : 1.5;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    if (s.kind !== 'carrier' || s.dead || s.team !== me?.team) continue;
+    const A = SHIPS[s.kind].len! / 2, [x, y] = toScreen(v, s.x, s.y);
+    if (Math.hypot(x - v.W / 2, y - v.H / 2) > (A + 1200) * z + Math.hypot(v.W, v.H) / 2) continue;
+    const onDeck = me.deck === s.id, landed = !!me.inBay;
+    const l0 = BAY.land[0] * A, l1 = BAY.land[1] * A, hw = BAY.halfW + 10;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(s.a);
+    ctx.scale(z, z);
+    // approach lights: pairs of chevrons behind the stern, a pulse running toward the deck
+    ctx.globalCompositeOperation = 'lighter';
+    const n = 9, gap = 90;
+    for (let i = 0; i < n; i++) {
+      const lx = -A - 40 - (n - 1 - i) * gap, ph = ((t * 1.6 - (n - 1 - i) / n) % 1 + 1) % 1;
+      const a = 0.18 + Math.max(0, 1 - ph * 5) * 0.7;
+      ctx.strokeStyle = `rgba(63,224,192,${a})`;
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(lx - 22, -hw * 0.75); ctx.lineTo(lx + 8, 0); ctx.lineTo(lx - 22, hw * 0.75); ctx.stroke();
+    }
+    // the landing stretch
+    ctx.strokeStyle = landed ? 'rgba(63,224,192,.85)' : onDeck ? 'rgba(63,224,192,.6)' : 'rgba(63,224,192,.28)';
+    ctx.lineWidth = (landed ? 3 : 2) / z;
+    ctx.setLineDash([14 / z, 10 / z]);
+    ctx.lineDashOffset = -t * 40 / z;
+    ctx.strokeRect(l0, -hw, l1 - l0, hw * 2);
     ctx.setLineDash([]);
-    txt(ctx, inside ? 'REPAIRING' : 'REPAIR BAY · slow down inside', x, y + r + 16, C.fr, 12, 'center');
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+    // label beside the threshold, upright whatever the carrier's heading
+    const c = Math.cos(s.a), sn = Math.sin(s.a), lx = -A - 260, ly = hw + 45;
+    const tx = x + (lx * c - ly * sn) * z, ty = y + (lx * sn + ly * c) * z;
+    const label = landed ? 'LANDED · REPAIRING' : onDeck ? 'ON DECK · slow down to land' : 'RUNWAY · fly in from the stern';
+    txt(ctx, label, tx, ty, C.fr, 12, 'center');
   }
 }
 

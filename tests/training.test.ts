@@ -15,13 +15,18 @@ describe('training missions', () => {
   it('Flight school can be flown start to finish by a simple scripted pilot', () => {
     const g = newGame('mission', 3, 'tut-flight');
     const m = g.mission!;
-    let dodged = 0;
+    let dodged = 0, lined = false;
+    const carrier = g.world.ships.find((s) => s.kind === 'carrier')!;
     for (let t = 0; t < 400 && !g.over; t += STEP) {
       const p = player(g)!, c: Command = {};
       const stage = m.log[m.log.length - 1]?.name;
       if (m.nav) {
-        const dx = m.nav.x - p.x, dy = m.nav.y - p.y, d = Math.hypot(dx, dy);
-        const sp = Math.min(SHIPS.fighter.cruise, d * 0.8) * (stage === 'Land' ? 0.3 : 1);
+        // landing: line up behind the stern first, then fly in along the runway
+        const app = { x: carrier.x - SHIPS.carrier.len! / 2 - 500, y: carrier.y };
+        if (stage === 'Land' && !lined && Math.hypot(app.x - p.x, app.y - p.y) < 120) lined = true;
+        const to = stage === 'Land' && !lined ? app : m.nav;
+        const dx = to.x - p.x, dy = to.y - p.y, d = Math.hypot(dx, dy);
+        const sp = Math.min(SHIPS.fighter.cruise, d * 0.8) * (stage === 'Land' && lined ? 0.3 : 1);
         // fly by hand: thrust against the error between the velocity we want and the one we have
         const ex = (dx / d) * sp - p.vx, ey = (dy / d) * sp - p.vy, fx = Math.cos(p.a), fy = Math.sin(p.a);
         c.thrust = Math.max(-1, Math.min(1, (ex * fx + ey * fy) / 60));

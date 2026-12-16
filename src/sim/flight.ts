@@ -53,7 +53,9 @@ export function fly(s: Ship, c: Command, P: Planet, dt: number): void {
   // manoeuvring thrust is far weaker than Thessaly's pull near the surface, so they'd be captured)
   const [gx, gy] = k.len !== undefined ? [0, 0] : gravity(P, s.x, s.y);
   let af: number, al: number;
-  const vf = s.vx * fx + s.vy * fy, vl = -s.vx * fy + s.vy * fx;
+  // over a carrier deck, velocities (and so braking and assist) are measured against the carrier
+  const rvx = s.vx - (s.deckV?.[0] ?? 0), rvy = s.vy - (s.deckV?.[1] ?? 0);
+  const vf = rvx * fx + rvy * fy, vl = -rvx * fy + rvy * fx;
   const gf = gx * fx + gy * fy, gl = -gx * fy + gy * fx;
   if (s.assist) {
     const wantF = th > 0 ? th * cruise : th * cruise * FLIGHT.assistReverse;

@@ -67,7 +67,9 @@ const CARRIER_SUBS: SubSpec[] = [
   { kind: 'turret', name: 'Turret 1', ox: 160, oy: -62, r: 17, hp: 260 },
   { kind: 'turret', name: 'Turret 2', ox: 160, oy: 62, r: 17, hp: 260 },
   { kind: 'turret', name: 'Turret 3', ox: -90, oy: -70, r: 17, hp: 260 },
-  { kind: 'engine', name: 'Engines', ox: -245, oy: 0, r: 36, hp: 700 },
+  // two engine banks either side of the runway, so the stern is an open approach
+  { kind: 'engine', name: 'Port engines', ox: -247, oy: -40, r: 18, hp: 350 },
+  { kind: 'engine', name: 'Starboard engines', ox: -247, oy: 40, r: 18, hp: 350 },
 ]
 
 /** Player: Heron interceptor. Forward canards, twin tail fins, long nose. */
@@ -136,8 +138,18 @@ export const BEAM = {
 };
 /** While a shield generator stands, hull damage is multiplied by this. */
 export const SHIELDGEN = { factor: 0.25 };
-/** Carrier repair bay, behind the stern. */
-export const BAY = { ox: -Math.round(265 * CAPITAL_SCALE.carrier + 143), oy: 0, r: 140, maxRelSpeed: 150, hull: 20, shield: 40, rearmEvery: 2 };
+/**
+ * Carrier flight deck. Friendly fighters fly onto the runway from the stern (or off the bow): over the deck
+ * the hull doesn't bump them, the runway edges do. Slow down (relative to the carrier) on the painted
+ * landing stretch to land: repair, refuel, rearm. Over the deck, retro braking matches the carrier's speed.
+ * halfW: runway half-width for the ship's centre (m). land: landing stretch as fractions of the half-length
+ * (stern -1 .. bow 1). ox/oy: the touchdown spot (nav markers point here).
+ */
+export const BAY = {
+  halfW: 52, land: [-0.92, 0.6] as const, maxRelSpeed: 110,
+  ox: -Math.round(265 * CAPITAL_SCALE.carrier * 0.7), oy: 0,
+  hull: 20, shield: 40, rearmEvery: 2,
+};
 /**
  * Hostile warships manoeuvre: close on their target to `range`, circle it (switching direction now and
  * then), swing the bow onto it while the beam charges and fires, and never stray more than `leash` from

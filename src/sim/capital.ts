@@ -57,10 +57,12 @@ export function collideHulls(w: World, ev: SimEvent[]): void {
   for (const s of w.ships) {
     if (s.dead || isCapital(s)) continue;
     const r = SHIPS[s.kind].r;
+    let deck: Ship | undefined;
     for (const c of caps) {
       if (Math.abs(s.x - c.x) > SHIPS[c.kind].r + r || Math.abs(s.y - c.y) > SHIPS[c.kind].r + r) continue;
       const e = hullValue(c, s.x, s.y, r);
       if (e >= 1) continue;
+      if (onRunway(s, c, ev)) { deck = c; continue; }
       const k = SHIPS[c.kind], A = k.len! / 2 + r, B = k.wid! / 2 + r;
       const cs = Math.cos(c.a), sn = Math.sin(c.a), dx = s.x - c.x, dy = s.y - c.y;
       let lx = dx * cs + dy * sn, ly = -dx * sn + dy * cs;
@@ -80,7 +82,40 @@ export function collideHulls(w: World, ev: SimEvent[]): void {
         if (-vn > HULL_BUMP.minDmgSpeed) hurt(s, -vn * HULL_BUMP.dmgPerSpeed, -1, ev);
       }
     }
+    s.deck = deck?.id;
+    s.deckV = deck ? [deck.vx, deck.vy] : undefined;
   }
+}
+
+/** Carrier-local position of a point: lx along the keel (bow +), ly across it. */
+function local(c: Ship, x: number, y: number): [number, number] {
+  const cs = Math.cos(c.a), sn = Math.sin(c.a), dx = x - c.x, dy = y - c.y;
+  return [dx * cs + dy * sn, -dx * sn + dy * cs];
+}
+
+/**
+ * A friendly fighter over a carrier's hull is on the runway if it came in along it (from the stern or the
+ * bow) or is already on it. On it, the runway edges keep it there: pushed back in, bounced like a hull bump.
+ */
+function onRunway(s: Ship, c: Ship, ev: SimEvent[]): boolean {
+  if (c.kind !== 'carrier' || c.team !== s.team) return false;
+  const [lx, ly] = local(c, s.x, s.y);
+  if (Math.abs(ly) <= BAY.halfW) return true;
+  if (s.deck !== c.id) return false;
+  const side = Math.sign(ly), cs = Math.cos(c.a), sn = Math.sin(c.a);
+  const ny = side * BAY.halfW;
+  s.x = c.x + lx * cs - ny * sn;
+  s.y = c.y + lx * sn + ny * cs;
+  // outward normal across the deck, and the ship's speed along it relative to the carrier
+  const wx = -sn * side, wy = cs * side;
+  const vn = (s.vx - c.vx) * wx + (s.vy - c.vy) * wy;
+  if (vn > 0) {
+    s.vx -= (1 + HULL_BUMP.bounce) * vn * wx;
+    s.vy -= (1 + HULL_BUMP.bounce) * vn * wy;
+    ev.push({ t: 'bump', x: s.x, y: s.y, id: s.id, v: vn });
+    if (vn > HULL_BUMP.minDmgSpeed) hurt(s, vn * HULL_BUMP.dmgPerSpeed, -1, ev);
+  }
+  return true;
 }
 
 /** Asteroids: ships (not capitals) are pushed out and bounce, like a hull bump. */
@@ -181,15 +216,16 @@ function runBeam(w: World, s: Ship, sub: Subsystem, sx: number, sy: number, dt: 
   }
 }
 
-/** World position of a carrier's repair bay. */
+/** World position of a carrier's touchdown spot on the runway. */
 export const bayPos = (c: Ship): [number, number] => subPos(c, BAY);
 
-/** Friendly fighters slowed inside a carrier's bay get repaired and rearmed. */
+/** Friendly fighters slowed down on a carrier's landing stretch have landed: repaired, refuelled, rearmed. */
 export function runBay(w: World, c: Ship, dt: number, ev: SimEvent[]): void {
-  const [bx, by] = bayPos(c);
+  const A = SHIPS[c.kind].len! / 2;
   for (const s of w.ships) {
     if (s.dead || s.team !== c.team || isCapital(s)) continue;
-    const inside = Math.hypot(s.x - bx, s.y - by) < BAY.r && Math.hypot(s.vx - c.vx, s.vy - c.vy) < BAY.maxRelSpeed;
+    const lx = s.deck === c.id ? local(c, s.x, s.y)[0] : NaN;
+    const inside = lx >= BAY.land[0] * A && lx <= BAY.land[1] * A && Math.hypot(s.vx - c.vx, s.vy - c.vy) < BAY.maxRelSpeed;
     if (inside && !s.inBay) ev.push({ t: 'bay', id: s.id });
     s.inBay = inside;
     if (!inside) continue;

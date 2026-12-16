@@ -1,7 +1,7 @@
 // Detailed ship hulls, painted once per (kind, livery) into an offscreen canvas and reused every frame.
 // Everything here is procedural and deterministic (seeded per ship kind), so a ship always looks the same.
 // Live parts (engine flames, turrets, beam glow, damage) are drawn on top by scene.ts.
-import { SHIPS } from '../sim/tuning';
+import { BAY, SHIPS } from '../sim/tuning';
 import type { ShipKind } from '../sim/types';
 
 export type Livery = 'player' | 'wing' | 'enemy' | 'friendlyCapital' | 'hauler';
@@ -183,23 +183,34 @@ function paintCapital(ctx: CanvasRenderingContext2D, kind: ShipKind, P: Palette,
   ctx.fillRect(-ex * 0.92, -ey * 0.14, ex * 1.75, ey * 0.28);
 
   if (kind === 'carrier') {
-    // flight deck: dark runway, centre line, edge lights, numbers
-    ctx.fillStyle = 'rgba(8,12,18,.85)';
-    ctx.fillRect(-ex, -ey * 0.2, ex * 1.72, ey * 0.4);
+    // flight deck: a runway the full length of the ship (BAY.halfW is where a fighter's centre may go),
+    // threshold bars at the stern, touchdown blocks, centre line, edge lights, numbers at the bow
+    const hw = BAY.halfW + 10, l0 = BAY.land[0] * ex, l1 = BAY.land[1] * ex;
+    ctx.fillStyle = 'rgba(8,12,18,.88)';
+    ctx.fillRect(-ex - 10, -hw, ex * 2 + 20, hw * 2);
+    ctx.fillStyle = 'rgba(255,255,255,.035)';
+    ctx.fillRect(l0, -hw, l1 - l0, hw * 2);
+    ctx.fillStyle = 'rgba(235,240,245,.6)';
+    for (let i = 0; i < 6; i++) { const y = -hw + 8 + i * ((hw * 2 - 16) / 6); ctx.fillRect(l0 - 8, y + 2, 30, (hw * 2 - 16) / 6 - 5); }
+    for (const sy of [-1, 1]) for (let i = 0; i < 3; i++) ctx.fillRect(l0 + 70 + i * 40, sy > 0 ? 12 : -12 - 14, 26, 14);
     ctx.strokeStyle = 'rgba(255,210,120,.7)';
     ctx.lineWidth = 3;
     ctx.setLineDash([26, 20]);
-    ctx.beginPath(); ctx.moveTo(-ex, 0); ctx.lineTo(ex * 0.6, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(l0 + 200, 0); ctx.lineTo(ex * 0.85, 0); ctx.stroke();
     ctx.setLineDash([]);
-    for (let x = -ex + 10; x < ex * 0.7; x += 30) for (const s of [-1, 1]) {
-      ctx.fillStyle = s < 0 ? 'rgba(120,255,220,.9)' : 'rgba(255,220,140,.9)';
-      ctx.fillRect(x, s * ey * 0.2 - 2, 4, 4);
+    ctx.strokeStyle = 'rgba(255,255,255,.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); for (const sy of [-1, 1]) { ctx.moveTo(-ex - 10, sy * (hw - 4)); ctx.lineTo(ex + 10, sy * (hw - 4)); } ctx.stroke();
+    for (let x = -ex + 10; x < ex; x += 30) for (const sy of [-1, 1]) {
+      const inLand = x >= l0 && x <= l1;
+      ctx.fillStyle = sy < 0 ? `rgba(120,255,220,${inLand ? 0.95 : 0.5})` : `rgba(255,220,140,${inLand ? 0.95 : 0.5})`;
+      ctx.fillRect(x, sy * hw - 2, 4, 4);
     }
     ctx.save();
-    ctx.translate(ex * 0.55, 0);
+    ctx.translate(ex * 0.72, 0);
     ctx.rotate(Math.PI / 2);
     ctx.fillStyle = 'rgba(255,255,255,.55)';
-    ctx.font = `700 ${ey * 0.24}px "Chakra Petch", sans-serif`;
+    ctx.font = `700 ${hw * 0.9}px "Chakra Petch", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('04', 0, 0);

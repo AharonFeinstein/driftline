@@ -327,9 +327,9 @@ function render(now: number, dt: number): void {
   }
   drawRocks(view, w);
   drawGate(view, jumpGate(game));
-  drawBays(view, w, game.pid);
-  // capitals under fighters
+  // capitals under fighters, runway lights between
   for (const s of w.ships) if (isCapital(s)) drawShip(view, s, false);
+  drawBays(view, w, game.pid);
   drawShots(view, w);
   for (const s of w.ships) if (!isCapital(s)) drawShip(view, s, s.id === game.pid);
   drawBeams(view, w);

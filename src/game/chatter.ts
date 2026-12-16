@@ -22,7 +22,7 @@ export const wingDownLine = (name: string) => `${name} is down. Ejection confirm
 export const HAULER_BREACH = 'Hull breach! We are breaking up!';
 export const MISSILE_WARNING = 'Missile launch detected. Drop flares.';
 export const beamWarning = (name: string) => `${name} is charging its beam. Watch for the red line.`;
-export const BAY_LINE = 'You are in the bay. Hold still, patching you up.';
+export const BAY_LINE = 'You are down on the deck. Hold still, patching you up.';
 export const ORDER_REPLIES: Record<string, string[]> = {
   auto: ['Copy, picking our own fights.', 'Weapons free.', 'We will cover you, Kestrel.'],
   attack: ['Copy, engaging your target.', 'On it.', 'Moving to attack.'],

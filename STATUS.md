@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (phone auto-aim softer; build number on the menu; republish hook)_
+_Last updated: 2026-12-16 (land on the carrier runway instead of a ring behind it)_
 
 ## Where the game is
 
@@ -19,7 +19,7 @@ installable web app on GitHub Pages.
   rate, `STRAFE_LOCK`), gimbal 18 deg, phone assists (`src/input/assist.ts`).
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
 - **Wing**: Lark and Vane, Auto by default (`WING_AUTO`); orders attack / form / disable / turrets / auto.
-- **Capitals**: destroyer, carrier (repair bay), haulers, station; targetable subsystems, beam, turrets,
+- **Capitals**: destroyer, carrier (land on its runway from the stern to repair: `BAY`), haulers, station; targetable subsystems, beam, turrets,
   hull bumps, shots cross the deck (`HULL_PEN`); breakable-ship visuals; camera pulls back near capitals.
 - **Enemies**: raider, bomber, interceptor (dodges), lancer gunship, ace Vesk (flees at 30%).
 - **Missions**: data in `src/game/missions/`; story outcomes carry between missions (`driftline-story`).
