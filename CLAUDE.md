@@ -30,6 +30,11 @@ Everything must stay original: names, ships, factions, story, art, sound.
   `window.__driftline` (`run(seconds, cmd)`, `draw()`, `info()`, `place(x,y,a)`, `skirmish()`); that hook is off
   in normal play. `--place x,y,a` moves the player first (e.g. next to the destroyer); `--skirmish 1` for waves;
   `--sound 1` runs 4 s of combat with Web Audio on first (catches audio runtime errors; nobody listens).
+- **Republish** (the claude.ai artifact): after every push to `main`, `npm run build`, then `publish_files`
+  `dist-single/index.html` as `index.html` to slug `a418fb71-ad09-4734-9cd0-17778ce8aaac`. A project hook
+  (`.claude/settings.json` -> `scripts/republish-hook.sh`) reminds Claude after a `git push` to main. The menu
+  and pause card show `build <commit count>` (`__VERSION__`, vite.config.ts; `+` = uncommitted
+  changes), so both the artifact and Pages can be checked against `git rev-list --count HEAD`.
 - `prototype/index.html`: the original single-file prototype, kept for reference only.
 - **Web app**: pushing to `main` on GitHub (`AharonFeinstein/driftline`, public) runs
   `.github/workflows/pages.yml` (verify, build, deploy `dist/` to Pages):

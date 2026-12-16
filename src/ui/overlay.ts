@@ -117,7 +117,7 @@ export class Overlay {
     const next = list.find((m) => !done.has(m.id))?.id ?? list[list.length - 1].id;
     const groups = [...new Set(list.map((m) => m.group))];
     const btn = (m: MenuItem) => `<button class="${m.id === next ? 'go' : 'alt'}" ${m.id === next ? 'id="go"' : ''} data-mission="${m.id}"><b>${done.has(m.id) ? '✓ ' : ''}${esc(m.title)}</b><span>${esc(m.blurb)}</span></button>`;
-    this.render(`<h1>Driftline</h1>
+    this.render(`<h1>Driftline <span class="ver">${esc(__VERSION__)}</span></h1>
 <p>You're Kestrel, a fighter pilot for Halcyon Control. The Ashen Reach is choking the ore lanes over Thessaly, and now they've brought a destroyer.</p>
 ${groups.map((g) => `<h2 class="sub">${esc(g)}</h2><div class="row modes">${list.filter((m) => m.group === g).map(btn).join('')}</div>`).join('')}
 <h2 class="sub">Free play</h2><div class="row modes"><button class="alt" id="alt"><b>Skirmish</b><span>Endless waves of raiders and bombers</span></button>${onIntro ? '<button class="alt" id="intro"><b>The story so far</b><span>Replay the intro</span></button>' : ''}</div>
@@ -142,7 +142,7 @@ ${pick ? loadoutHTML(pick) : ''}
   pause(info: Info, brief: Brief | undefined, onGo: () => void, onQuit: () => void): void {
     this.render(`<h1>Paused</h1>${brief ? `<h2 class="sub">${esc(brief.title)}</h2>${objectivesHTML(brief)}` : `<p>Wave ${info.wave}, score ${info.score}.</p>`}
 ${FLIGHT_NOTE}${controlsHTML()}
-<div class="row"><button class="go" id="go">Resume</button><button class="alt" id="alt">Main menu</button><span class="note">Enter also resumes.</span></div>`, { go: onGo, alt: onQuit });
+<div class="row"><button class="go" id="go">Resume</button><button class="alt" id="alt">Main menu</button><span class="note">Enter also resumes. <span class="ver">${esc(__VERSION__)}</span></span></div>`, { go: onGo, alt: onQuit });
   }
 
   over(info: Info, debrief: (Brief & { won: boolean; text: string; report?: TrainingReport; next?: string }) | undefined, onGo: () => void, onMenu: () => void, onNext?: () => void): void {

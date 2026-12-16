@@ -39,6 +39,8 @@ ul.obj li.failed { opacity: .7; }
 ul.obj li.failed b { color: #ff5a46; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .note { font-size: 13px; color: var(--ink2); }
+.ver { opacity: 0.7; white-space: nowrap; font-variant-numeric: tabular-nums; }
+h1 .ver { font-size: 14px; font-weight: 400; color: var(--ink2); letter-spacing: 0; vertical-align: middle; margin-left: 8px; }
 .big { font: 600 40px/1 "Chakra Petch", sans-serif; color: var(--ink); }
 #pad { display: none; position: fixed; inset: 0; pointer-events: none; }
 #pad button { pointer-events: auto; border-radius: 50%; border: 1px solid rgba(216, 230, 240, .2); background: rgba(20, 30, 48, .28); color: var(--ink); font: 600 11px/1.1 "Chakra Petch", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
