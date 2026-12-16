@@ -386,3 +386,26 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   seeded blotches (more as hull drops) and every breach, cached per ship until the wounds change; breaches
   keep only a cooling rim. Break-up slabs (fx.ts) cut from the damaged art. Fighters keep the code damage.
 - Artifact republishing stopped (owner, 2026-12-16): push to Pages only.
+- **Gemini asteroids**: six `rock-N.webp` (text-only prompts, `ROCKS` in sprites.py: basalt, rust iron, pale
+  cratered, blue-veined driftstone, slate strata, rubble pile), round so the collision circle fits; drawn
+  at 1.06x the rock diameter, picked by seed, still slowly rotating (scene.ts `drawRocks`; old lumpy polygon
+  is the fallback). Gemini drew rock-1's background a darker magenta close to rust: a distance key turned
+  the rock green, so rocks are keyed by flood-filling the background from the corners instead.
+- **Subsystem hits hurt the hull** (owner: auto-target puts you on subsystems, "so only those were being
+  damaged ... the main ship takes damage too ... damage should show up as health goes down"): `SUB_BLEED`
+  0.5 of each part hit also goes to the hull (x0.25 while the shield gen is up), quietly (`hurt(..., quiet)`:
+  no second hit event, so accuracy stats and sparks count once). Hull visuals already follow hull fraction.
+  Ore Lane balance unchanged (10/16).
+- **Asteroids reworked** (owner: navigating the rocks "a bit too hard"; wanted glancing hits + shootable rocks
+  that break smaller, tiny ones not colliding). `ROCK` in tuning.ts:
+  - Scrapes: impact steeper than `glance` 0.45 (normal/impact speed, ~27 deg) bounces and hurts as before;
+    shallower just loses the speed into the rock and slides on (small spark bump, no damage).
+  - Breaking: any team's bolts/missiles chip rocks up to `maxBreakR` 140 m (bigger = permanent cover/
+    landmarks); hp 400 x (r/100)^2 (a 57 m rock: ~2 s of Heron fire). Splits into 2-3 pieces at 0.55 r,
+    thrown at 30 m/s, coasting to a stop (`drag` 0.6, `moveRocks`); under `minR` 30 m they leave the sim
+    (no collision, no cover). Pieces keep the parent's art (seed step 720720). `rockBreak` event: fx dust,
+    grit and pebbles cut from the rock art (`pebble()` in wreck.ts), stony crunch in sound.ts.
+  - Path warning: if the predicted path would hit a rock hard (same glance rule), the line turns red up to
+    the impact with an X and a pulsing arc on the rock (scene.ts `pathCrash`). Scrapes aren't flagged.
+  - Balance: Lifeline 6/12 -> 9/12 (idle player; broken cover helps the wing). Listening Post 0/12 both
+    (needs the player). Lanes through the fields not done yet.

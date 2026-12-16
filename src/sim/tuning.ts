@@ -146,6 +146,11 @@ export const BEAM = {
 /** While a shield generator stands, hull damage is multiplied by this. */
 export const SHIELDGEN = { factor: 0.25 };
 /**
+ * A hit on a capital's subsystem also hurts the hull behind it: this fraction of the part's damage (after the
+ * shield generator's cut), so knocking out parts visibly wrecks the ship too.
+ */
+export const SUB_BLEED = 0.5;
+/**
  * Carrier flight deck. Friendly fighters fly onto the runway from the stern (or off the bow): over the deck
  * the hull doesn't bump them, the runway edges do. Slow down (relative to the carrier) on the painted
  * landing stretch to land: repair, refuel, rearm. Over the deck, retro braking matches the carrier's speed.
@@ -176,6 +181,15 @@ export const HULL_PEN = { bolt: 160, missile: 60 };
 
 /** Fighters bouncing off capital hulls. */
 export const HULL_BUMP = { bounce: 0.4, dmgPerSpeed: 0.12, minDmgSpeed: 60 };
+
+/**
+ * Asteroids. Hits shallower than `glance` (normal speed / impact speed; 0.45 ~ 27 deg) slide along the rock
+ * with no bounce or damage; steeper ones bounce and hurt like HULL_BUMP. Any team's bolts and missiles chip
+ * rocks of radius <= maxBreakR: hp = hp100 * (r / 100)^2. A broken rock splits into 2-3 pieces of `split` x
+ * its radius, thrown out at `splitSpeed` m/s and slowed by `drag` /s; pieces under `minR` are dust (gone
+ * from the sim: they don't collide or stop shots).
+ */
+export const ROCK = { glance: 0.45, hp100: 400, maxBreakR: 140, split: 0.55, minR: 30, splitSpeed: 30, drag: 0.6 };
 
 /**
  * Quick burst of velocity; assist then brakes you back to the speed you asked for. Costs boost fuel.

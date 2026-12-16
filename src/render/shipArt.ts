@@ -112,6 +112,28 @@ export function damageSprite(kind: ShipKind, id = 0): Sprite | undefined {
   return sp;
 }
 
+/** Generated asteroid art (render/sprites/rock-N.webp): one picked by the rock's seed; undefined until loaded. */
+export function rockArt(seed: number): HTMLImageElement | undefined {
+  let n = 0;
+  while (art.has('rock-' + n)) n++;
+  return n ? art.get('rock-' + (seed % n)) : undefined;
+}
+
+const rockCanvas = new Map<HTMLImageElement, HTMLCanvasElement>();
+/** A rock's art as a Sprite `r` metres in radius (drawn ROCK_ART_FIT wider), for cutting pebbles from. */
+export function rockSprite(seed: number, r: number, fit: number): Sprite | undefined {
+  const im = rockArt(seed);
+  if (!im) return undefined;
+  let c = rockCanvas.get(im);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = im.width; c.height = im.height;
+    c.getContext('2d')!.drawImage(im, 0, 0);
+    rockCanvas.set(im, c);
+  }
+  return { img: c, ex: r * fit, ey: r * fit };
+}
+
 /** The hull sprite for a ship: its generated art (variant picked by `id`), else the painted one. */
 export function shipSprite(kind: ShipKind, livery: Livery, id = 0): Sprite {
   const name = artName(kind, id), im = art.get(name);

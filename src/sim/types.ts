@@ -164,6 +164,11 @@ export interface Rock {
   r: number;
   /** shape seed for drawing */
   seed: number;
+  /** drift after breaking off a bigger rock (coasts to a stop); absent = still */
+  vx?: number;
+  vy?: number;
+  /** damage still to take before it breaks; set on the first hit (ROCK.hp by size) */
+  hp?: number;
 }
 
 /** Everything a pilot (human, AI or network peer) can ask of a ship in one step. */
@@ -193,6 +198,7 @@ export type SimEvent =
   | { t: 'flee' | 'escaped'; id: number; name: string }
   /** a shot broke on an asteroid */
   | { t: 'rock'; x: number; y: number }
+  | { t: 'rockBreak'; x: number; y: number; r: number; seed: number; vx: number; vy: number }
   | { t: 'hit' | 'shd'; x: number; y: number; id: number; dmg: number; by?: number }
   | { t: 'boom'; x: number; y: number; vx: number; vy: number; a: number; id: number; kind: ShipKind; team: Team; name: string; by: number; group?: string }
   | { t: 'lock'; id: number }

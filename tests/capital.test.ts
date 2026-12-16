@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGame, player, tickGame, type Game } from '../src/game/campaign';
 import { STEP, step } from '../src/sim/step';
 import { hullValue, subPos, targetOf } from '../src/sim/targets';
-import { BAY, BEAM, SHIELDGEN, SHIPS } from '../src/sim/tuning';
+import { BAY, BEAM, SHIELDGEN, SHIPS, SUB_BLEED } from '../src/sim/tuning';
 import type { Command, Ship, SimEvent, World } from '../src/sim/types';
 import { createWorld, spawnShip } from '../src/sim/world';
 
@@ -31,14 +31,16 @@ describe('capital ships', () => {
     for (const sub of d.subs!) expect(targetOf(w, sub.id)?.sub?.id).toBe(sub.id);
   });
 
-  it('a hit on a subsystem damages it, not the hull', () => {
+  it('a hit on a subsystem damages it, and some of it the hull behind (one hit reported)', () => {
     const w = arena(), d = destroyer(w);
     for (const s of d.subs!) if (s.kind === 'turret') s.cd = 99; // keep turrets quiet
     const beam = part(d, 'beam'), [bx, by] = subPos(d, beam);
     shootAt(w, bx, by, 50);
-    run(w, 0.2);
+    const ev = run(w, 0.2);
     expect(beam.hp).toBe(beam.max - 50);
-    expect(d.hull).toBe(SHIPS.destroyer.hull);
+    // the shield generator is up, so the knock-on is cut too
+    expect(d.hull).toBeCloseTo(SHIPS.destroyer.hull - 50 * SUB_BLEED * SHIELDGEN.factor);
+    expect(ev.filter((e) => e.t === 'hit' && e.id === d.id).length).toBe(1);
   });
 
   it('the shield generator cuts hull damage until it is destroyed', () => {
@@ -246,7 +248,7 @@ describe('hitting subsystems you have not targeted', () => {
     sideShot(w, gx, -SHIPS.destroyer.wid! / 2 - 30); // from just off the port side, straight across
     run(w, 0.4);
     expect(gen.hp).toBe(gen.max - 30);
-    expect(d.hull).toBe(SHIPS.destroyer.hull);
+    expect(d.hull).toBeCloseTo(SHIPS.destroyer.hull - 30 * SUB_BLEED * SHIELDGEN.factor); // only the knock-on
   });
 
   it('a bolt with no part in its path hits the plating after crossing a little of the deck', () => {

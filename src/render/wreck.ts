@@ -48,13 +48,15 @@ function cut(sp: Sprite, poly: Pt[], hot: number): Fragment | undefined {
   g.clip();
   g.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
   g.restore();
-  // only the opaque (hull) pixels from here on
-  g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = 'rgba(25,14,8,.28)';
-  g.fillRect(x0, y0, x1 - x0, y1 - y0);
-  g.strokeStyle = `rgba(255,${90 + hot * 40},40,${0.3 + hot * 0.25})`;
-  g.lineWidth = Math.max(0.8, (x1 - x0) * 0.018);
-  g.stroke();
+  // only the opaque (hull) pixels from here on; hot < 0 = cold stone (no scorch, no glowing edge)
+  if (hot >= 0) {
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = 'rgba(25,14,8,.28)';
+    g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.strokeStyle = `rgba(255,${90 + hot * 40},40,${0.3 + hot * 0.25})`;
+    g.lineWidth = Math.max(0.8, (x1 - x0) * 0.018);
+    g.stroke();
+  }
   // centre of the opaque area, roughly: the polygon's mean, clamped into the box
   for (const [x, y] of poly) { sx += x; sy += y; }
   const cx = Math.min(x1, Math.max(x0, sx / poly.length)), cy = Math.min(y1, Math.max(y0, sy / poly.length));
@@ -89,6 +91,11 @@ export function blob(x: number, y: number, r: number, points = 9): Pt[] {
     out.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
   }
   return out;
+}
+
+/** A cold piece of rock with outline `poly` (a broken asteroid's pebbles). */
+export function pebble(sp: Sprite, poly: Pt[]): Fragment | undefined {
+  return cut(sp, poly, -1);
 }
 
 /** Cut a plating chunk with outline `poly` out of a sprite (the piece that flies off). */

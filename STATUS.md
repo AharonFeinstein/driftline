@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (Gemini damaged hulls; Heron gun ports; phone camera closer; carrier runway)_
+_Last updated: 2026-12-16 (breakable asteroids + crash warning; subsystem hits hurt the hull; Gemini rocks)_
 
 ## Where the game is
 
@@ -20,15 +20,19 @@ narrated intro played as live engine scenes. Published as an installable web app
 - **Wing**: Lark and Vane, Auto by default (`WING_AUTO`); orders attack / form / disable / turrets / auto.
 - **Capitals**: destroyer, carrier (land on its runway from the stern to repair: `BAY`), haulers, station; targetable subsystems, beam, turrets,
   hull bumps, shots cross the deck (`HULL_PEN`); breakable-ship visuals; camera pulls back near capitals.
+  Subsystem hits also hurt the hull (`SUB_BLEED`), so damage art shows while you shoot parts.
+- **Asteroids** (`ROCK`): glancing scrapes slide with no damage; rocks up to 140 m break into smaller pieces
+  under fire (under 30 m = harmless dust); the path line turns red before a hard hit.
 - **Enemies**: raider, bomber, interceptor (dodges), lancer gunship, ace Vesk (flees at 30%).
 - **Missions**: data in `src/game/missions/`; story outcomes carry between missions (`driftline-story`).
 - **Ship art**: generated sprites (`src/render/sprites/*.webp`, `scripts/sprites.py`: Gemini from concept sheets
   in `shots/concepts/`, magenta keyed); 2 Kite and 3 hauler variants by ship id; painter is the fallback.
   Subsystems too (`part-*.webp`). Capitals/haulers have Gemini damaged hulls (`*-dmg.webp`) shown through
   wounds and breaches and used for break-up slabs; fighters' damage, glow and fire stay code. Heron fires from
-  its two wing-root barrels (`GUN_PORTS`).
+  its two wing-root barrels (`GUN_PORTS`). Asteroids are generated too (`rock-0..5.webp`).
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
-- **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler).
+- **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler);
+  Lifeline 9/12.
 
 ## Owner decisions (don't undo without asking)
 

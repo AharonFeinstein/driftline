@@ -85,9 +85,27 @@ DMG = ('Edit the attached game sprite: show the SAME ship heavily battle-damaged
        'edges, scratched bare metal. Spread the damage over the whole hull. Same polished chrome render style, '
        'not hand painted.')
 
+# Asteroids (no reference image). Round-ish so the sim's collision circle matches; scene.ts drawRocks picks
+# one per rock by seed and rotates it, so the lighting is soft and the shape fills the square frame.
+ROCK = ('Render ONE single asteroid as a game sprite for an original 2D space game, seen from directly above, '
+        'centred, filling most of a SQUARE frame, its outline roughly round (no long spikes or thin arms), on a '
+        'perfectly flat solid pure magenta (#FF00FF) background with no shadow, no glow and no other objects. '
+        'Photoreal high-detail 3D render, soft even light from the upper left, NOT hand painted, no outlines. ')
+ROCKS = {
+    'rock-0': 'Dark charcoal basalt, lumpy, with three or four impact craters and fine surface grit.',
+    'rock-1': 'Rusty brown iron-rich rock, angular facets and chipped edges, a few small craters.',
+    'rock-2': 'Pale grey pitted stone, potato shaped, many small craters, dusty regolith.',
+    'rock-3': 'Dark grey rock with a few thin cracks glowing faint icy blue mineral veins, otherwise matte stone.',
+    'rock-4': 'Blocky dark slate-grey rock with layered strata and sharp broken faces, some small craters.',
+    'rock-5': 'Brown-grey rubble-pile asteroid made of clumped boulders and gravel, irregular but compact.',
+}
+
 
 def gen(name: str) -> str:
-    if name.endswith('-dmg'):
+    img = None
+    if name in ROCKS:
+        prompt, aspect, size = ROCK + ROCKS[name], '1:1', '1K'
+    elif name.endswith('-dmg'):
         base = name[:-4]
         _, _, _, aspect, size, _ = SPECS[base]
         img, mime, prompt = open(os.path.join(RAW, base + '.png'), 'rb').read(), 'image/png', DMG
@@ -103,10 +121,8 @@ def gen(name: str) -> str:
         img = open(os.path.join(ROOT, 'shots', 'concepts', ref + '.jpg'), 'rb').read()
         prompt, mime = STYLE + f'Reference design: {which} in the attached concept sheet. ' + extra, 'image/jpeg'
     body = {
-        'contents': [{'parts': [
-            {'inline_data': {'mime_type': mime, 'data': base64.b64encode(img).decode()}},
-            {'text': prompt},
-        ]}],
+        'contents': [{'parts': ([{'inline_data': {'mime_type': mime, 'data': base64.b64encode(img).decode()}}] if img else [])
+                      + [{'text': prompt}]}],
         'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': aspect, 'imageSize': size}},
     }
     req = urllib.request.Request(
@@ -174,6 +190,33 @@ def process(name: str) -> str:
                 k = min(r, b) - g
                 r, b = r - k * (255 - a) // 255, b - k * (255 - a) // 255
             op[x, y] = (r, g, b, a)
+    if name in ROCKS:
+        # rocks: flood-fill the background from the corners (Gemini's magenta drifts darker, and rusty rock is
+        # close to it), so only the outside is keyed and the rock's own colours are never touched
+        from PIL import ImageFilter
+        cs = [px[0, 0], px[w - 1, 0], px[0, h - 1], px[w - 1, h - 1]]
+        bg = tuple(sorted(c[i] for c in cs)[1] for i in range(3))
+        near = lambda c: sum((c[i] - bg[i]) ** 2 for i in range(3)) < 95 ** 2
+        mask = Image.new('L', (w, h), 255)
+        mp = mask.load()
+        todo = [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]
+        while todo:
+            x, y = todo.pop()
+            if mp[x, y] == 0 or not near(px[x, y]): continue
+            mp[x, y] = 0
+            if x > 0: todo.append((x - 1, y))
+            if x < w - 1: todo.append((x + 1, y))
+            if y > 0: todo.append((x, y - 1))
+            if y < h - 1: todo.append((x, y + 1))
+        mask = mask.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.2))
+        out = src.convert('RGBA')
+        out.putalpha(mask)
+        op, ap = out.load(), mask.load()
+        for y in range(h):  # despill the soft edge only
+            for x in range(w):
+                if 0 < ap[x, y] < 255:
+                    r, g, b, a = op[x, y]
+                    op[x, y] = (min(r, g + 30), g, min(b, g + 30), a)
     box = out.getbbox()
     out = out.crop(box)
     if name in PARTS and name != 'part-engines':
@@ -186,7 +229,12 @@ def process(name: str) -> str:
         padded = Image.new('RGBA', (round(half * 2), out.height))
         padded.paste(out, (round(half - cx), 0))
         out = padded
-    ow = PARTS[name][3] if name in PARTS else SPECS[name][5]
+    if name in ROCKS:  # square, centred on the rock's bounding box
+        side = max(out.size)
+        sq = Image.new('RGBA', (side, side))
+        sq.paste(out, ((side - out.width) // 2, (side - out.height) // 2))
+        out = sq
+    ow = 256 if name in ROCKS else PARTS[name][3] if name in PARTS else SPECS[name][5]
     out = out.resize((ow, max(1, round(out.height * ow / out.width))), Image.LANCZOS)
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, name + '.webp')
@@ -195,7 +243,7 @@ def process(name: str) -> str:
 
 
 if __name__ == '__main__':
-    cmd, names = sys.argv[1], sys.argv[2:] or list(SPECS) + list(PARTS) + [n + '-dmg' for n in DAMAGED]
+    cmd, names = sys.argv[1], sys.argv[2:] or list(SPECS) + list(PARTS) + [n + '-dmg' for n in DAMAGED] + list(ROCKS)
     if cmd == 'gen':
         with cf.ThreadPoolExecutor(5) as ex:
             for r in ex.map(gen, names): print(r, flush=True)

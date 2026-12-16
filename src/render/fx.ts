@@ -2,9 +2,9 @@
 import { TAU } from '../sim/math';
 import { SHIPS } from '../sim/tuning';
 import type { Ship, SimEvent, World } from '../sim/types';
-import { addBreach, addScar, liveryOf, SHIP_ART_SCALE } from './scene';
-import { damageSprite, shipSprite } from './shipArt';
-import { blob, chunk, shatter, type Fragment } from './wreck';
+import { addBreach, addScar, liveryOf, ROCK_ART_FIT, SHIP_ART_SCALE } from './scene';
+import { damageSprite, rockSprite, shipSprite } from './shipArt';
+import { blob, chunk, pebble, shatter, type Fragment } from './wreck';
 import { C, drawGlow } from './draw';
 import { toScreen, type View } from './view';
 import { maxHull } from '../sim/world';
@@ -73,6 +73,21 @@ export class Fx {
     const sp = damageSprite(s.kind, s.id) ?? shipSprite(s.kind, liveryOf(s, pid), s.id), sc = big ? 1 : SHIP_ART_SCALE;
     for (const f of shatter(sp, big ? 7 : 4 + Math.floor(Math.random() * 2))) {
       this.fling(f, sc, x, y, a, vx, vy, big ? 22 : 150, big ? 9 + Math.random() * 4 : 1.6 + Math.random() * 1.4, big ? 6 : 10);
+    }
+  }
+
+  /** A rock bursts: a puff of dust, grit, and pebbles cut from its own art that tumble off and fade. */
+  private rockBreak(x: number, y: number, r: number, seed: number, vx: number, vy: number): void {
+    this.smoke(x, y, 3 + Math.round(r / 20), vx, vy, r * 0.3, 1.6);
+    this.debris(x, y, 10 + Math.round(r / 6), 90 + r, vx, vy, 4);
+    this.sparks(x, y, 10, '#e8d8c0', 160, 0.5, vx, vy, 2.5);
+    const sp = rockSprite(seed, r, ROCK_ART_FIT);
+    if (!sp) return;
+    const n = 5 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, d = Math.random() * r * 0.6, pr = r * (0.16 + Math.random() * 0.14);
+      const f = pebble(sp, blob(Math.cos(a) * d, Math.sin(a) * d, pr, 7));
+      if (f) this.fling(f, 1, x, y, 0, vx, vy, 40 + r * 0.4, 3 + Math.random() * 3, 0);
     }
   }
 
@@ -221,6 +236,9 @@ export class Fx {
         }
         case 'cm':
           this.sparks(e.x, e.y, 16, '#fff2b0', 220, 0.9, 0, 0, 4);
+          break;
+        case 'rockBreak':
+          this.rockBreak(e.x, e.y, e.r, e.seed, e.vx, e.vy);
           break;
         case 'rock':
           this.sparks(e.x, e.y, 5, '#d8c8b0', 90, 0.35);

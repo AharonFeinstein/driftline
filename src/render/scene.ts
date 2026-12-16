@@ -1,10 +1,10 @@
 // The world: space, planet, shots, ships with visible thrusters, and the predicted path.
 import { TAU } from '../sim/math';
-import { BAY, BEAM, SHIPS } from '../sim/tuning';
+import { BAY, BEAM, ROCK, SHIPS } from '../sim/tuning';
 import { isCapital, subPos } from '../sim/targets';
-import type { Planet, Ship, World } from '../sim/types';
+import type { Planet, Rock, Ship, World } from '../sim/types';
 import { C, drawGlow, txt } from './draw';
-import { artEngines, damageSprite, shipSprite, type Livery, type Sprite } from './shipArt';
+import { artEngines, damageSprite, rockArt, shipSprite, type Livery, type Sprite } from './shipArt';
 import { toScreen, type View } from './view';
 import { drawParts } from './parts';
 import { maxHull } from '../sim/world';
@@ -98,7 +98,10 @@ export function drawDust(v: View, vel: { vx: number; vy: number }): void {
   }
 }
 
-/** Asteroid outlines: a lumpy polygon per rock (by its seed), cached as unit offsets. */
+/** Generated rock art is drawn this much wider than the collision circle (edges are soft and lumpy). */
+export const ROCK_ART_FIT = 1.06;
+
+/** Asteroid outlines (the fallback before the art loads): a lumpy polygon per rock, cached as unit offsets. */
 const rockShape = new Map<number, { pts: [number, number][]; craters: [number, number, number][] }>();
 function rockOf(seed: number) {
   let sh = rockShape.get(seed);
@@ -124,6 +127,14 @@ export function drawRocks(v: View, w: World): void {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rot);
+    const im = rockArt(rk.seed);
+    if (im) {
+      // generated art: the rock fills its square, so the square's side is the collision diameter (a hair more)
+      const d = r * 2 * ROCK_ART_FIT;
+      ctx.drawImage(im, -d / 2, -d / 2, d, d);
+      ctx.restore();
+      continue;
+    }
     ctx.beginPath();
     sh.pts.forEach(([px, py], i) => (i ? ctx.lineTo(px * r, py * r) : ctx.moveTo(px * r, py * r)));
     ctx.closePath();
@@ -288,16 +299,47 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
 }
 
 /** Dotted path: where the ship will be over the next seconds if the pilot keeps doing this. */
-export function drawPrediction(v: View, pts: { x: number; y: number }[], assist: boolean): void {
+/**
+ * Where the path first runs into a rock hard enough to bounce and hurt (a scrape is harmless, so it isn't
+ * flagged): the point index and the rock, else undefined. Same rule as the sim (capital.ts collideRocks).
+ */
+function pathCrash(pts: { x: number; y: number }[], rocks: Rock[], shipR: number): { i: number; rock: Rock } | undefined {
+  for (let i = 1; i < pts.length; i++) {
+    const p = pts[i];
+    for (const rock of rocks) {
+      const dx = p.x - rock.x, dy = p.y - rock.y, R = rock.r + shipR;
+      if (dx * dx + dy * dy >= R * R) continue;
+      const vx = p.x - pts[i - 1].x, vy = p.y - pts[i - 1].y, d = Math.hypot(dx, dy) || 1, sp = Math.hypot(vx, vy) || 1;
+      if (-(vx * dx + vy * dy) / d <= ROCK.glance * sp) return undefined; // it would only scrape
+      return { i, rock };
+    }
+  }
+  return undefined;
+}
+
+export function drawPrediction(v: View, pts: { x: number; y: number }[], assist: boolean, rocks: Rock[] = [], shipR = 15): void {
   const ctx = v.ctx;
   const col = assist ? '143,180,255' : '255,79,163';
-  for (let i = 2; i < pts.length; i += 3) {
+  const crash = rocks.length ? pathCrash(pts, rocks, shipR) : undefined;
+  const end = crash ? crash.i : pts.length;
+  for (let i = 2; i < end; i += 3) {
     const [x, y] = toScreen(v, pts[i].x, pts[i].y), a = 1 - i / pts.length;
-    ctx.fillStyle = `rgba(${col},${0.15 + a * 0.5})`;
+    // heading for a crash: the line runs red
+    ctx.fillStyle = crash ? `rgba(255,70,50,${0.35 + a * 0.55})` : `rgba(${col},${0.15 + a * 0.5})`;
     ctx.beginPath();
-    ctx.arc(x, y, i % 60 === 59 ? 3 : 1.6, 0, TAU);
+    ctx.arc(x, y, crash ? 2.2 : i % 60 === 59 ? 3 : 1.6, 0, TAU);
     ctx.fill();
   }
+  if (!crash) return;
+  // the impact point and the rim of the rock it hits, pulsing
+  const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 110);
+  const [ix, iy] = toScreen(v, pts[crash.i].x, pts[crash.i].y), [rx, ry] = toScreen(v, crash.rock.x, crash.rock.y);
+  const rr = crash.rock.r * v.cam.z, a0 = Math.atan2(iy - ry, ix - rx);
+  ctx.strokeStyle = `rgba(255,70,50,${0.85 * pulse})`;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(rx, ry, rr + 4, a0 - 0.6, a0 + 0.6); ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(ix - 6, iy - 6); ctx.lineTo(ix + 6, iy + 6); ctx.moveTo(ix + 6, iy - 6); ctx.lineTo(ix - 6, iy + 6); ctx.stroke();
 }
 
 export function drawVignette(v: View): void {

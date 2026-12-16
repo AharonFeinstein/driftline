@@ -1,4 +1,4 @@
-import { collideHulls, collideRocks, hasLive, hitCapital, hurt, runBay, runSystems } from './capital';
+import { collideHulls, collideRocks, hasLive, hitCapital, hitRock, hurt, moveRocks, runBay, runSystems } from './capital';
 import { fly } from './flight';
 import { cl, lead, rnd, wrapA } from './math';
 import { hullValue, isCapital, subAlive, targetOf } from './targets';
@@ -143,6 +143,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
   }
 
   collideHulls(w, ev);
+  moveRocks(w, dt);
   collideRocks(w, ev);
 
   for (const m of w.shots) {
@@ -159,9 +160,11 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     }
     m.x += m.vx * dt;
     m.y += m.vy * dt;
-    if (w.rocks && m.life > 0 && w.rocks.some((r) => (r.x - m.x) ** 2 + (r.y - m.y) ** 2 < r.r * r.r)) {
+    const ri = w.rocks && m.life > 0 ? w.rocks.findIndex((r) => (r.x - m.x) ** 2 + (r.y - m.y) ** 2 < r.r * r.r) : -1;
+    if (ri >= 0) {
       m.life = 0;
-      if (m.k !== 'm') ev.push({ t: 'rock', x: m.x, y: m.y });
+      ev.push({ t: 'rock', x: m.x, y: m.y });
+      hitRock(w, ri, m.dmg, ev);
     } else {
       for (const s of w.ships) {
         if (s.dead || s.team === m.team) continue;

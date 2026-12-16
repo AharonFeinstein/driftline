@@ -1,11 +1,11 @@
 // Capital ships: subsystems, damage routing, turrets, the beam cannon, hull collisions, repair bay.
-import { cl, lead, wrapA } from './math';
-import { BAY, BEAM, HULL_BUMP, MISSILES, SHIELDGEN, SHIPS, TURRET, WEAPON_FX, type SubSpec } from './tuning';
+import { cl, lead, rnd, wrapA } from './math';
+import { BAY, BEAM, HULL_BUMP, MISSILES, ROCK, SHIELDGEN, SHIPS, SUB_BLEED, TURRET, WEAPON_FX, type SubSpec } from './tuning';
 import { hitR, hullValue, isCapital, subAlive, subPos, targetOf } from './targets';
 import type { Ship, SimEvent, Subsystem, World } from './types';
 
 /** Damage to a ship's hull/shield. `at` is where it landed (for effects). */
-export function hurt(s: Ship, dmg: number, src: number, ev: SimEvent[], at?: { x: number; y: number }, wp?: string): void {
+export function hurt(s: Ship, dmg: number, src: number, ev: SimEvent[], at?: { x: number; y: number }, wp?: string, quiet = false): void {
   if (s.dead) return;
   s.hitT = 0;
   // weapon multipliers (ion strips shields, barely scratches hull): the shield takes dmg*shield; whatever
@@ -16,7 +16,8 @@ export function hurt(s: Ship, dmg: number, src: number, ev: SimEvent[], at?: { x
   const through = dmg * (1 - (ds > 0 ? absorbed / ds : 0)) * (fx?.hull ?? 1);
   s.hull -= through;
   if (s.minHull !== undefined) s.hull = Math.max(s.minHull, s.hull);
-  ev.push({ t: through > 0 ? 'hit' : 'shd', x: at?.x ?? s.x, y: at?.y ?? s.y, id: s.id, dmg, by: src });
+  // quiet: a knock-on of a hit already reported (no second spark, sound or accuracy count)
+  if (!quiet) ev.push({ t: through > 0 ? 'hit' : 'shd', x: at?.x ?? s.x, y: at?.y ?? s.y, id: s.id, dmg, by: src });
   if (s.hull <= 0) {
     s.dead = true;
     ev.push({ t: 'boom', x: s.x, y: s.y, vx: s.vx, vy: s.vy, a: s.a, id: s.id, kind: s.kind, team: s.team, name: s.name, by: src, group: s.group });
@@ -45,7 +46,12 @@ export function hitCapital(s: Ship, x: number, y: number, dmg: number, src: numb
   for (const sub of s.subs ?? []) {
     if (!subAlive(sub)) continue;
     const [sx, sy] = subPos(s, sub);
-    if ((sx - x) ** 2 + (sy - y) ** 2 < (sub.r + 4) ** 2) { damageSub(s, sub, dmg * (fx?.part ?? 1), src, ev); return; }
+    if ((sx - x) ** 2 + (sy - y) ** 2 < (sub.r + 4) ** 2) {
+      const d = dmg * (fx?.part ?? 1);
+      damageSub(s, sub, d, src, ev);
+      hurt(s, d * SUB_BLEED * (hasLive(s, 'shieldgen') ? SHIELDGEN.factor : 1), src, ev, { x, y }, undefined, true);
+      return;
+    }
   }
   hurt(s, dmg * (fx?.plate ?? 1) * (hasLive(s, 'shieldgen') ? SHIELDGEN.factor : 1), src, ev, { x, y });
 }
@@ -118,7 +124,7 @@ function onRunway(s: Ship, c: Ship, ev: SimEvent[]): boolean {
   return true;
 }
 
-/** Asteroids: ships (not capitals) are pushed out and bounce, like a hull bump. */
+/** Asteroids: ships (not capitals) are pushed out; shallow hits slide along the rock, steep ones bounce and hurt. */
 export function collideRocks(w: World, ev: SimEvent[]): void {
   if (!w.rocks?.length) return;
   for (const s of w.ships) {
@@ -130,14 +136,56 @@ export function collideRocks(w: World, ev: SimEvent[]): void {
       const d = Math.sqrt(d2) || 1, nx = dx / d, ny = dy / d;
       s.x = r.x + nx * R;
       s.y = r.y + ny * R;
-      const vn = s.vx * nx + s.vy * ny;
-      if (vn < 0) {
-        s.vx -= (1 + HULL_BUMP.bounce) * vn * nx;
-        s.vy -= (1 + HULL_BUMP.bounce) * vn * ny;
-        ev.push({ t: 'bump', x: s.x, y: s.y, id: s.id, v: -vn });
-        if (-vn > HULL_BUMP.minDmgSpeed) hurt(s, -vn * HULL_BUMP.dmgPerSpeed, -1, ev);
+      const rvx = s.vx - (r.vx ?? 0), rvy = s.vy - (r.vy ?? 0), vn = rvx * nx + rvy * ny;
+      if (vn >= 0) continue;
+      if (-vn <= ROCK.glance * Math.hypot(rvx, rvy)) {
+        // a scrape: lose only the speed into the rock and slide on along it
+        s.vx -= vn * nx;
+        s.vy -= vn * ny;
+        if (-vn > 20) ev.push({ t: 'bump', x: s.x - nx * sr, y: s.y - ny * sr, id: s.id, v: -vn * 0.3 });
+        continue;
       }
+      s.vx -= (1 + HULL_BUMP.bounce) * vn * nx;
+      s.vy -= (1 + HULL_BUMP.bounce) * vn * ny;
+      ev.push({ t: 'bump', x: s.x, y: s.y, id: s.id, v: -vn });
+      if (-vn > HULL_BUMP.minDmgSpeed) hurt(s, -vn * HULL_BUMP.dmgPerSpeed, -1, ev);
     }
+  }
+}
+
+/** Broken-off rocks drift and coast to a stop. */
+export function moveRocks(w: World, dt: number): void {
+  const k = Math.exp(-ROCK.drag * dt);
+  for (const r of w.rocks ?? []) {
+    if (r.vx === undefined || r.vy === undefined) continue;
+    r.x += r.vx * dt;
+    r.y += r.vy * dt;
+    r.vx *= k;
+    r.vy *= k;
+    if (Math.abs(r.vx) + Math.abs(r.vy) < 0.5) { delete r.vx; delete r.vy; }
+  }
+}
+
+/** A shot strikes rock `i` for `dmg`: big rocks just stop it; smaller ones chip away and split when spent. */
+export function hitRock(w: World, i: number, dmg: number, ev: SimEvent[]): void {
+  const r = w.rocks![i];
+  if (r.r > ROCK.maxBreakR) return;
+  r.hp = (r.hp ?? ROCK.hp100 * (r.r / 100) ** 2) - dmg;
+  if (r.hp > 0) return;
+  w.rocks!.splice(i, 1);
+  const vx = r.vx ?? 0, vy = r.vy ?? 0;
+  ev.push({ t: 'rockBreak', x: r.x, y: r.y, r: r.r, seed: r.seed, vx, vy });
+  const cr = r.r * ROCK.split;
+  if (cr < ROCK.minR) return;
+  const n = 2 + (rnd(w) < 0.5 ? 1 : 0), a0 = rnd(w) * Math.PI * 2;
+  for (let k = 0; k < n; k++) {
+    const a = a0 + (k / n) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
+    w.rocks!.push({
+      x: r.x + c * r.r * 0.45, y: r.y + sn * r.r * 0.45, r: Math.round(cr),
+      // a new shape/spin but the same stone: seeds step by 720720 (divisible by 1..16, the art count)
+      seed: r.seed + 720720 * (1 + Math.floor(rnd(w) * 1000)),
+      vx: vx + c * ROCK.splitSpeed, vy: vy + sn * ROCK.splitSpeed,
+    });
   }
 }
 

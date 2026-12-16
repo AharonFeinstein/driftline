@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { newGame, player, tickGame, type Game } from '../src/game/campaign';
 import { MISSIONS } from '../src/game/missions';
+import { hitRock } from '../src/sim/capital';
 import { STEP, step } from '../src/sim/step';
+import { ROCK } from '../src/sim/tuning';
 import { createWorld, spawnShip } from '../src/sim/world';
 
 function run(g: Game, secs: number, each?: (g: Game) => void): void {
@@ -28,6 +30,51 @@ describe('asteroids', () => {
     expect(bumped).toBe(true);
     expect(Math.hypot(p.x - 300, p.y)).toBeGreaterThanOrEqual(100);
     expect(p.vx).toBeLessThan(0);
+  });
+
+  const field = (rocks: { x: number; y: number; r: number }[]) => {
+    const w = createWorld(3);
+    w.planet.gm = 0; w.planet.x = 1e6;
+    w.rocks = rocks.map((r, i) => ({ ...r, seed: i + 1 }));
+    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'Kestrel');
+    p.ai = false;
+    return { w, p };
+  };
+
+  it('a glancing scrape slides along the rock without bouncing or hurting', () => {
+    const { w, p } = field([{ x: 300, y: 108, r: 100 }]);
+    p.vx = 400; // 108 m off centre vs 115 m contact: grazes the rim at ~20 deg
+    const hull = p.hull + p.shield;
+    let hard = false;
+    for (let i = 0; i < 90; i++) hard ||= step(w, { [p.id]: { thrust: 1 } }, STEP).some((e) => e.t === 'bump' && e.v > 100);
+    expect(hard).toBe(false);
+    expect(p.hull + p.shield).toBe(hull);
+    expect(p.y).toBeLessThan(0); // nudged aside...
+    expect(p.x).toBeGreaterThan(400); // ...and carried on past it
+  });
+
+  it('shooting a rock chips it until it splits into smaller drifting pieces', () => {
+    const { w, p } = field([{ x: 250, y: 0, r: 60 }]);
+    let broke = false;
+    for (let i = 0; i < 60 * 8 && !broke; i++) broke = step(w, { [p.id]: { fire: true } }, STEP).some((e) => e.t === 'rockBreak');
+    expect(broke).toBe(true);
+    expect(w.rocks!.length).toBeGreaterThanOrEqual(2);
+    for (const r of w.rocks!) { expect(r.r).toBe(Math.round(60 * ROCK.split)); expect(Math.hypot(r.vx!, r.vy!)).toBeGreaterThan(0); }
+    for (let i = 0; i < 60 * 15; i++) step(w, {}, STEP);
+    for (const r of w.rocks!) expect(r.vx).toBeUndefined(); // coasted to a stop
+  });
+
+  it('pieces below the minimum size are dust: gone from the sim', () => {
+    const { w } = field([{ x: 250, y: 0, r: 40 }]);
+    hitRock(w, 0, 1e4, []);
+    expect(w.rocks).toEqual([]);
+  });
+
+  it('the biggest rocks cannot be broken', () => {
+    const { w } = field([{ x: 250, y: 0, r: ROCK.maxBreakR + 10 }]);
+    hitRock(w, 0, 1e6, []);
+    expect(w.rocks!.length).toBe(1);
+    expect(w.rocks![0].hp).toBeUndefined();
   });
 
   it('a mission scatters its field the same way for the same seed, clear of the Wren', () => {

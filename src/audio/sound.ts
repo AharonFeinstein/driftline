@@ -519,6 +519,12 @@ export class Sound {
         case 'bump':
           if (e.id === pid) this.noise(0.25, 0.25, 300, 80);
           break;
+        case 'rockBreak': {
+          // a dry stony crunch, bigger rocks deeper and longer
+          const v = near(e.x, e.y);
+          if (v > 0.02) this.noise(0.35 + e.r / 250, 0.45 * v, 260 - Math.min(150, e.r), 50);
+          break;
+        }
       }
     }
   }

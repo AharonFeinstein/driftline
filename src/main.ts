@@ -323,7 +323,7 @@ function render(now: number, dt: number): void {
   if (p) {
     // With mouse or stick aim the turn command keeps changing, so predict with the nose held still.
     const aimed = aimSteered(scheme);
-    drawPrediction(view, predictPath(p, aimed ? { ...lastCmd, turn: 0 } : lastCmd, w.planet, PREDICT_SECONDS), p.assist);
+    drawPrediction(view, predictPath(p, aimed ? { ...lastCmd, turn: 0 } : lastCmd, w.planet, PREDICT_SECONDS), p.assist, w.rocks, SHIPS[p.kind].r);
   }
   drawRocks(view, w);
   drawGate(view, jumpGate(game));
