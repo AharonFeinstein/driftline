@@ -1,5 +1,6 @@
-// Detailed ship hulls, painted once per (kind, livery) into an offscreen canvas and reused every frame.
-// Everything here is procedural and deterministic (seeded per ship kind), so a ship always looks the same.
+// Ship hulls, drawn once per (kind, livery, variant) into an offscreen canvas and reused every frame.
+// Ships with a generated sprite (render/sprites/*.webp, made by scripts/sprites.py) use it; the procedural
+// painter below is the fallback (and what shows for the few ms before the sprites decode).
 // Live parts (engine flames, turrets, beam glow, damage) are drawn on top by scene.ts.
 import { BAY, SHIPS } from '../sim/tuning';
 import type { ShipKind } from '../sim/types';
@@ -28,6 +29,57 @@ const PALETTES: Record<Livery, Palette> = {
 
 const cache = new Map<string, Sprite>();
 
+// ------------------------------------------------------------------ generated sprites
+// Inlined as data URLs (?inline) so the single-file build carries them.
+const URLS = import.meta.glob('./sprites/*.webp', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>;
+const art = new Map<string, HTMLImageElement>();
+/** Kinds drawn in several looks; a ship picks one by its id. */
+const VARIANTS: Partial<Record<ShipKind, number>> = { wing: 2, freighter: 3 };
+/**
+ * Capital sprites: drawn at their own aspect, `len` long. `cy` is the image row (fraction of its height) on
+ * the keel line when the image box isn't symmetric (the carrier's island sticks out on one side).
+ */
+const ART_FIT: Partial<Record<string, { cy: number }>> = { carrier: { cy: 389.5 / 711 } };
+
+/** Resolves once every generated sprite has decoded (missing ones fall back to the painter). */
+export const spritesReady: Promise<void> = typeof Image === 'undefined' ? Promise.resolve() : Promise.all(
+  Object.entries(URLS).map(([path, url]) => new Promise<void>((done) => {
+    const im = new Image(), name = path.slice(path.lastIndexOf('/') + 1, -5);
+    im.onload = () => { art.set(name, im); cache.clear(); done(); };
+    im.onerror = () => done();
+    im.src = url;
+  })),
+).then(() => undefined);
+
+/** True once a ship kind's generated sprite is showing (its art includes engines). */
+export const hasArt = (kind: ShipKind, id = 0): boolean => art.has(artName(kind, id));
+
+const artName = (kind: ShipKind, id: number): string => {
+  const n = VARIANTS[kind];
+  return n ? `${kind}-${((id % n) + n) % n}` : kind;
+};
+
+function imageSprite(kind: ShipKind, name: string, im: HTMLImageElement): Sprite {
+  const k = SHIPS[kind], capital = k.len !== undefined;
+  // fighters: the art spans the hull path's length (nose to tail); capitals: the hull length
+  let x0: number, x1: number;
+  if (capital) { x0 = -k.len! / 2; x1 = k.len! / 2; }
+  else { const xs = k.path.match(/-?\d+(\.\d+)?/g)!.map(Number).filter((_, i) => i % 2 === 0); x0 = Math.min(...xs); x1 = Math.max(...xs); }
+  const L = x1 - x0, H = (L * im.height) / im.width, cy = ART_FIT[name]?.cy ?? 0.5;
+  const top = -cy * H, bottom = top + H;
+  const ex = Math.max(x1, -x0), ey = Math.max(-top, bottom);
+  const res = Math.min(capital ? 1.6 : 6, (im.width / L) * 1.25);
+  const img = document.createElement('canvas');
+  img.width = Math.ceil(ex * 2 * res);
+  img.height = Math.ceil(ey * 2 * res);
+  const ctx = img.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.scale(res, res);
+  ctx.translate(ex, ey);
+  ctx.drawImage(im, x0, top, L, H);
+  return { img, ex, ey };
+}
+
 /** Small seeded RNG so each kind gets the same greebles every time. */
 function rng(seed: number): () => number {
   let s = seed % 2147483647 || 1;
@@ -41,10 +93,17 @@ function extents(path: string): [number, number] {
   return [ex, ey];
 }
 
-export function shipSprite(kind: ShipKind, livery: Livery): Sprite {
-  const key = kind + ':' + livery;
+/** The hull sprite for a ship: its generated art (variant picked by `id`), else the painted one. */
+export function shipSprite(kind: ShipKind, livery: Livery, id = 0): Sprite {
+  const name = artName(kind, id), im = art.get(name);
+  const key = im ? 'art:' + name : kind + ':' + livery;
   const hit = cache.get(key);
   if (hit) return hit;
+  if (im) {
+    const sp = imageSprite(kind, name, im);
+    cache.set(key, sp);
+    return sp;
+  }
   const k = SHIPS[kind], capital = k.len !== undefined;
   const [ex0, ey0] = extents(k.path);
   const pad = capital ? 6 : 2, ex = ex0 + pad, ey = ey0 + pad;

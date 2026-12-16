@@ -4,7 +4,7 @@ import { BAY, BEAM, SHIPS } from '../sim/tuning';
 import { isCapital, subPos } from '../sim/targets';
 import type { Planet, Ship, World } from '../sim/types';
 import { C, drawGlow, txt } from './draw';
-import { shipSprite, type Livery } from './shipArt';
+import { hasArt, shipSprite, type Livery } from './shipArt';
 import { toScreen, type View } from './view';
 import { drawParts } from './parts';
 import { maxHull } from '../sim/world';
@@ -268,7 +268,7 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
   if (Math.abs(s.ts) > 0.05) drawGlow(ctx, '#bfe8ff', 0, (s.ts > 0 ? -1 : 1) * k.r * 0.6, 5 * sc * (0.5 + Math.abs(s.ts)), 0.8);
   ctx.globalCompositeOperation = 'source-over';
   // hull: the cached detailed sprite (see shipArt.ts): player, wingman or enemy livery
-  const sp = shipSprite(s.kind, isPlayer ? 'player' : s.team ? 'enemy' : 'wing');
+  const sp = shipSprite(s.kind, isPlayer ? 'player' : s.team ? 'enemy' : 'wing', s.id);
   ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
   // damaged fighters trail sparks from a hull breach
   if (s.hull < k.hull * 0.35 && Math.random() < 0.5) drawGlow(ctx, '#ff9a50', -k.r * 0.2, (Math.random() - 0.5) * k.r, 3 * sc, 0.8);
@@ -324,16 +324,20 @@ function drawCapital(v: View, s: Ship): void {
   // engine glow at the stern
   if (enginesUp && s.kind !== 'station') {
     ctx.globalCompositeOperation = 'lighter';
-    for (const side of s.kind === 'freighter' ? [0] : [-0.22, 0.22]) drawGlow(ctx, enemy ? '#ff8a4a' : '#6fd8ff', -len / 2, side * wid, wid * 0.32, 0.55);
+    // behind each live engine subsystem (or the stern when the ship has none)
+    const eng = s.subs?.filter((p) => p.kind === 'engine' && p.hp > 0) ?? [];
+    const at: [number, number][] = eng.length ? eng.map((p) => [p.ox - p.r * 0.6, p.oy]) : (s.kind === 'freighter' ? [0] : [-0.22 * wid, 0.22 * wid]).map((oy) => [-len / 2, oy]);
+    const gw = eng.length ? Math.max(...eng.map((p) => p.r)) * 2.2 : wid * 0.32;
+    for (const [ox, oy] of at) drawGlow(ctx, enemy ? '#ff8a4a' : '#6fd8ff', ox, oy, gw, 0.55);
     ctx.globalCompositeOperation = 'source-over';
   }
   // hull: cached detailed sprite, then battle damage that builds up as the hull drops
   const livery: Livery = enemy ? 'enemy' : s.kind === 'freighter' ? 'hauler' : 'friendlyCapital';
-  const sp = shipSprite(s.kind, livery);
+  const sp = shipSprite(s.kind, livery, s.id);
   ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
   drawDamage(ctx, s, len, wid);
   drawScars(ctx, s);
-  drawParts(ctx, s, enemy, z);
+  drawParts(ctx, s, enemy, z, hasArt(s.kind, s.id));
   // the hull shield shimmer while a shield generator stands and the ship is being hit
   if (shieldUp && s.hitT < 0.4) {
     ctx.strokeStyle = `rgba(143,216,255,${(1 - s.hitT / 0.4) * 0.5})`;

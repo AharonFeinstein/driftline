@@ -28,7 +28,7 @@ Everything must stay original: names, ships, factions, story, art, sound.
   screenshot of the built game in macOS WebKit (`scripts/wkshot.swift`, compiled once to `scripts/.bin/`).
   Writes `shots/<name>.png` and prints a JSON summary. It opens the page with `?shot`, which exposes
   `window.__driftline` (`run(seconds, cmd)`, `draw()`, `info()`, `place(x,y,a)`, `skirmish()`); that hook is off
-  in normal play. `--place x,y,a` moves the player first (e.g. next to the destroyer); `--skirmish 1` for waves;
+  in normal play. `--place x,y,a` moves the player first (e.g. next to the destroyer); `--skirmish 1` for waves; `--kill Name1,Name2` destroys ships (break-up shots);
   `--sound 1` runs 4 s of combat with Web Audio on first (catches audio runtime errors; nobody listens).
 - **Republish** (the claude.ai artifact): after every push to `main`, `npm run build`, then `publish_files`
   `dist-single/index.html` as `index.html` to slug `a418fb71-ad09-4734-9cd0-17778ce8aaac`. A project hook

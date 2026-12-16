@@ -344,3 +344,20 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   behind the stern, landing stretch outline, label; fighters cast a shadow on the deck. Training coach line
   and the deck's "landed" line re-recorded; the scripted test pilot lines up behind the stern first.
   Ore Lane idle: 6/8 wins (unchanged).
+- **Generated ship art** (owner: "use gemini to mock up some revamped ideas", then "I like all of them...
+  a bit more chrome-like and less hand painted"): concept sheets via the Gemini API (`gemini-3-pro-image`,
+  key in the owner's shell) -> `shots/concepts/` (not in git). `scripts/sprites.py gen` sends each sheet
+  back with a "polished chrome, not hand painted, nose right, flat magenta background" prompt per ship
+  (capitals without turrets/dome/beam: the game draws those parts), `process` keys the magenta, crops and
+  writes WebP (13 sprites, 750 KB; inlined as data URLs with `?inline`). Raw renders in
+  `shots/sprites-raw/`. Fighters span their hull path's length; capitals their `len`, at the art's own
+  aspect (`ART_FIT.cy` for the carrier, whose island makes the image lopsided). Variants: Lark/Vane get the
+  two Kites, the three haulers three looks (by ship id). Parts skip their engine body where the sprite
+  has nozzles; engine glow sits at the engine subsystems. The raider came out as a copy of the interceptor
+  on the first try; regenerated with "NOT the blade-winged one".
+  Carrier art is slimmer: `wid` 493 -> 311 m, engines at the painted nozzles (ox -238, oy +-49), runway
+  matches `BAY.halfW` 52. Moving its turrets inward (oy +-38) dropped Ore Lane idle from 11/16 to 6/16
+  wins (the turrets cover the convoy less); at the hull edge (oy +-52, turret 3 on the island) 10/16.
+  Checked with the new `--kill` shot flag (`__driftline.kill`): break-up and torn plates cut the generated
+  art like the painted hulls (fx `shatter`/`chunk` only need the sprite canvas). Subsystems (turrets, beam,
+  dome, mast, engine boxes) are still drawn by `render/parts.ts`, not generated.

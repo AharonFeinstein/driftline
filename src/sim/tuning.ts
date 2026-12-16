@@ -63,13 +63,14 @@ const STATION_SUBS: SubSpec[] = [
   { kind: 'turret', name: 'Turret 3', ox: 0, oy: 112, r: 17, hp: 220 },
   { kind: 'turret', name: 'Turret 4', ox: 0, oy: -112, r: 17, hp: 220 },
 ];
+// positions fit the carrier sprite (render/sprites/carrier.webp): runway down the centre line (+-66 m),
+// island on the -y side amidships, engine banks either side of the open stern
 const CARRIER_SUBS: SubSpec[] = [
-  { kind: 'turret', name: 'Turret 1', ox: 160, oy: -62, r: 17, hp: 260 },
-  { kind: 'turret', name: 'Turret 2', ox: 160, oy: 62, r: 17, hp: 260 },
-  { kind: 'turret', name: 'Turret 3', ox: -90, oy: -70, r: 17, hp: 260 },
-  // two engine banks either side of the runway, so the stern is an open approach
-  { kind: 'engine', name: 'Port engines', ox: -247, oy: -40, r: 18, hp: 350 },
-  { kind: 'engine', name: 'Starboard engines', ox: -247, oy: 40, r: 18, hp: 350 },
+  { kind: 'turret', name: 'Turret 1', ox: 160, oy: -52, r: 17, hp: 260 },
+  { kind: 'turret', name: 'Turret 2', ox: 160, oy: 52, r: 17, hp: 260 },
+  { kind: 'turret', name: 'Turret 3', ox: -90, oy: -54, r: 17, hp: 260 },
+  { kind: 'engine', name: 'Port engines', ox: -238, oy: -49, r: 12, hp: 350 },
+  { kind: 'engine', name: 'Starboard engines', ox: -238, oy: 49, r: 12, hp: 350 },
 ]
 
 /** Player: Heron interceptor. Forward canards, twin tail fins, long nose. */
@@ -83,7 +84,7 @@ export const SHIPS: Record<ShipKind, ShipClass> = {
   raider: { r: 14, hull: 82, shield: 34, cruise: 340, fwd: 300, rev: 210, side: 190, maxTurn: 3.3, angAcc: 14, gunCd: 0.18, dmg: 7, mis: 2, cms: 1, pts: 100, cls: 'Ashen raider', path: 'M21 0L7-3-1-11-10-12-7-4-11 0-7 4-10 12-1 11 7 3Z' },
   destroyer: { r: Math.round(215 * CAPITAL_SCALE.destroyer), len: Math.round(430 * CAPITAL_SCALE.destroyer), wid: Math.round(112 * CAPITAL_SCALE.destroyer), hull: 3400, shield: 0, cruise: 50, fwd: 14, rev: 10, side: 5, maxTurn: 0.1, angAcc: 0.07, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 2000, cls: 'Pyre-class destroyer', subs: scaleSubs(DESTROYER_SUBS, CAPITAL_SCALE.destroyer),
     path: scalePath('M215 0L160-26 120-30 70-50-30-56-150-52-205-38-215-20-215 20-205 38-150 52-30 56 70 50 120 30 160 26Z', CAPITAL_SCALE.destroyer) },
-  carrier: { r: Math.round(265 * CAPITAL_SCALE.carrier), len: Math.round(530 * CAPITAL_SCALE.carrier), wid: Math.round(176 * CAPITAL_SCALE.carrier), hull: 6000, shield: 0, cruise: 90, fwd: 16, rev: 12, side: 6, maxTurn: 0.12, angAcc: 0.08, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Haven-class carrier', subs: scaleSubs(CARRIER_SUBS, CAPITAL_SCALE.carrier),
+  carrier: { r: Math.round(265 * CAPITAL_SCALE.carrier), len: Math.round(530 * CAPITAL_SCALE.carrier), wid: Math.round(111 * CAPITAL_SCALE.carrier), hull: 6000, shield: 0, cruise: 90, fwd: 16, rev: 12, side: 6, maxTurn: 0.12, angAcc: 0.08, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Haven-class carrier', subs: scaleSubs(CARRIER_SUBS, CAPITAL_SCALE.carrier),
     path: scalePath('M265 0L230-40 150-80-200-88-265-60-265 60-200 88 150 80 230 40Z', CAPITAL_SCALE.carrier) },
   freighter: { r: 122, len: 243, wid: 83, hull: 1600, shield: 0, cruise: 70, fwd: 18, rev: 14, side: 8, maxTurn: 0.3, angAcc: 0.25, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Ore hauler',
     path: scalePath('M76 0L62-18 30-26-60-26-76-18-76 18-60 26 30 26 62 18Z', CAPITAL_SCALE.freighter) },

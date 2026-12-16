@@ -209,7 +209,8 @@ function wreck(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, lw: numb
 }
 
 /** Draw every part of a capital ship. Context: ship-local frame, scaled by the camera zoom `z`. */
-export function drawParts(ctx: CanvasRenderingContext2D, s: Ship, enemy: boolean, z: number): void {
+/** `artEngines`: the hull sprite already shows the engine nozzles, so only damage and hits are drawn there. */
+export function drawParts(ctx: CanvasRenderingContext2D, s: Ship, enemy: boolean, z: number, artEngines = false): void {
   const P = PAL[enemy ? 'enemy' : 'friend'], lw = 1 / z, now = performance.now();
   for (const p of s.subs ?? []) {
     const la = p.a - s.a, f = Math.max(0, p.hp / p.max);
@@ -221,7 +222,7 @@ export function drawParts(ctx: CanvasRenderingContext2D, s: Ship, enemy: boolean
       turret(ctx, p, la, P, lw, p.kind === 'beam', heat);
     } else if (p.kind === 'shieldgen') shieldGen(ctx, p, P, lw, f, now);
     else if (p.kind === 'mast') mast(ctx, p, P, lw, now);
-    else engines(ctx, p, P, lw, enemy);
+    else if (!artEngines) engines(ctx, p, P, lw, enemy);
     wear(ctx, p, f, lw, now);
     // hit: a brief white outline
     const since = now - (lastHit.get(key(s, p)) ?? -1e9);

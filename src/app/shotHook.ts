@@ -3,7 +3,7 @@
 import { type Game, newGame, player, tickGame } from '../game/campaign';
 import { hostileTargets } from '../sim/targets';
 import { STEP } from '../sim/step';
-import { hitCapital } from '../sim/capital';
+import { hitCapital, hurt } from '../sim/capital';
 import { DEFAULT_LOADOUT, SHIPS } from '../sim/tuning';
 import type { Command, SimEvent } from '../sim/types';
 import { makeAce, spawnShip } from '../sim/world';
@@ -78,6 +78,12 @@ export function installShotHook(h: ShotHost): void {
         const c = Math.cos(s.a), n = Math.sin(s.a);
         hitCapital(s, s.x + sub.ox * c - sub.oy * n, s.y + sub.ox * n + sub.oy * c, sub.hp + 1, g.pid, ev);
       }
+      fxStep(ev);
+    },
+    /** destroy ships by name through the normal damage path (break-up screenshots) */
+    kill(names: string[]) {
+      const g = h.game(), ev: SimEvent[] = [];
+      for (const s of g.world.ships.filter((o) => names.includes(o.name) && !o.dead)) hurt(s, s.hull + s.shield + 1e4, g.pid, ev);
       fxStep(ev);
     },
     /** audio smoke test: run the sim with sound on (no ears needed, it catches Web Audio errors) */

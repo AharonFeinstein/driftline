@@ -69,7 +69,7 @@ export class Fx {
   /** A ship breaks apart: its sprite in jagged burning pieces. */
   private breakUp(s: { kind: Ship['kind']; team: number; id: number }, x: number, y: number, a: number, vx: number, vy: number, pid: number): void {
     const k = SHIPS[s.kind], big = k.len !== undefined;
-    const sp = shipSprite(s.kind, liveryOf(s, pid)), sc = big ? 1 : SHIP_ART_SCALE;
+    const sp = shipSprite(s.kind, liveryOf(s, pid), s.id), sc = big ? 1 : SHIP_ART_SCALE;
     for (const f of shatter(sp, big ? 7 : 4 + Math.floor(Math.random() * 2))) {
       this.fling(f, sc, x, y, a, vx, vy, big ? 22 : 150, big ? 9 + Math.random() * 4 : 1.6 + Math.random() * 1.4, big ? 6 : 10);
     }
@@ -78,7 +78,7 @@ export class Fx {
   /** A plating chunk tears off a capital at ship-frame (ux, uy), leaving a breach. */
   private tearPlate(s: Ship, ux: number, uy: number, r: number, pid: number): void {
     const poly = blob(ux, uy, r);
-    const f = chunk(shipSprite(s.kind, liveryOf(s, pid)), poly);
+    const f = chunk(shipSprite(s.kind, liveryOf(s, pid), s.id), poly);
     addBreach(s, poly);
     if (!f) return;
     this.fling(f, 1, s.x, s.y, s.a, s.vx, s.vy, 45, 7 + Math.random() * 3, 5);
@@ -241,7 +241,7 @@ export class Fx {
         }
       } else if (last > 0.5 && frac <= 0.5 && frac > 0) {
         // a fighter at half hull sheds a piece: a small chip off its sprite spins away
-        const sp = shipSprite(s.kind, liveryOf(s, pid)), side = Math.random() < 0.5 ? -1 : 1;
+        const sp = shipSprite(s.kind, liveryOf(s, pid), s.id), side = Math.random() < 0.5 ? -1 : 1;
         const f = chunk(sp, blob(-sp.ex * 0.2, side * sp.ey * 0.6, sp.ey * 0.35, 7));
         if (f) this.fling(f, SHIP_ART_SCALE, s.x, s.y, s.a, s.vx, s.vy, 120, 1.4, 8);
         this.sparks(s.x, s.y, 12, '#ffb36b', 220, 0.6, s.vx, s.vy, 2.6);
