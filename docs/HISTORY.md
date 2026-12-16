@@ -372,3 +372,8 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
 - **Phone camera closer again** (owner: "make zoom even more on mobile", third time): `CAMERA.touchDiv`
   520 -> 400, `touchMin` 0.72 -> 0.95: a 390 px landscape phone goes from ~0.75 to ~0.97 zoom (~30% closer).
   The capital pull-back (`CAPITAL_FRAME.touchPullback` 0.6) is unchanged.
+- **Gun ports** (owner: "can the players guns come out of a visible gun port?"): bolts used to leave from
+  (10, +-5) m, inside the fuselage of the new art. Gemini edited the Heron render (`EDITS` in sprites.py;
+  old render kept as `fighter-v1.png`) to add two wing-root cannons; their muzzles measured at (35, +-7) m
+  -> `GUN_PORTS.fighter` in tuning.ts, used by step.ts (other kinds unchanged, so AI fire is the same). The
+  muzzle flash now moves with the ship so it stays on the barrel tip at speed. Test in weapons.test.ts.

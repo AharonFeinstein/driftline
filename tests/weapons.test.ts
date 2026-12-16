@@ -3,7 +3,7 @@ import { think } from '../src/ai/pilot';
 import { equip, newGame, player, tickGame } from '../src/game/campaign';
 import { hurt, hitCapital } from '../src/sim/capital';
 import { STEP, step } from '../src/sim/step';
-import { ACE, GUNS, MISSILES, SHIPS, WEAPON_FX } from '../src/sim/tuning';
+import { ACE, GUN_PORTS, GUNS, MISSILES, SHIPS, WEAPON_FX } from '../src/sim/tuning';
 import type { Command, SimEvent, World } from '../src/sim/types';
 import { createWorld, makeAce, maxHull, spawnShip } from '../src/sim/world';
 
@@ -21,6 +21,17 @@ function run(w: World, seconds: number, cmds: (w: World) => Record<number, Comma
 const me = (w: World) => { const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'Kestrel'); p.ai = false; return p; };
 
 describe('loadout guns', () => {
+  it("the Heron's bolts leave its two wing-root barrels, left and right in turn", () => {
+    const w = arena(), p = me(w);
+    const [fwd, side] = GUN_PORTS.fighter!;
+    const ev = run(w, 0.5, () => ({ [p.id]: { fire: true } })).filter((e) => e.t === 'fire');
+    expect(ev.length).toBeGreaterThan(2);
+    // ship frame: the ship faces +x and barely moves in half a second at rest
+    for (const e of ev) if (e.t === 'fire') { expect(e.x - p.x).toBeCloseTo(fwd, -1); expect(Math.abs(Math.abs(e.y - p.y) - side)).toBeLessThan(1); }
+    const sides = ev.map((e) => (e.t === 'fire' ? Math.sign(e.y - p.y) : 0));
+    expect(sides[0]).toBe(-sides[1]);
+  });
+
   it('the scatter cannon fires a spread of bolts per shot', () => {
     const w = arena(), p = me(w);
     equip(p, { gun: 'flak', msl: 'seeker' });

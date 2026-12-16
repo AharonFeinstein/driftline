@@ -3,7 +3,7 @@ import { fly } from './flight';
 import { cl, lead, rnd, wrapA } from './math';
 import { hullValue, isCapital, subAlive, targetOf } from './targets';
 import { maxHull } from './world';
-import { ACE, DODGE, FLARE, GIMBAL, GUN, GUNS, HULL_PEN, MISSILE, MISSILES, SHIELD, SHIPS, WEAPON_REGEN } from './tuning';
+import { ACE, DODGE, FLARE, GIMBAL, GUN, GUN_PORTS, GUNS, HULL_PEN, MISSILE, MISSILES, SHIELD, SHIPS, WEAPON_REGEN } from './tuning';
 import type { Command, Ship, SimEvent, World } from './types';
 
 /** The gun a ship fires: its loadout gun (player), else its class gun as a pulse bolt. */
@@ -82,7 +82,8 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
 
     const G = gunSpec(s);
     if (c.fire && s.cd <= 0 && s.wep >= G.cost) {
-      const sc = k.r / 15, oy = (s.gi++ % 2 ? 5 : -5) * sc, ox = 10 * sc;
+      const sc = k.r / 15, port = GUN_PORTS[s.kind];
+      const ox = port ? port[0] : 10 * sc, oy = (s.gi++ % 2 ? 1 : -1) * (port ? port[1] : 5 * sc);
       const x = s.x + fx * ox - fy * oy, y = s.y + fy * ox + fx * oy;
       let ba = s.a;
       if (c.gimbal) {

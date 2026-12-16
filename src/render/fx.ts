@@ -139,7 +139,11 @@ export class Fx {
     for (const e of ev) {
       switch (e.t) {
         case 'fire':
-          this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.06, size: 10, grow: 0, c: e.team ? C.ho : C.fr });
+        {
+          // muzzle flash rides with the ship, so it stays on the barrel tip at speed
+          const sh = w?.ships.find((o) => o.id === e.id);
+          this.add({ kind: 'flash', x: e.x, y: e.y, vx: sh?.vx ?? 0, vy: sh?.vy ?? 0, life: 0.06, size: 10, grow: 0, c: e.team ? C.ho : C.fr });
+        }
           break;
         case 'hit':
           this.impact(e, w, pid, v);

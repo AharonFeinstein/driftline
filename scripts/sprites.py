@@ -66,9 +66,21 @@ PARTS = {
     'part-engines': ('destroyer', 'A bank of three large rocket engine nozzles side by side in a vertical row, their bell mouths opening EXACTLY to the LEFT, mounted in one armoured rectangular housing taller than it is wide. Dark gunmetal chrome with oxblood red panels, the nozzle throats dark (engines off).', '3:4', 256),
 }
 
+# Edits of an existing render (shots/sprites-raw/<ref>.png): same ship, one change. Output replaces <name>.
+EDITS = {
+    'fighter': ('fighter-v1', 'Edit the attached game sprite. Keep the ship EXACTLY the same: same shape, size, position, '
+                'colours, chrome style, nose pointing right, same flat magenta background. Only add two slim, clearly visible '
+                'gun cannon barrels, one on each side at the wing roots next to the fuselage, running parallel to the '
+                'fuselage and pointing forward to the right, their muzzles ending about level with the front of the canopy. '
+                'Dark gunmetal barrels with a small amber ring at each muzzle.'),
+}
+
 
 def gen(name: str) -> str:
-    if name in PARTS:
+    if name in EDITS:
+        ref, prompt = EDITS[name]
+        img, mime, aspect, size = open(os.path.join(RAW, ref + '.png'), 'rb').read(), 'image/png', '4:3', '1K'
+    elif name in PARTS:
         ref, extra, aspect, _ = PARTS[name]
         img = open(os.path.join(RAW, ref + '.png'), 'rb').read()
         prompt, mime, size = PART + extra, 'image/png', '1K'
