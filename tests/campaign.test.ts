@@ -70,16 +70,17 @@ describe('asteroids', () => {
     expect(w.rocks).toEqual([]);
   });
 
-  it('rocks wander slowly round their spots and never stray far', () => {
+  it('rocks drift steadily with their field and come back round inside it', () => {
     const { w } = field([{ x: 900, y: 900, r: 80 }]);
-    let moved = 0, far = 0;
-    for (let i = 0; i < 60 * 120; i++) {
-      step(w, {}, STEP);
-      const d = Math.hypot(w.rocks![0].x - 900, w.rocks![0].y - 900);
-      moved = Math.max(moved, d); far = Math.max(far, d);
-    }
-    expect(moved).toBeGreaterThan(20);
-    expect(far).toBeLessThan(ROCK.wander * 2.1);
+    w.rockFields = [{ x: 900, y: 900, r: 400, vx: ROCK.drift, vy: 0 }];
+    w.rocks![0].f = 0;
+    const xs: number[] = [];
+    for (let i = 0; i < 60 * 300; i++) { step(w, {}, STEP); xs.push(w.rocks![0].x); }
+    // smooth: moves the same way every step until it wraps (one jump back upstream)
+    const back = xs.slice(1).filter((x, i) => x < xs[i]).length;
+    expect(back).toBeGreaterThan(0);
+    expect(back).toBeLessThan(4);
+    for (const x of xs) expect(Math.abs(x - 900)).toBeLessThanOrEqual(401);
   });
 
   it('the biggest rocks cannot be broken', () => {

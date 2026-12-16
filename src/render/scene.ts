@@ -98,8 +98,12 @@ export function drawDust(v: View, vel: { vx: number; vy: number }): void {
   }
 }
 
-/** Asteroid spin, rad/s at most (each rock turns at -1..1 of it, by seed). */
-const ROCK_SPIN = 0.12;
+/** Asteroid spin, rad/s for a 60 m rock (0.4-1x by seed; smaller rocks a bit faster, big ones slower). */
+const ROCK_SPIN = 0.07;
+/** Rocks fade over this many metres inside their field's rim (where they wrap round). */
+const ROCK_FADE = 220;
+/** Sunlit edge: how far (fraction of the drawn rock) its pale silhouette sits toward the light. */
+const ROCK_LIT = 0.007;
 
 /** Asteroid outlines (the fallback before the art loads): a lumpy polygon per rock, cached as unit offsets. */
 const rockShape = new Map<number, { pts: [number, number][]; craters: [number, number, number][] }>();
@@ -123,18 +127,30 @@ export function drawRocks(v: View, w: World): void {
   for (const rk of w.rocks ?? []) {
     const [x, y] = toScreen(v, rk.x, rk.y), r = rk.r * z;
     if (x + r < 0 || x - r > W || y + r < 0 || y - r > H) continue;
-    const sh = rockOf(rk.seed), rot = rk.seed * 0.7 + w.t * ROCK_SPIN * (((rk.seed >> 3) % 7) - 3) / 3;
+    // all spin the same way, slowly; big rocks slower
+    const spin = ROCK_SPIN * (0.4 + 0.6 * (((rk.seed >> 3) % 97) / 96)) * Math.min(1.5, Math.sqrt(60 / rk.r));
+    const sh = rockOf(rk.seed), rot = rk.seed * 0.7 + w.t * spin;
+    // near its field's rim a rock fades, so drifting out and back in on the far side never pops
+    const f = rk.f !== undefined ? w.rockFields?.[rk.f] : undefined;
+    const fade = f ? Math.max(0, Math.min(1, (f.r - Math.hypot(rk.x - f.x, rk.y - f.y)) / ROCK_FADE + 0.15)) : 1;
+    if (fade <= 0) continue;
     ctx.save();
+    ctx.globalAlpha = fade;
     ctx.translate(x, y);
-    ctx.rotate(rot);
     const ra = rockArt(rk.seed);
     if (ra) {
-      // generated art, sized so the rock's area matches its collision circle
-      const d = r * 2 * ra.k;
+      // generated art, sized so the rock's area matches its collision circle. Edge definition: the rock's
+      // silhouette in pale light, nudged toward the light (upper left, fixed on screen while the rock spins),
+      // shows as a thin sunlit edge; a whisper of a halo all round keeps the shadow side off the black.
+      const d = r * 2 * ra.k, dr = d * (ra.rim.width / ra.img.width), o = Math.max(1, d * ROCK_LIT);
+      ctx.save(); ctx.translate(-o, -o); ctx.rotate(rot); ctx.drawImage(ra.lit, -d / 2, -d / 2, d, d); ctx.restore();
+      ctx.rotate(rot);
+      ctx.drawImage(ra.rim, -dr / 2, -dr / 2, dr, dr);
       ctx.drawImage(ra.img, -d / 2, -d / 2, d, d);
       ctx.restore();
       continue;
     }
+    ctx.rotate(rot);
     ctx.beginPath();
     sh.pts.forEach(([px, py], i) => (i ? ctx.lineTo(px * r, py * r) : ctx.moveTo(px * r, py * r)));
     ctx.closePath();

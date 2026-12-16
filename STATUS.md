@@ -21,7 +21,8 @@ narrated intro played as live engine scenes. Published as an installable web app
 - **Capitals**: destroyer, carrier (land on its runway from the stern to repair: `BAY`), haulers, station; targetable subsystems, beam, turrets,
   hull bumps, shots cross the deck (`HULL_PEN`); breakable-ship visuals; camera pulls back near capitals.
   Subsystem hits also hurt the hull (`SUB_BLEED`), so damage art shows while you shoot parts.
-- **Asteroids** (`ROCK`): jagged generated rocks that wander slowly round their spots; glancing scrapes slide with no damage; rocks up to 140 m break into smaller pieces
+- **Asteroids** (`ROCK`): jagged generated rocks with a sunlit edge; each field drifts
+  slowly as one (rocks wrap round inside it); glancing scrapes slide with no damage; rocks up to 140 m break into smaller pieces
   under fire (under 30 m = harmless dust); the path line turns red before a hard hit.
 - **Enemies**: raider, bomber, interceptor (dodges), lancer gunship, ace Vesk (flees at 30%).
 - **Missions**: data in `src/game/missions/`; story outcomes carry between missions (`driftline-story`).

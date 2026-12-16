@@ -219,15 +219,16 @@ export function check(c: Cond, w: World, m: MissionState, pid = -1): boolean {
 /** Scatter a mission's asteroid fields (seeded, so the same game seed gives the same field). */
 export function placeRocks(w: World, def: MissionDef): void {
   if (!def.rocks) return;
-  const rocks = (w.rocks = w.rocks ?? []);
+  const rocks = (w.rocks = w.rocks ?? []), fields = (w.rockFields = w.rockFields ?? []);
   for (const f of def.rocks) {
+    const fi = fields.length, da = rnd(w) * Math.PI * 2;
+    fields.push({ x: f.x, y: f.y, r: f.r, vx: Math.cos(da) * ROCK.drift, vy: Math.sin(da) * ROCK.drift });
     for (let tries = 0, made = 0; made < f.n && tries < f.n * 30; tries++) {
       const a = rnd(w) * Math.PI * 2, d = Math.sqrt(rnd(w)) * f.r, r = f.min + rnd(w) * (f.max - f.min);
       const x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;
-      // room for the rocks' slow wander (ROCK.wander) round their spots
-      if (f.clear?.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr + r + ROCK.wander)) continue;
-      if (rocks.some((o) => Math.hypot(x - o.x, y - o.y) < o.r + r + 40 + ROCK.wander)) continue;
-      rocks.push({ x: Math.round(x), y: Math.round(y), r: Math.round(r), seed: Math.floor(rnd(w) * 1e6) });
+      if (f.clear?.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr + r)) continue;
+      if (rocks.some((o) => Math.hypot(x - o.x, y - o.y) < o.r + r + 60)) continue;
+      rocks.push({ x: Math.round(x), y: Math.round(y), r: Math.round(r), seed: Math.floor(rnd(w) * 1e6), f: fi });
       made++;
     }
   }

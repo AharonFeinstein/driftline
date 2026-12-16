@@ -136,7 +136,7 @@ export function collideRocks(w: World, ev: SimEvent[]): void {
       const d = Math.sqrt(d2) || 1, nx = dx / d, ny = dy / d;
       s.x = r.x + nx * R;
       s.y = r.y + ny * R;
-      const [ux, uy] = rockVel(r, w.t), rvx = s.vx - ux, rvy = s.vy - uy, vn = rvx * nx + rvy * ny;
+      const [ux, uy] = rockVel(w, r), rvx = s.vx - ux, rvy = s.vy - uy, vn = rvx * nx + rvy * ny;
       if (vn >= 0) continue;
       if (-vn <= ROCK.glance * Math.hypot(rvx, rvy)) {
         // a scrape: lose only the speed into the rock and slide on along it
@@ -160,33 +160,44 @@ function seedFrac(seed: number, salt: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** A rock's slow wander at time t: an ellipse round its home, sized and timed by its seed. [dx, dy] offset. */
-function wanderAt(seed: number, t: number): [number, number] {
-  const A = ROCK.wander * (0.6 + 0.4 * seedFrac(seed, 1)), om = (2 * Math.PI) / (ROCK.wanderT * (0.75 + 0.5 * seedFrac(seed, 2)));
-  const ph = 2 * Math.PI * seedFrac(seed, 3), e = (0.4 + 0.6 * seedFrac(seed, 4)) * (seedFrac(seed, 5) < 0.5 ? 1 : -1);
-  const th = 2 * Math.PI * seedFrac(seed, 6), u = A * Math.sin(om * t + ph), v = A * e * Math.cos(om * t + ph);
-  return [u * Math.cos(th) - v * Math.sin(th), u * Math.sin(th) + v * Math.cos(th)];
+/** A rock's own steady drift: its field's, plus a little of its own (by seed). */
+function driftOf(w: World, r: Rock): [number, number] {
+  const f = r.f !== undefined ? w.rockFields?.[r.f] : undefined;
+  if (!f) return [0, 0];
+  const a = 2 * Math.PI * seedFrac(r.seed, 1), v = ROCK.driftVar * seedFrac(r.seed, 2);
+  return [f.vx + Math.cos(a) * v, f.vy + Math.sin(a) * v];
 }
 
-/** A rock's velocity right now: its wander plus any coasting from breaking off a bigger rock. */
-export function rockVel(r: Rock, t: number): [number, number] {
-  const a = wanderAt(r.seed, t), b = wanderAt(r.seed, t + 0.01);
-  return [(b[0] - a[0]) * 100 + (r.vx ?? 0), (b[1] - a[1]) * 100 + (r.vy ?? 0)];
+/** A rock's velocity right now: its steady drift plus any coasting from breaking off a bigger rock. */
+export function rockVel(w: World, r: Rock): [number, number] {
+  const [dx, dy] = driftOf(w, r);
+  return [dx + (r.vx ?? 0), dy + (r.vy ?? 0)];
 }
 
-/** Rocks wander slowly round their spots; broken-off pieces also drift and coast to a stop. */
+/**
+ * Rocks drift steadily with their field; broken-off pieces also coast to a stop. A rock drifting out of its
+ * field's disc comes back in on the far side (mirrored along the drift), so fields stay where missions put them
+ * (the renderer fades rocks near the rim so this never pops).
+ */
 export function moveRocks(w: World, dt: number): void {
   const k = Math.exp(-ROCK.drag * dt);
   for (const r of w.rocks ?? []) {
-    const a = wanderAt(r.seed, w.t - dt), b = wanderAt(r.seed, w.t);
-    r.x += b[0] - a[0];
-    r.y += b[1] - a[1];
-    if (r.vx === undefined || r.vy === undefined) continue;
-    r.x += r.vx * dt;
-    r.y += r.vy * dt;
-    r.vx *= k;
-    r.vy *= k;
-    if (Math.abs(r.vx) + Math.abs(r.vy) < 0.5) { delete r.vx; delete r.vy; }
+    const [vx, vy] = rockVel(w, r);
+    r.x += vx * dt;
+    r.y += vy * dt;
+    if (r.vx !== undefined && r.vy !== undefined) {
+      r.vx *= k;
+      r.vy *= k;
+      if (Math.abs(r.vx) + Math.abs(r.vy) < 0.5) { delete r.vx; delete r.vy; }
+    }
+    const f = r.f !== undefined ? w.rockFields?.[r.f] : undefined;
+    if (!f) continue;
+    const ox = r.x - f.x, oy = r.y - f.y, sp = Math.hypot(f.vx, f.vy);
+    if (ox * ox + oy * oy <= f.r * f.r || sp === 0 || ox * vx + oy * vy <= 0) continue;
+    const ux = f.vx / sp, uy = f.vy / sp, along = ox * ux + oy * uy;
+    if (along <= 0) continue;
+    r.x -= 2 * along * ux;
+    r.y -= 2 * along * uy;
   }
 }
 
@@ -197,7 +208,7 @@ export function hitRock(w: World, i: number, dmg: number, ev: SimEvent[]): void 
   r.hp = (r.hp ?? ROCK.hp100 * (r.r / 100) ** 2) - dmg;
   if (r.hp > 0) return;
   w.rocks!.splice(i, 1);
-  const [vx, vy] = rockVel(r, w.t);
+  const [vx, vy] = rockVel(w, r);
   ev.push({ t: 'rockBreak', x: r.x, y: r.y, r: r.r, seed: r.seed, vx, vy });
   const cr = r.r * ROCK.split;
   if (cr < ROCK.minR) return;
@@ -205,10 +216,10 @@ export function hitRock(w: World, i: number, dmg: number, ev: SimEvent[]): void 
   for (let k = 0; k < n; k++) {
     const a = a0 + (k / n) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
     w.rocks!.push({
-      x: r.x + c * r.r * 0.45, y: r.y + sn * r.r * 0.45, r: Math.round(cr),
+      x: r.x + c * r.r * 0.45, y: r.y + sn * r.r * 0.45, r: Math.round(cr), ...(r.f !== undefined ? { f: r.f } : {}),
       // a new shape/spin but the same stone: seeds step by 720720 (divisible by 1..16, the art count)
       seed: r.seed + 720720 * (1 + Math.floor(rnd(w) * 1000)),
-      vx: vx + c * ROCK.splitSpeed, vy: vy + sn * ROCK.splitSpeed,
+      vx: (r.vx ?? 0) + c * ROCK.splitSpeed, vy: (r.vy ?? 0) + sn * ROCK.splitSpeed,
     });
   }
 }

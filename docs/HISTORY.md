@@ -417,3 +417,12 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   integer hash, deterministic) and spins faster (`ROCK_SPIN` 0.12 rad/s max); collisions use the rock's
   velocity (`rockVel`). Fields stay put; `placeRocks` leaves `wander` extra room round clear points and
   between rocks (a slightly thinner field). Lifeline balance 7/12 (was 9/12 before the re-spacing; noisy).
+- **Asteroids, round 3** (owner: "edges need more definition ... move smoother and in a way that makes sense,
+  now they can rotate in different directions"): the circling wander is gone. Each field (`World.rockFields`,
+  made in `placeRocks`) drifts as one body at `ROCK.drift` 4 m/s in a seeded direction; each rock adds up to
+  `driftVar` 1.2 m/s of its own, constant (straight, steady motion). A rock leaving its field's disc is
+  mirrored back along the drift to the far rim; the renderer fades rocks over the last 220 m inside the rim
+  (`ROCK_FADE`) so it never pops. All rocks spin the same way, 0.4-1x `ROCK_SPIN` 0.07 rad/s, slower when
+  big. Edges: a first try (uniform pale halo all round) looked like stickers; now the rock's silhouette in
+  pale light sits under it nudged toward a fixed screen light (upper left, `ROCK_LIT`), giving a thin
+  sunlit edge, plus a faint halo (`RIM` in shipArt.ts). Lifeline 7/12.

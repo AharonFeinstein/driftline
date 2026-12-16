@@ -191,8 +191,8 @@ export const HULL_BUMP = { bounce: 0.4, dmgPerSpeed: 0.12, minDmgSpeed: 60 };
  */
 export const ROCK = {
   glance: 0.45, hp100: 400, maxBreakR: 140, split: 0.55, minR: 30, splitSpeed: 30, drag: 0.6,
-  /** every rock wanders slowly round its spot on an ellipse up to `wander` m across-ish, one lap per ~`wanderT` s */
-  wander: 70, wanderT: 50,
+  /** a field drifts as one at `drift` m/s (direction by seed), each rock +- up to `driftVar` m/s of its own */
+  drift: 4, driftVar: 1.2,
 };
 
 /**

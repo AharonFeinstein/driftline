@@ -117,7 +117,7 @@ export function damageSprite(kind: ShipKind, id = 0): Sprite | undefined {
  * `k`: the square image's side over the diameter of a circle with the rock's solid area, so drawing it
  * 2 r k wide makes the rock as big as its collision circle (irregular rocks poke out a little, dents in).
  */
-export function rockArt(seed: number): { img: HTMLImageElement; k: number } | undefined {
+export function rockArt(seed: number): { img: HTMLImageElement; k: number; rim: HTMLCanvasElement; lit: HTMLCanvasElement } | undefined {
   let n = 0;
   while (art.has('rock-' + n)) n++;
   if (!n) return undefined;
@@ -134,11 +134,53 @@ export function rockArt(seed: number): { img: HTMLImageElement; k: number } | un
     k = solid ? img.width / (2 * Math.sqrt(solid / Math.PI)) : 1;
     rockFit.set(img, k);
     rockCanvas.set(img, c);
+    rockRim.set(img, rimOf(img));
+    rockLit.set(img, silhouette(img, RIM.lit));
   }
-  return { img, k };
+  return { img, k, rim: rockRim.get(img)!, lit: rockLit.get(img)! };
+}
+
+/** Rock rim colour and width (fraction of the image): a faint cool edge light so dark sides read on black. */
+const RIM = { color: 'rgba(160,180,215,.16)', soft: 'rgba(160,180,215,.07)', w: 0.006, lit: 'rgba(225,232,245,.8)' };
+
+/** The image's silhouette in one flat colour (the sunlit edge is this, nudged toward the light, under the rock). */
+function silhouette(img: HTMLImageElement, col: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d')!;
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = col;
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+/** The rock's silhouette grown by RIM.w all round (a padded canvas, centred like the image), filled RIM.color. */
+function rimOf(img: HTMLImageElement): HTMLCanvasElement {
+  const p = Math.ceil(img.width * RIM.w * 2) + 2, c = document.createElement('canvas');
+  c.width = img.width + p * 2; c.height = img.height + p * 2;
+  const g = c.getContext('2d')!;
+  const ring = (rad: number, col: string) => {
+    const t = document.createElement('canvas');
+    t.width = c.width; t.height = c.height;
+    const h = t.getContext('2d')!;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      h.drawImage(img, p + Math.cos(a) * rad, p + Math.sin(a) * rad);
+    }
+    h.globalCompositeOperation = 'source-in';
+    h.fillStyle = col;
+    h.fillRect(0, 0, t.width, t.height);
+    g.drawImage(t, 0, 0);
+  };
+  ring(img.width * RIM.w * 2, RIM.soft);
+  ring(img.width * RIM.w, RIM.color);
+  return c;
 }
 const rockFit = new Map<HTMLImageElement, number>();
 const rockCanvas = new Map<HTMLImageElement, HTMLCanvasElement>();
+const rockRim = new Map<HTMLImageElement, HTMLCanvasElement>();
+const rockLit = new Map<HTMLImageElement, HTMLCanvasElement>();
 
 /** A rock's art as a Sprite `r` metres in radius (same size as drawRocks draws it), for cutting pebbles from. */
 export function rockSprite(seed: number, r: number): Sprite | undefined {

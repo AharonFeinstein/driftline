@@ -154,8 +154,10 @@ export interface World {
   ships: Ship[];
   shots: Shot[];
   planet: Planet;
-  /** asteroids: fixed round obstacles that ships bounce off and shots break on (cover) */
+  /** asteroids: round obstacles that ships bounce off and shots break on (cover) */
   rocks?: Rock[];
+  /** asteroid fields: each drifts as a body (vx, vy); rocks leaving its disc re-enter on the far side */
+  rockFields?: RockField[];
 }
 
 export interface Rock {
@@ -169,6 +171,17 @@ export interface Rock {
   vy?: number;
   /** damage still to take before it breaks; set on the first hit (ROCK.hp by size) */
   hp?: number;
+  /** index into World.rockFields: drifts with that field and wraps round inside it */
+  f?: number;
+}
+
+export interface RockField {
+  x: number;
+  y: number;
+  r: number;
+  /** the field's drift (m/s) */
+  vx: number;
+  vy: number;
 }
 
 /** Everything a pilot (human, AI or network peer) can ask of a ship in one step. */
