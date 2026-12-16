@@ -188,6 +188,12 @@ export function rockSprite(seed: number, r: number): Sprite | undefined {
   return a && { img: rockCanvas.get(a.img)!, ex: r * a.k, ey: r * a.k };
 }
 
+/** A planet's generated art by name (render/sprites/planet-<name>.webp, rings-<name>.webp), if loaded. */
+export function planetArt(name: string): { disc: HTMLImageElement; rings?: HTMLImageElement } | undefined {
+  const n = name.toLowerCase(), disc = art.get('planet-' + n);
+  return disc && { disc, rings: art.get('rings-' + n) };
+}
+
 /** The hull sprite for a ship: its generated art (variant picked by `id`), else the painted one. */
 export function shipSprite(kind: ShipKind, livery: Livery, id = 0): Sprite {
   const name = artName(kind, id), im = art.get(name);

@@ -296,14 +296,22 @@ function drawCompact(v: View, g: Game, p: Ship, dev: Device): void {
     l.forEach((s, i) => txt(ctx, s, 16, 38 + i * 15, C.ink, 12, 'left', 500));
     ctx.globalAlpha = 1;
   }
-  // hull and shield: two thin bars, no labels (teal / blue; hull turns red when low)
-  const bw = 120, bx = W / 2 - bw / 2, by = 42;
-  const thin = (y: number, f: number, col: string) => {
-    ctx.fillStyle = 'rgba(216,230,240,.14)'; ctx.fillRect(bx, y, bw, 3);
-    ctx.fillStyle = col; ctx.fillRect(bx, y, bw * Math.max(0, Math.min(1, f)), 3);
+  // hull and shield: a letter on the left, the bar, the percent on the right (hull turns red when low);
+  // missiles and flares left under them
+  const bw = 120, bx = W / 2 - bw / 2, by = 44;
+  const bar = (y: number, letter: string, f: number, col: string) => {
+    const c = Math.max(0, Math.min(1, f));
+    txt(ctx, letter, bx - 7, y + 5, col, 12, 'right');
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(216,230,240,.16)'; ctx.fillRect(bx, y, bw, 6);
+    ctx.fillStyle = col; ctx.fillRect(bx, y, bw * c, 6);
+    ctx.shadowBlur = 4;
+    txt(ctx, `${Math.round(c * 100)}%`, bx + bw + 7, y + 5, col, 11, 'left');
   };
-  thin(by, p.hull / k.hull, p.hull < 40 ? C.ho : C.fr);
-  thin(by + 6, p.shield / k.shield, C.shield);
+  const low = p.hull / k.hull < 0.35;
+  bar(by, 'H', p.hull / k.hull, low ? C.ho : C.fr);
+  bar(by + 13, 'S', p.shield / k.shield, C.shield);
+  txt(ctx, `Missiles ${p.mis}   Flares ${p.cms}`, W / 2, by + 34, p.mis ? '#ffc27a' : C.ho, 11, 'center', 600);
   // radar, objective under it, then the target
   ctx.shadowBlur = 0;
   drawRadar(ctx, g, p, rx, ry, R);

@@ -50,6 +50,7 @@ h1 .ver { font-size: 14px; font-weight: 400; color: var(--ink2); letter-spacing:
 #pad .acts .small { display: flex; gap: 6px; }
 #pad .acts .small button { width: 42px; height: 42px; font-size: 10px; color: rgba(216, 230, 240, .8); }
 #pad button small { font-size: 10px; opacity: .75; }
+#pad .acts .big button.mis small { font-size: 17px; font-weight: 700; opacity: 1; color: #ffc27a; }
 #pad button.cd { opacity: .4; }
 #pad .acts .big { display: flex; gap: 12px; align-items: flex-end; }
 #pad .acts .big button { width: 70px; height: 70px; font-size: 13px; }

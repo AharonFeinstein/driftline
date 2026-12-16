@@ -51,6 +51,8 @@ export function installShotHook(h: ShotHost): void {
     draw: () => h.render(),
     /** move the player (screenshots of a specific spot) */
     place(x: number, y: number, a = 0) { const p = player(h.game()); if (p) { p.x = x; p.y = y; p.a = a; p.vx = p.vy = 0; } },
+    /** hold the camera zoom (whole-planet shots) */
+    zoom(z: number) { h.view.cam.fixZ = z; },
     skirmish() { h.setGame(newGame('skirmish', 42)); },
     /** spawn enemies in front of the player for screenshots: 'interceptor', 'gunship', 'ace' */
     spawn(kinds: string[]) {

@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (training ends on the Old Ember's destruction; end card waits for the radio; smooth rocks)_
+_Last updated: 2026-12-16 (phone HUD H/S bars + missile count; storm-giant Thessaly with perspective rings)_
 
 ## Where the game is
 
@@ -30,7 +30,7 @@ narrated intro played as live engine scenes. Published as an installable web app
   in `shots/concepts/`, magenta keyed); 2 Kite and 3 hauler variants by ship id; painter is the fallback.
   Subsystems too (`part-*.webp`). Capitals/haulers have Gemini damaged hulls (`*-dmg.webp`) shown through
   wounds and breaches and used for break-up slabs; fighters' damage, glow and fire stay code. Heron fires from
-  its two wing-root barrels (`GUN_PORTS`). Asteroids are generated too (`rock-0..5.webp`).
+  its two wing-root barrels (`GUN_PORTS`). Asteroids and Thessaly (storm giant; rings drawn in perspective, passing behind and in front) are generated too.
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
 - **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler);
   Lifeline 7/12.

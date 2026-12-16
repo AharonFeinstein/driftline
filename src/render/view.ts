@@ -5,6 +5,8 @@ export interface Camera {
   x: number;
   y: number;
   z: number;
+  /** screenshots only (?shot --zoom): hold the zoom here */
+  fixZ?: number;
   /** smoothed speed used for zoom, so zoom never pumps */
   sp: number;
   shake: number;
@@ -79,6 +81,7 @@ export function updateCamera(v: View, p: Ship | undefined, dt: number, focus?: {
     const need = Math.max(Math.hypot(focus.x - tx, focus.y - ty) + focus.r, Math.hypot(p.x - tx, p.y - ty) + 60);
     zt = Math.min(zt, Math.max(zt * (v.touch ? F.touchPullback : F.maxPullback), half / need));
   }
+  if (c.fixZ) zt = c.fixZ;
   if (!c.init) { c.x = tx; c.y = ty; c.z = zt; c.init = true; }
   const f = Math.min(1, dt * CAMERA.follow);
   c.x += (tx - c.x) * f;

@@ -102,10 +102,31 @@ ROCKS = {
     'rock-5': 'Brown-grey rubble-pile asteroid of clumped boulders and gravel, irregular lumpy outline.',
 }
 
+# Thessaly, a blue ice giant (story.ts), seen from directly above. The planet is keyed off magenta like the
+# rocks; its rings are drawn on pure black and added with 'lighter' in the game (black adds nothing).
+PLANETS = {
+    'planet-thessaly': ('Render ONE planet for an original 2D space game, seen from directly above, a perfect circle '
+                        'centred and filling most of a SQUARE frame, on a perfectly flat solid pure magenta (#FF00FF) '
+                        'background with no stars, no glow outside the disc and nothing else. Lit from the UPPER LEFT: the '
+                        'lower right third of the disc falls into deep night shadow with a soft terminator. Cinematic, '
+                        'photoreal, high detail, dramatic. No rings. A deep sapphire ice giant wracked by violent storms: '
+                        'huge spiralling cyclones, sharp turbulent cloud bands in cobalt, ultramarine and pale cyan, and on '
+                        'the dark night side bright electric-blue lightning flickering inside the clouds. A glowing aurora '
+                        'ring around the pole.', 768),
+    'rings-thessaly': ('Render a flat planetary ring system for an original 2D space game, seen from directly above (face on), '
+                       'as perfect concentric circles centred in a SQUARE frame. The background everywhere, including the '
+                       'corners and edges, is perfectly flat PURE BLACK (#000000): no border, no frame, no vignette. The '
+                       'middle third of the frame is empty black (where the planet sits). Bold icy rings: wide bright bands '
+                       'of silver and pale blue with crisp sharp dark gaps and many fine ringlets, the outermost ring '
+                       'reaching nearly to the frame edge. Photoreal. Nothing else: no planet, no stars.', 1024),
+}
+
 
 def gen(name: str) -> str:
     img = None
-    if name in ROCKS:
+    if name in PLANETS:
+        prompt, aspect, size = PLANETS[name][0], '1:1', '2K'
+    elif name in ROCKS:
         prompt, aspect, size = ROCK + ROCKS[name], '1:1', '1K'
     elif name.endswith('-dmg'):
         base = name[:-4]
@@ -160,8 +181,27 @@ def key(src):
     return out
 
 
+RING_HOLE = 0.31  # rings: blank everything inside this fraction of the frame (the planet covers it)
+
+
 def process(name: str) -> str:
     from PIL import Image
+    if name.startswith('rings-'):
+        # rings stay on black (drawn additively); blank the middle, soft edge
+        from PIL import ImageDraw, ImageFilter
+        src = Image.open(os.path.join(RAW, name + '.png')).convert('RGB')
+        S = min(src.size)
+        hole = Image.new('L', src.size, 255)
+        d = ImageDraw.Draw(hole)
+        c, rr = S / 2, S * RING_HOLE
+        d.ellipse((c - rr, c - rr, c + rr, c + rr), fill=0)
+        hole = hole.filter(ImageFilter.GaussianBlur(S * 0.004))
+        out = Image.composite(src, Image.new('RGB', src.size, (0, 0, 0)), hole)
+        ow = PLANETS[name][1]
+        out = out.resize((ow, ow), Image.LANCZOS)
+        path = os.path.join(OUT, name + '.webp')
+        out.save(path, 'WEBP', quality=80, method=6)
+        return f'{name}: {ow}x{ow} {os.path.getsize(path) // 1024} KB'
     if name.endswith('-dmg'):
         base = name[:-4]
         intact = key(Image.open(os.path.join(RAW, base + '.png')).convert('RGB'))
@@ -192,8 +232,8 @@ def process(name: str) -> str:
                 k = min(r, b) - g
                 r, b = r - k * (255 - a) // 255, b - k * (255 - a) // 255
             op[x, y] = (r, g, b, a)
-    if name in ROCKS:
-        # rocks: flood-fill the background from the corners (Gemini's magenta drifts darker, and rusty rock is
+    if name in ROCKS or name in PLANETS:
+        # rocks/planets: flood-fill the background from the corners (Gemini's magenta drifts darker, and rusty rock is
         # close to it), so only the outside is keyed and the rock's own colours are never touched
         from PIL import ImageFilter
         cs = [px[0, 0], px[w - 1, 0], px[0, h - 1], px[w - 1, h - 1]]
@@ -231,12 +271,12 @@ def process(name: str) -> str:
         padded = Image.new('RGBA', (round(half * 2), out.height))
         padded.paste(out, (round(half - cx), 0))
         out = padded
-    if name in ROCKS:  # square, centred on the rock's bounding box
+    if name in ROCKS or name in PLANETS:  # square, centred on the bounding box
         side = max(out.size)
         sq = Image.new('RGBA', (side, side))
         sq.paste(out, ((side - out.width) // 2, (side - out.height) // 2))
         out = sq
-    ow = 256 if name in ROCKS else PARTS[name][3] if name in PARTS else SPECS[name][5]
+    ow = PLANETS[name][1] if name in PLANETS else 256 if name in ROCKS else PARTS[name][3] if name in PARTS else SPECS[name][5]
     out = out.resize((ow, max(1, round(out.height * ow / out.width))), Image.LANCZOS)
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, name + '.webp')
@@ -245,7 +285,7 @@ def process(name: str) -> str:
 
 
 if __name__ == '__main__':
-    cmd, names = sys.argv[1], sys.argv[2:] or list(SPECS) + list(PARTS) + [n + '-dmg' for n in DAMAGED] + list(ROCKS)
+    cmd, names = sys.argv[1], sys.argv[2:] or list(SPECS) + list(PARTS) + [n + '-dmg' for n in DAMAGED] + list(ROCKS) + list(PLANETS)
     if cmd == 'gen':
         with cf.ThreadPoolExecutor(5) as ex:
             for r in ex.map(gen, names): print(r, flush=True)

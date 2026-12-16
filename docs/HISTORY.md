@@ -438,3 +438,19 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   now has a spoken coach wrap-up (recorded). main.ts: the end card (all modes) waits `OVER.delay` 3 s, then
   until `sound.talking()` (radio playing/queued) is false, capped at +15 s; cancelled on relaunch/menu.
   Before: a fixed 1.6 s timer.
+- **Phone HUD** (owner: "need better shields and hull indicator on mobile ... letters S and H on one side and
+  percent on the other ... cant see missile quantity"): hull/shield bars 6 px (were 3) with H / S left and
+  percent right, hull red under 35%; "Missiles N  Flares N" under them; the Missile button's count is 17 px
+  bold amber (was 10 px at 75% opacity).
+- **Thessaly by Gemini** (`PLANETS` in sprites.py): the disc (blue ice giant lit from the upper left, keyed
+  off magenta like the rocks) and its rings on pure black, middle blanked (`RING_HOLE`), drawn additively
+  ('lighter': black adds nothing) at 0.38 alpha, 1/0.27 planet radii across; thin atmosphere glow between.
+  The painted planet is the fallback. It reads a bit like Neptune (dark storm spot); regenerate if unwanted.
+- **Thessaly redone, rings in perspective** (owner: "doesn't look cool enough, give me a few options", then "option a,
+  but can the rings be drawn at a 3d perspective"): four Gemini options (storm giant, cracked glowing ice, iridescent
+  violet/gold, dark crescent with glowing rings; sheet in `shots/planet-options.jpg`, not committed). Owner picked A,
+  the storm giant (cyclones, polar aurora, lightning on the night side). Its rings were regenerated on clean black.
+  The rings are now a flattened ellipse (`PLANET_ART.ringSquash` 0.34, tipped by `ringTilt` -0.32): the far half is
+  drawn before the planet, the near half after it, with a soft dark band (`ringShade` 0.35) where they cross the disc.
+  Old Thessaly renders kept in `shots/sprites-raw/thessaly-v1/`. New screenshot flag `--zoom Z` holds the camera zoom
+  (`Camera.fixZ`) for whole-planet shots.

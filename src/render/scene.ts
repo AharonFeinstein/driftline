@@ -5,7 +5,7 @@ import { BAY, BEAM, ROCK, SHIPS } from '../sim/tuning';
 import { isCapital, subPos } from '../sim/targets';
 import type { Planet, Rock, Ship, World } from '../sim/types';
 import { C, drawGlow, txt } from './draw';
-import { artEngines, damageSprite, rockArt, shipSprite, type Livery, type Sprite } from './shipArt';
+import { artEngines, damageSprite, planetArt, rockArt, shipSprite, type Livery, type Sprite } from './shipArt';
 import { toScreen, type View } from './view';
 import { drawParts } from './parts';
 import { maxHull } from '../sim/world';
@@ -178,6 +178,15 @@ export function drawRocks(v: View, w: World, lead = 0): void {
   }
 }
 
+/**
+ * Planet art: the rings image is drawn `1/ringHole` planet radii across (its middle `ringHole` of the frame is
+ * blank, under the planet; scripts/sprites.py RING_HOLE is 0.31, a little more so there's a dark gap), added
+ * at `ringAlpha`, turned `ringTilt`.
+ */
+// rings in perspective: a flattened ellipse (squash) tipped by ringTilt; the far half goes behind the planet,
+// the near half in front of it, with a soft band of shadow where the near rings cross the disc
+const PLANET_ART = { ringHole: 0.27, ringAlpha: 0.5, ringTilt: -0.32, ringSquash: 0.34, ringShade: 0.35 };
+
 export function drawPlanet(v: View, P: Planet): void {
   const { ctx, W, H } = v;
   const [x, y] = toScreen(v, P.x, P.y), r = P.r * v.cam.z;
@@ -189,6 +198,41 @@ export function drawPlanet(v: View, P: Planet): void {
   ctx.arc(x, y, r * 2.4, 0, TAU);
   ctx.stroke();
   ctx.setLineDash([]);
+  const pa = planetArt(P.name);
+  if (pa) {
+    // generated art: rings added on (their black adds nothing), a thin cold atmosphere, then the disc
+    const S = r / PLANET_ART.ringHole;
+    // half of the ring plane: far = -1 (behind the planet), near = +1 (in front)
+    const ringHalf = (side: number): void => {
+      if (!pa.rings) return;
+      ctx.save();
+      ctx.translate(x, y); ctx.rotate(PLANET_ART.ringTilt); ctx.scale(1, PLANET_ART.ringSquash);
+      ctx.beginPath(); ctx.rect(-S, side < 0 ? -S : 0, 2 * S, S); ctx.clip();
+      if (side > 0) {
+        // the near rings dim the planet behind them: the ring band (an ellipse annulus) over the disc
+        ctx.save();
+        ctx.beginPath(); ctx.arc(0, 0, S * 0.5, 0, TAU); ctx.arc(0, 0, S * 0.3, 0, TAU, true); ctx.clip();
+        ctx.scale(1, 1 / PLANET_ART.ringSquash);
+        ctx.globalAlpha = PLANET_ART.ringShade; ctx.fillStyle = '#02040a';
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = PLANET_ART.ringAlpha;
+      ctx.drawImage(pa.rings, -S / 2, -S / 2, S, S);
+      ctx.restore();
+    };
+    ringHalf(-1);
+    const ga = ctx.createRadialGradient(x, y, r * 0.96, x, y, r * 1.12);
+    ga.addColorStop(0, 'rgba(140,200,255,.35)');
+    ga.addColorStop(1, 'rgba(140,200,255,0)');
+    ctx.fillStyle = ga;
+    ctx.beginPath(); ctx.arc(x, y, r * 1.12, 0, TAU); ctx.fill();
+    ctx.drawImage(pa.disc, x - r, y - r, 2 * r, 2 * r);
+    ringHalf(1);
+    if (labels) txt(ctx, P.name, x, y + r + 26, 'rgba(169,184,242,.7)', 13, 'center');
+    return;
+  }
   let g = ctx.createRadialGradient(x, y, r * 0.92, x, y, r * 1.25);
   g.addColorStop(0, 'rgba(120,170,255,.38)');
   g.addColorStop(1, 'rgba(120,170,255,0)');
