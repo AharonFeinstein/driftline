@@ -1,7 +1,7 @@
 // Capital ships: subsystems, damage routing, turrets, the beam cannon, hull collisions, repair bay.
 import { cl, lead, rnd, wrapA } from './math';
-import { BAY, BEAM, HULL_BUMP, MISSILES, ROCK, SHIELD_LEAK, SHIPS, SUB_BLEED, TURRET, WEAPON_FX, type SubSpec } from './tuning';
-import { hitR, hullValue, isCapital, isPod, subAlive, subPos, targetOf } from './targets';
+import { BAY, BEAM, FLAK, HULL_BUMP, MISSILES, ROCK, SHIELD_LEAK, SHIPS, SUB_BLEED, TURRET, WEAPON_FX, type SubSpec } from './tuning';
+import { hitR, hullValue, isCapital, isPod, jumping, subAlive, subPos, targetOf } from './targets';
 import type { Rock, Ship, SimEvent, Subsystem, World } from './types';
 
 /**
@@ -9,7 +9,7 @@ import type { Rock, Ship, SimEvent, Subsystem, World } from './types';
  * drains the shield, which stops a share of it that shrinks as it drains; the rest goes on to the hull.
  */
 export function hurt(s: Ship, dmg: number, src: number, ev: SimEvent[], at?: { x: number; y: number }, wp?: string, quiet = false): void {
-  if (s.dead) return;
+  if (s.dead || jumping(s)) return;
   s.hitT = 0;
   // weapon multipliers (ion strips shields, barely scratches hull): the shield drains by dmg*shield
   const fx = wp ? WEAPON_FX[wp] : undefined, ds = dmg * (fx?.shield ?? 1), max = SHIPS[s.kind].shield;
@@ -136,7 +136,8 @@ function seedFrac(seed: number, salt: number): number {
 function driftOf(w: World, r: Rock): [number, number] {
   const f = r.f !== undefined ? w.rockFields?.[r.f] : undefined;
   if (!f) return [0, 0];
-  const a = 2 * Math.PI * seedFrac(r.seed, 1), v = ROCK.driftVar * seedFrac(r.seed, 2);
+  // a still field (drift 0) keeps its rocks still too (nothing to send over the network)
+  const a = 2 * Math.PI * seedFrac(r.seed, 1), v = f.vx || f.vy ? ROCK.driftVar * seedFrac(r.seed, 2) : 0;
   return [f.vx + Math.cos(a) * v, f.vy + Math.sin(a) * v];
 }
 
@@ -190,17 +191,23 @@ export function hitRock(w: World, i: number, dmg: number, ev: SimEvent[]): void 
     w.rocks!.push({
       x: r.x + c * r.r * 0.45, y: r.y + sn * r.r * 0.45, r: Math.round(cr), ...(r.f !== undefined ? { f: r.f } : {}),
       // a new shape/spin but the same stone: seeds step by 720720 (divisible by 1..16, the art count)
-      seed: r.seed + 720720 * (1 + Math.floor(rnd(w) * 1000)),
+      seed: freshSeed(w, r.seed + 720720 * (1 + Math.floor(rnd(w) * 1000))),
       vx: (r.vx ?? 0) + c * ROCK.splitSpeed, vy: (r.vy ?? 0) + sn * ROCK.splitSpeed,
     });
   }
+}
+
+/** A rock seed no other rock has (seeds key the rocks in network snapshots); steps by 720720 to keep the art. */
+export function freshSeed(w: World, seed: number): number {
+  while (w.rocks?.some((o) => o.seed === seed)) seed += 720720;
+  return seed;
 }
 
 /** Nearest hostile within range of a point. Capitals and haulers only when `big`. */
 function nearestHostileTo(w: World, team: number, x: number, y: number, range: number, big: boolean): Ship | undefined {
   let best: Ship | undefined, bd = range;
   for (const o of w.ships) {
-    if (o.dead || o.team === team || isCapital(o) !== big || isPod(o)) continue;
+    if (o.dead || o.team === team || isCapital(o) !== big || isPod(o) || jumping(o)) continue;
     const d = Math.hypot(o.x - x, o.y - y) - (big ? hitR(o) : 0);
     if (d < bd) { bd = d; best = o; }
   }
@@ -229,6 +236,24 @@ export function runSystems(w: World, s: Ship, dt: number, ev: SimEvent[]): void 
         const c = Math.cos(sub.a), n = Math.sin(sub.a);
         w.shots.push({ k: 't', x: sx + c * sub.r, y: sy + n * sub.r, vx: s.vx + c * TURRET.speed, vy: s.vy + n * TURRET.speed, team: s.team, o: s.id, dmg: TURRET.dmg, life: TURRET.life, tg: -1 });
         ev.push({ t: 'fire', x: sx, y: sy, id: s.id, team: s.team });
+      }
+    } else if (sub.kind === 'flak') {
+      let t = targetOf(w, sub.tgt);
+      if (!t || t.sub || Math.hypot(t.x - sx, t.y - sy) > FLAK.range) {
+        const n = nearestHostileTo(w, s.team, sx, sy, FLAK.range, false);
+        sub.tgt = n ? n.id : -1;
+        t = n ? targetOf(w, n.id) : undefined;
+      }
+      if (!t) continue;
+      const L = lead({ x: sx, y: sy, vx: s.vx, vy: s.vy }, t, FLAK.speed);
+      const want = Math.atan2(L.y - sy, L.x - sx);
+      sub.a += cl(wrapA(want - sub.a), -FLAK.turn * dt, FLAK.turn * dt);
+      if (sub.cd <= 0 && Math.abs(wrapA(want - sub.a)) < FLAK.cone) {
+        sub.cd = FLAK.cooldown * (0.8 + rnd(w) * 0.4);
+        // time fuse: burst at the lead point, give or take a little (the spread is what makes it flak)
+        const c = Math.cos(sub.a), n = Math.sin(sub.a), fuse = Math.hypot(L.x - sx, L.y - sy) / FLAK.speed * (0.9 + rnd(w) * 0.2);
+        w.shots.push({ k: 'f', x: sx + c * sub.r, y: sy + n * sub.r, vx: s.vx + c * FLAK.speed, vy: s.vy + n * FLAK.speed, team: s.team, o: s.id, dmg: FLAK.dmg, life: fuse, tg: -1 });
+        ev.push({ t: 'fire', x: sx, y: sy, id: s.id, team: s.team, gun: 'battery' });
       }
     } else if (sub.kind === 'beam') {
       runBeam(w, s, sub, sx, sy, dt, ev);

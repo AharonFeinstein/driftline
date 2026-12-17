@@ -1,11 +1,12 @@
 import { collideHulls, collideRocks, hasLive, hitCapital, hitRock, hurt, moveRocks, runBay, runSystems } from './capital';
 import { fly } from './flight';
 import { runPods } from './pods';
+import { runJump } from './jump';
 import { cl, lead, rnd, wrapA } from './math';
-import { hullValue, isCapital, isPod, subAlive, targetOf } from './targets';
+import { hullValue, isCapital, isPod, jumping, subAlive, targetOf } from './targets';
 import { maxHull } from './world';
-import { ACE, DODGE, FLARE, GIMBAL, GUN, GUN_PORTS, GUNS, HULL_PEN, LAG_COMP, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
-import type { Command, Ship, SimEvent, World } from './types';
+import { ACE, DODGE, FLAK, FLARE, GIMBAL, GUN, GUN_PORTS, GUNS, HULL_PEN, LAG_COMP, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
+import type { Command, Ship, Shot, SimEvent, World } from './types';
 
 /** What a ship can do with a command: an escape pod only steers (towed, it just follows its tug: runPods). */
 export const shipCmd = (s: Ship, c: Command): Command =>
@@ -47,6 +48,23 @@ export function dodgeAngle(s: Ship, want: number, cruise: number): number {
   return va + side * DODGE.sideAngle;
 }
 
+/** A flak shell: bursts when its fuse runs out or an enemy fighter comes within FLAK.fuse; hurts every enemy fighter near the burst. */
+function flakShell(w: World, m: Shot, ev: SimEvent[]): void {
+  let burst = m.life <= 0;
+  if (!burst) for (const s of w.ships) {
+    if (s.dead || s.team === m.team || isPod(s) || isCapital(s)) continue;
+    if ((s.x - m.x) ** 2 + (s.y - m.y) ** 2 < FLAK.fuse ** 2) { burst = true; break; }
+  }
+  if (!burst) return;
+  m.life = 0;
+  ev.push({ t: 'flak', x: m.x, y: m.y });
+  for (const s of w.ships) {
+    if (s.dead || s.team === m.team || isPod(s) || isCapital(s)) continue;
+    const d = Math.hypot(s.x - m.x, s.y - m.y);
+    if (d < FLAK.burst) hurt(s, m.dmg * (1 - (0.6 * d) / FLAK.burst), m.o, ev, { x: s.x, y: s.y });
+  }
+}
+
 export function step(w: World, cmds: Record<number, Command>, dt: number): SimEvent[] {
   const ev: SimEvent[] = [];
   const P = w.planet;
@@ -54,6 +72,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
 
   for (const s of w.ships) {
     if (s.dead) continue;
+    if (runJump(s, dt, ev)) continue;
     const k = SHIPS[s.kind];
     let c = cmds[s.id] ?? {};
     c = shipCmd(s, c);
@@ -145,7 +164,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
 
     if (c.order) {
       for (const o of w.ships) {
-        if (o.team !== s.team || !o.ai || o.dead || isCapital(o) || o.route) continue;
+        if (o.team !== s.team || !o.ai || o.dead || isCapital(o) || o.route || o.escort) continue;
         o.mode = c.order;
         if (c.order === 'attack') o.tgt = t && t.team !== s.team ? t.id : -1;
         if (c.order === 'auto') o.tgt = -1;
@@ -174,6 +193,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     }
     m.x += m.vx * dt;
     m.y += m.vy * dt;
+    if (m.k === 'f') { flakShell(w, m, ev); continue; }
     const ri = w.rocks && m.life > 0 ? w.rocks.findIndex((r) => (r.x - m.x) ** 2 + (r.y - m.y) ** 2 < r.r * r.r) : -1;
     if (ri >= 0) {
       m.life = 0;
@@ -181,7 +201,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
       hitRock(w, ri, m.dmg, ev);
     } else {
       for (const s of w.ships) {
-        if (s.dead || s.team === m.team || isPod(s)) continue;
+        if (s.dead || s.team === m.team || isPod(s) || jumping(s)) continue;
         const k = SHIPS[s.kind], pad = m.k === 'm' ? 6 : 2;
         if (k.len !== undefined) {
           if (Math.abs(s.x - m.x) > k.r + pad || Math.abs(s.y - m.y) > k.r + pad) continue;

@@ -45,6 +45,8 @@ export const NET = {
 export interface GuestHooks {
   /** we opened a game: its code, to give the others */
   room?(code: string): void;
+  /** before launch: who's in the room (callsigns in joining order; names[0] is the host), which is us, the mission */
+  lobby?(names: string[], you: number, mission?: string): void;
   /** a game started (or we joined one), flying the pilot with this callsign */
   welcome(name: string): void;
   refuse(why: string): void;
@@ -78,10 +80,11 @@ export class GuestNet {
   private local: Shot[] = [];
   private lcd = 0;
 
-  /** `code`: the game to join; none opens a new one. */
-  constructor(private link: Link, build: string, loadout: Loadout, hooks: GuestHooks, code?: string, private now: () => number = () => Date.now()) {
+  /** `code`: the game to join; none opens a new one (`{ mission }`: a co-op mission instead of the endless dogfight). */
+  constructor(private link: Link, build: string, loadout: Loadout, hooks: GuestHooks, code?: string | { mission?: string }, private now: () => number = () => Date.now()) {
     link.onMsg((m: Msg) => {
       if (m.t === 'room') hooks.room?.(m.code);
+      else if (m.t === 'lobby') hooks.lobby?.(m.names, m.you, m.mission);
       else if (m.t === 'welcome') { this.name = m.name; hooks.welcome(m.name); }
       else if (m.t === 'refuse') hooks.refuse(m.why);
       else if (m.t === 'snap') this.snapIn(m);
@@ -89,8 +92,11 @@ export class GuestNet {
       else if (m.t === 'pong') { const rtt = this.now() - m.at; this.ping = this.ping ? this.ping * 0.7 + rtt * 0.3 : rtt; }
     });
     link.onClose(() => hooks.closed());
-    link.send({ t: 'hello', build, loadout, ...(code ? { code } : {}) });
+    link.send({ t: 'hello', build, loadout, ...(typeof code === 'string' ? { code } : code?.mission ? { mission: code.mission } : {}) });
   }
+
+  /** Host: launch the game with whoever has joined. */
+  launch(): void { this.link.send({ t: 'launch' }); }
 
   /** Fly again, after a game ended (anyone in the room can). */
   again(): void { this.link.send({ t: 'again' }); }

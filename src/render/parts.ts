@@ -70,12 +70,13 @@ function turret(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, P: Pal,
   const r = p.r;
   // generated sprite: the whole turret turns; the beam's lens still glows at the barrel tip as it charges
   ctx.save(); ctx.rotate(la);
-  const tip = sprite(ctx, beam ? 'part-beam' : enemy ? 'part-turret-enemy' : 'part-turret-friend', r * 1.9);
+  const tip = sprite(ctx, partSpriteName(p, enemy)!, r * 1.9);
   if (tip !== false) {
     if (beam && heat > 0) {
       ctx.globalCompositeOperation = 'lighter';
       const x = tip * 0.96, lr = r * (0.2 + heat * 0.25), lg = ctx.createRadialGradient(x, 0, 0, x, 0, lr * 3);
-      lg.addColorStop(0, `rgba(255,${180 - heat * 120},${150 - heat * 110},${0.5 + heat * 0.5})`); lg.addColorStop(1, 'rgba(255,40,40,0)');
+      if (enemy) { lg.addColorStop(0, `rgba(255,${180 - heat * 120},${150 - heat * 110},${0.5 + heat * 0.5})`); lg.addColorStop(1, 'rgba(255,40,40,0)'); }
+      else { lg.addColorStop(0, `rgba(${200 - heat * 120},255,255,${0.5 + heat * 0.5})`); lg.addColorStop(1, 'rgba(40,220,255,0)'); }
       ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(x, 0, lr * 3, 0, TAU); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -224,7 +225,8 @@ function mast(ctx: CanvasRenderingContext2D, p: Subsystem, P: Pal, lw: number, n
 
 /** The sprite a part is drawn with (turret/beam/shield gen/engines/mast), or undefined when it has none. */
 function partSpriteName(p: Subsystem, enemy: boolean): string | undefined {
-  return p.kind === 'turret' ? (enemy ? 'part-turret-enemy' : 'part-turret-friend') : p.kind === 'beam' ? 'part-beam'
+  return p.kind === 'turret' ? (enemy ? 'part-turret-enemy' : 'part-turret-friend') : p.kind === 'beam' ? (enemy ? 'part-beam' : 'part-beam-friend')
+    : p.kind === 'flak' ? 'part-flak'
     : p.kind === 'shieldgen' ? 'part-shieldgen' : p.kind === 'engine' ? 'part-engines' : p.kind === 'mast' ? 'part-mast' : undefined;
 }
 /** Charred copies of the part sprites (dark, sooty, a little red heat left), made once each. */
@@ -259,7 +261,7 @@ function wreck(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, lw: numb
     if (im) {
       const h = r * (p.kind === 'engine' ? 2.1 : 1.9), w = (h * im.width) / im.height;
       ctx.save();
-      ctx.rotate((p.kind === 'turret' || p.kind === 'beam' ? la : 0) + (hash(p.id, 5) - 0.5) * 0.9);
+      ctx.rotate((p.kind === 'turret' || p.kind === 'beam' || p.kind === 'flak' ? la : 0) + (hash(p.id, 5) - 0.5) * 0.9);
       ctx.translate((hash(p.id, 6) - 0.5) * r * 0.25, (hash(p.id, 7) - 0.5) * r * 0.25);
       ctx.drawImage(im, -w / 2, -h / 2, w * 0.92, h * 0.92);
       ctx.restore();
@@ -275,7 +277,7 @@ function wreck(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, lw: numb
   ctx.strokeStyle = 'rgba(30,18,12,.95)'; ctx.lineWidth = lw * 2.4; ctx.stroke();
   // a hot, cooling rim
   ctx.strokeStyle = `rgba(255,120,50,${0.18 + 0.12 * Math.sin(now / 300 + p.id)})`; ctx.lineWidth = lw * 1.2; ctx.stroke();
-  if (p.kind === 'turret' || p.kind === 'beam') {
+  if (p.kind === 'turret' || p.kind === 'beam' || p.kind === 'flak') {
     // what's left of a barrel, bent off its line
     ctx.save(); ctx.rotate(la + (hash(p.id, 5) - 0.5) * 1.4);
     ctx.fillStyle = '#241a18'; ctx.fillRect(r * 0.05, -r * 0.08, r * (0.5 + 0.4 * hash(p.id, 6)), r * 0.16);
@@ -305,7 +307,7 @@ export function drawParts(ctx: CanvasRenderingContext2D, s: Ship, enemy: boolean
     ctx.save();
     ctx.translate(p.ox, p.oy);
     if (p.hp <= 0) { wreck(ctx, p, la, lw, now, enemy, p.kind === 'engine' && artEngines); ctx.restore(); continue; }
-    if (p.kind === 'turret' || p.kind === 'beam') {
+    if (p.kind === 'turret' || p.kind === 'beam' || p.kind === 'flak') {
       const heat = p.kind === 'beam' ? (p.st === 1 ? 1 - p.stT / BEAM.charge : p.st === 2 ? 1 : 0) : 0;
       turret(ctx, p, la, P, lw, p.kind === 'beam', heat, enemy);
     } else if (p.kind === 'shieldgen') shieldGen(ctx, p, P, lw, f, now);

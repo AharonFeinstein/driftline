@@ -669,3 +669,50 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   ahead of the launch heading (`Game.open`, 780 m solo / 900 m co-op as before), so first contact is ~7-8 s in.
   Control: "You are clear of the deck, {you}. Get your bearings: raiders inbound." HUD: "Launch" top right,
   "First wave in N" by the ship.
+
+
+## 2026-12-17: Breakwater (convoy escort; co-op host picks the mission)
+
+Owner: "escort 5 transports in v formation... open space, asteroid field, open space... 3 + 2 + 2 waves... at least 20
+seconds between waves... 10-15 AI allied fighters, names only". Then the station became "3 friendly capital ships
+(modern ones) that jump in", with tension: "huge wave of enemies detected incoming, but just as they arrive the
+carriers jump in hooray". Win "as long as any transports make it"; carriers' wow is "their own turrets and/or beams
+and/or flak cannons"; "use gemini to draw things"; solo too. "lets not worry about how hard it is... id rather test
+that myself": waves are first guesses (w1 ~6 ships up to w7 ~33, + minPilots extras per extra pilot).
+
+- New sim: `sim/jump.ts` (jump in from JUMP.dist behind, 1.6 s, can't be hurt mid-jump; jump out -> 'arrive'),
+  flak shells (`Shot.k 'f'`, proximity/time fuse, area damage to enemy fighters; `FLAK`), V-formation convoys
+  (`Ship.vee`, `convoyThink`, lead = front-most ship with engines; `CONVOY`), escorts (`Ship.escort`, `ESCORT`).
+- Ships: `transport` (Wayfarer, CAPITAL_SCALE 2) and `bastion` (Bastion battle carrier, 2.6; wid matched to the sprite).
+  Gemini sprites + damaged hulls, `part-flak`, `part-beam-friend`, `fx-rift` (scripts/sprites.py).
+- Mission engine: conds `wp`, `fewer`, `hostileNear {of}`; actions `spawn {rel}`, `speed`, `relaunch`, `jumpOut`,
+  `alert` (HUD blinking contact count); SpawnSpec `vee/escort/jump/minPilots`; `MissionDef.coop`.
+- Co-op: hello carries `mission`; Room runs `newCoop(seed, loadouts, mission)`; host card offers Endless / missions.
+- Snapshots: arrays keyed by id or rock `seed` (unique via `freshSeed`), order sent only when it changes; still
+  fields don't drift. Rock diffs went from ~12 KB to ~0; Breakwater with 2-4 pilots ~3.5-4.5 KB/snapshot.
+- Perf (this Mac): 159 ships 0.26 ms/step; Breakwater peak ~55 ships 0.16-0.37 ms/step.
+- Headless runs with AI stand-ins for the players mostly lose (seed 4 solo won at 392 s); the flow test in
+  tests/breakwater.test.ts makes the transports and player unkillable and checks order, gaps, fleet, win.
+- Wing slots past 1 sit further back (chevron), so big wings don't stack in one line.
+- Co-op lobby (owner: the game started the moment a 2nd pilot joined, so a 3rd/4th missed the start): a room
+  waits until its host launches (`launch` msg); everyone gets `lobby` (callsigns in joining order, the mission) on
+  every join/leave; if the host leaves first, the next in line hosts. Launching alone works; late pilots still drop in.
+
+## Planned, on hold (owner, 2026-12-17): dev and main, two sites
+
+Owner: "two public sites, and two branches? dev and main, so we can test new changes on dev before merging, and
+maybe a way for an installed app on mobile to switch between the two". Then "lets hold off on dev for now, but save
+plan". The plan, as agreed in outline:
+
+- Branch `dev` from `main`. Approved pushes go to `dev`; the owner says "merge" to put `dev` into `main`.
+- Pages has one site per repo: the workflow (on a push to either branch) checks out and builds both and deploys
+  `main` at /driftline/ and `dev` at /driftline/dev/ (`base: './'` already makes the build path-independent).
+- A second co-op server for dev on the same droplet (systemd unit `driftline-dev`, own wss port and UDP range,
+  firewall opened), deployed from `dev`; the page picks its server by build (`SERVER` in src/net/client.ts). Needed
+  because a page only joins a server of its own `__NET_VERSION__`.
+- Installed apps: a dev manifest ("Driftline Dev", orange DEV icon badge, own id/scope /driftline/dev/), so both can be
+  installed with separate saves; plus a hidden in-app switch (tap the build number 5 times: "Switch to dev build" /
+  "Back to stable"). Menu shows "DEV build N" and a DEV tag in game.
+- Fix public/sw.js first: its activate step deletes every other cache on the origin, so stable and dev would wipe each
+  other's offline cache; delete only its own old versions (shared prefix per build).
+- Update CLAUDE.md: push to `dev` by default.

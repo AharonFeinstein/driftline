@@ -132,7 +132,7 @@ function openCoop(): void {
   leaveNet();
   running = false;
   started = false;
-  overlay.coop(loadoutPick(openCoop), hostCoop, () => openJoin(''), menu);
+  overlay.coop(loadoutPick(openCoop), MISSION_LIST.filter((m) => m.coop).map((m) => ({ id: m.id, title: m.title, blurb: m.menu.blurb })), hostCoop, () => openJoin(''), menu);
 }
 
 function lost(): void {
@@ -143,19 +143,34 @@ function lost(): void {
 }
 
 /** Open a game on the server: show its code (and QR) until a wingmate joins and it starts. */
-function hostCoop(): void {
+function hostCoop(mission?: string): void {
   sound.start();
-  const status = (what: string) => overlay.hosting(undefined, undefined, undefined, what, openCoop);
+  const title = mission ? MISSIONS[mission].title : 'Endless';
+  let code = '';
+  const status = (what: string) => overlay.hosting(undefined, undefined, undefined, what, openCoop, title);
   status('Reaching the game server…');
   connect().then((link) => {
     status('Opening a game…');
     guestNet = new GuestNet(link, __NET_VERSION__, save.loadout(), {
-      room: (code) => { if (!started) { const url = coopUrl(code); overlay.hosting(code, qrSvg(url), url, 'Waiting for a wingmate to join…', openCoop); } },
+      lobby: (names, you, m) => showLobby(code, names, you, m),
+      room: (c) => { code = c; },
       welcome: () => {},
       refuse: (why) => { leaveNet(); status(why); },
       closed: lost,
-    });
+    }, { mission });
   }).catch((e: Error) => status(e.message));
+}
+
+/**
+ * In a co-op room before launch: who's in. The first in line hosts (shows the code, launches); if the host leaves,
+ * whoever is next takes over. The others wait for them.
+ */
+function showLobby(code: string, names: string[], you: number, mission?: string): void {
+  const net = guestNet;
+  if (started || !net) return;
+  const title = mission ? MISSIONS[mission]?.title ?? 'Co-op' : 'Endless';
+  if (you === 0) { const url = coopUrl(code); overlay.hosting(code, qrSvg(url), url, 'Waiting for wingmates to join…', openCoop, title, names, () => net.launch()); }
+  else overlay.waitingRoom(title, names, you, openCoop);
 }
 
 function openJoin(code: string, status = ''): void {
@@ -174,7 +189,8 @@ function joinCoop(typed: string): void {
   connect().then((link) => {
     show('Joining…');
     guestNet = new GuestNet(link, __NET_VERSION__, save.loadout(), {
-      welcome: (name) => show(`Joined. You're ${name}. Launching…`),
+      lobby: (names, you, m) => showLobby(code, names, you, m),
+      welcome: (name) => show(`You're ${name}. Launching…`),
       refuse: (why) => { leaveNet(); openJoin(code, why); },
       closed: lost,
     }, code);
@@ -412,7 +428,7 @@ function tick(): void {
     if (guestNet) {
       // anyone can fly again (the whole room relaunches); the game keeps running meanwhile
       const net = guestNet;
-      overPending = { at: performance.now() + OVER.delay, show: () => overlay.over(info(), undefined, () => { net.again(); overlay.message('Co-op over', 'Relaunching…', 'Leave', menu); }, menu) };
+      overPending = { at: performance.now() + OVER.delay, show: () => overlay.over(info(), debrief, () => { net.again(); overlay.message('Co-op over', 'Relaunching…', 'Leave', menu); }, menu) };
       return;
     }
     // the end card waits a few seconds, and for the radio to finish (the last line is the wrap-up)

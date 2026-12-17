@@ -1,9 +1,9 @@
 // Cosmetic particles. Never part of the sim: built from sim events on each client.
 import { TAU } from '../sim/math';
-import { SHIPS } from '../sim/tuning';
+import { JUMP, SHIPS } from '../sim/tuning';
 import type { Ship, SimEvent, World } from '../sim/types';
 import { addBreach, addHit, addScar, liveryOf, SHIP_ART_SCALE } from './scene';
-import { damageSprite, rockSprite, shipSprite } from './shipArt';
+import { damageSprite, partArt, rockSprite, shipSprite } from './shipArt';
 import { blob, chunk, pebble, shatter, type Fragment } from './wreck';
 import { C, drawGlow } from './draw';
 import { toScreen, type View } from './view';
@@ -15,7 +15,7 @@ interface P {
    * on bright hull metal where an additive glow washes out; shield: a ship's shield shell lighting up where a shot
    * struck it (`shieldHit`)
    */
-  kind: 'spark' | 'smoke' | 'ring' | 'flash' | 'debris' | 'fire' | 'shield';
+  kind: 'spark' | 'smoke' | 'ring' | 'flash' | 'debris' | 'fire' | 'shield' | 'rift';
   /** shield: the struck point on the shell and the shell's half-axes, in the ship's frame (m) */
   hx?: number;
   hy?: number;
@@ -330,6 +330,33 @@ export class Fx {
           this.sparks(e.x, e.y, 5, '#d8c8b0', 90, 0.35);
           this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.12, size: 14, grow: 0, c: '#ffe8c8' });
           break;
+        case 'flak': {
+          // a dirty orange-black puff with a hot core, a few fragments
+          this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.18, size: 70, grow: 0, c: '#ffd9a0' });
+          this.fireball(e.x, e.y, 26 + Math.random() * 12, 2, 0.45, 0, 0);
+          this.smoke(e.x, e.y, 3, 0, 0, 30, 1.4);
+          this.sparks(e.x, e.y, 6, '#ffb060', 200, 0.4);
+          break;
+        }
+        case 'jump': {
+          const len = SHIPS[e.kind].len ?? e.r * 4, wid = SHIPS[e.kind].wid ?? e.r * 2;
+          if (e.phase === 'open' || e.phase === 'out') {
+            // the rift: a tear across the ship's path where it will come out (or go in)
+            const ahead = e.phase === 'out' ? len * 0.7 : 0, rx = e.x + Math.cos(e.a) * ahead, ry = e.y + Math.sin(e.a) * ahead;
+            const life = (e.phase === 'out' ? JUMP.outTime * 0.6 : JUMP.time) + 1.1;
+            this.add({ kind: 'rift', x: rx, y: ry, vx: 0, vy: 0, life, size: Math.max(wid * 2.6, 300), grow: 0, c: '', a: e.a + Math.PI / 2 });
+            this.add({ kind: 'flash', x: rx, y: ry, vx: 0, vy: 0, life: 0.6, size: wid * 1.4, grow: 0, c: '#9fd8ff' });
+            if (e.phase === 'out') this.add({ kind: 'ring', x: rx, y: ry, vx: 0, vy: 0, life: 0.9, size: wid * 0.4, grow: len * 0.8, c: '#bfe8ff' });
+          } else {
+            // arrived: a white flash over the whole hull and a shock ring
+            this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.8, size: len * 1.4, grow: 0, c: '#e8f6ff' });
+            this.add({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 1.3, size: len * 0.35, grow: len * 1.6, c: '#9fd8ff' });
+            this.add({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.8, size: len * 0.2, grow: len * 0.8, c: '#ffffff' });
+            this.sparks(e.x, e.y, 30, '#bfe8ff', 500, 1.2, 0, 0, 5);
+            v.cam.shake = Math.min(16, v.cam.shake + 8);
+          }
+          break;
+        }
         case 'pop':
           this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.2, size: 40, grow: 0, c: C.mg });
           this.sparks(e.x, e.y, 10, '#ff8fc6', 140, 0.5);
@@ -455,6 +482,7 @@ export class Fx {
         drawShieldHit(ctx, v, p, z);
         continue;
       }
+      if (p.kind === 'rift') { drawRift(ctx, v, p, z); continue; }
       if (p.kind === 'debris' && p.c !== '#ffb070') continue;
       const a = p.life / p.max, [x, y] = toScreen(v, p.x, p.y);
       if (p.kind === 'ring') {
@@ -489,6 +517,21 @@ const SHELL = { bins: 160, pad: 22, minAlpha: 90 };
 const shells = new WeakMap<object, Shell>();
 
 /** The traced shell for a capital's current hull sprite (traced once per sprite, cached). */
+/** A jump rift: the generated tear (fx-rift.webp), opening fast, flickering, then closing. Additive. */
+function drawRift(ctx: CanvasRenderingContext2D, v: View, p: P, z: number): void {
+  const im = partArt('fx-rift'), [x, y] = toScreen(v, p.x, p.y), age = p.max - p.life;
+  const open = Math.min(1, age / 0.35), close = Math.min(1, p.life / 0.7), k = open * close;
+  const L = p.size * z * (0.4 + 0.6 * open), H = L * (0.35 + 0.25 * Math.sin(age * 23) ** 2) * k;
+  if (L < 2) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(p.a ?? 0);
+  ctx.globalAlpha = Math.min(1, k * 1.3);
+  if (im) ctx.drawImage(im, -L, -Math.max(H, L * 0.08), L * 2, Math.max(H, L * 0.08) * 2);
+  else drawGlow(ctx, '#9fd8ff', 0, 0, L, k);
+  ctx.restore();
+}
+
 function shellOf(ship: Ship): Shell | undefined {
   const sp = shipSprite(ship.kind, liveryOf(ship, -1), ship.id), hit = shells.get(sp);
   if (hit) return hit;

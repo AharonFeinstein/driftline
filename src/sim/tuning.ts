@@ -52,7 +52,7 @@ export interface SubSpec {
 }
 
 /** Capital hulls are authored small and scaled up here (owner asked for bigger capital ships). */
-export const CAPITAL_SCALE = { destroyer: 2.6, carrier: 2.8, freighter: 1.6, station: 2.4 };
+export const CAPITAL_SCALE = { destroyer: 2.6, carrier: 2.8, freighter: 1.6, station: 2.4, transport: 2, bastion: 2.6 };
 /** Multiply every coordinate in an SVG path (M/L/Z polygons only). */
 export const scalePath = (path: string, k: number): string => path.replace(/-?\d+(\.\d+)?/g, (n) => String(+(Number(n) * k).toFixed(1)));
 /** Parts move out with the hull; their size grows a bit less so they stay a precise target. */
@@ -86,6 +86,29 @@ const CARRIER_SUBS: SubSpec[] = [
   { kind: 'engine', name: 'Starboard engines', ox: -238, oy: 49, r: 12, hp: 350 },
 ]
 
+// convoy transport: one small turret on the spine, the shield generator amidships, the engine block at the stern
+const TRANSPORT_SUBS: SubSpec[] = [
+  { kind: 'turret', name: 'Turret', ox: 38, oy: 0, r: 12, hp: 170 },
+  { kind: 'shieldgen', name: 'Shield generator', ox: -14, oy: 0, r: 15, hp: 260 },
+  { kind: 'engine', name: 'Engines', ox: -80, oy: 0, r: 17, hp: 300 },
+];
+// Bastion-class battle carrier (the Compact's modern fleet): a spinal beam, four flak batteries for fighters,
+// four point-defence turrets, the shield generator and two engine banks
+const BASTION_SUBS: SubSpec[] = [
+  { kind: 'beam', name: 'Beam cannon', ox: 205, oy: 0, r: 22, hp: 520 },
+  { kind: 'flak', name: 'Flak 1', ox: 120, oy: -56, r: 16, hp: 280 },
+  { kind: 'flak', name: 'Flak 2', ox: 120, oy: 56, r: 16, hp: 280 },
+  { kind: 'flak', name: 'Flak 3', ox: -70, oy: -72, r: 16, hp: 280 },
+  { kind: 'flak', name: 'Flak 4', ox: -70, oy: 72, r: 16, hp: 280 },
+  { kind: 'turret', name: 'Turret 1', ox: 40, oy: -66, r: 14, hp: 230 },
+  { kind: 'turret', name: 'Turret 2', ox: 40, oy: 66, r: 14, hp: 230 },
+  { kind: 'turret', name: 'Turret 3', ox: -160, oy: -62, r: 14, hp: 230 },
+  { kind: 'turret', name: 'Turret 4', ox: -160, oy: 62, r: 14, hp: 230 },
+  { kind: 'shieldgen', name: 'Shield generator', ox: -30, oy: 0, r: 22, hp: 520 },
+  { kind: 'engine', name: 'Port engines', ox: -246, oy: -36, r: 16, hp: 460 },
+  { kind: 'engine', name: 'Starboard engines', ox: -246, oy: 36, r: 16, hp: 460 },
+];
+
 /** Player: Heron interceptor. Forward canards, twin tail fins, long nose. */
 const HERON = 'M27 0L15-3 9-9 4-9 3-4-6-5-11-15-17-15-14-5-18-3-18 3-14 5-17 15-11 15-6 5 3 4 4 9 9 9 15 3Z';
 
@@ -101,6 +124,10 @@ export const SHIPS: Record<ShipKind, ShipClass> = {
     path: scalePath('M265 0L230-40 150-80-200-88-265-60-265 60-200 88 150 80 230 40Z', CAPITAL_SCALE.carrier) },
   freighter: { r: 122, len: 243, wid: 83, hull: 1600, shield: 0, cruise: 70, fwd: 18, rev: 14, side: 8, maxTurn: 0.3, angAcc: 0.25, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Ore hauler',
     path: scalePath('M76 0L62-18 30-26-60-26-76-18-76 18-60 26 30 26 62 18Z', CAPITAL_SCALE.freighter) },
+  transport: { r: Math.round(92 * CAPITAL_SCALE.transport), len: Math.round(184 * CAPITAL_SCALE.transport), wid: Math.round(54 * CAPITAL_SCALE.transport), hull: 1700, shield: 520, cruise: 85, fwd: 20, rev: 16, side: 10, maxTurn: 0.28, angAcc: 0.22, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Wayfarer transport', subs: scaleSubs(TRANSPORT_SUBS, CAPITAL_SCALE.transport),
+    path: scalePath('M92 0L76-15 44-25-62-27-92-17-92 17-62 27 44 25 76 15Z', CAPITAL_SCALE.transport) },
+  bastion: { r: Math.round(262 * CAPITAL_SCALE.bastion), len: Math.round(524 * CAPITAL_SCALE.bastion), wid: Math.round(213 * CAPITAL_SCALE.bastion), hull: 7500, shield: 2600, cruise: 60, fwd: 14, rev: 12, side: 6, maxTurn: 0.1, angAcc: 0.07, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Bastion-class battle carrier', subs: scaleSubs(BASTION_SUBS, CAPITAL_SCALE.bastion),
+    path: scalePath('M262 0L222-46 120-84-180-90-262-64-262 64-180 90 120 84 222 46Z', CAPITAL_SCALE.bastion) },
   // listening post: a slowly turning octagonal hub; stationary (no thrust)
   station: { r: Math.round(150 * CAPITAL_SCALE.station), len: Math.round(300 * CAPITAL_SCALE.station), wid: Math.round(300 * CAPITAL_SCALE.station), hull: 2400, shield: 900, cruise: 0, fwd: 0, rev: 0, side: 0, maxTurn: 0.03, angAcc: 0.02, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 2500, cls: 'Ashen listening post', subs: scaleSubs(STATION_SUBS, CAPITAL_SCALE.station, KILL.part),
     path: scalePath('M139 57L57 139L-57 139L-139 57L-139 -57L-57 -139L57 -139L139 -57Z', CAPITAL_SCALE.station) },
@@ -176,6 +203,26 @@ export const BEAM = {
   chargeTrack: 0.35, fireTrack: 0.07,
   dps: 170, width: 16,
 };
+/**
+ * Flak batteries (Bastion carriers): shells fused to burst at the lead point of the fighter they're aimed at (or
+ * when one passes within `fuse` m), hurting every enemy fighter within `burst` m: `dmg` at the centre, less
+ * further out.
+ */
+export const FLAK = { range: 1800, speed: 640 * PACE, cooldown: 0.5, turn: 1.8, cone: 0.16, burst: 120, dmg: 36, fuse: 70 };
+/**
+ * Jumps (owner: the fleet's arrival "should be cool"): a ship jumping in races in along its heading from `dist`
+ * m back, braking hard, and stops on its spot after `time` s; a rift opens there first. Jumping out takes
+ * `outTime` s, accelerating away.
+ */
+export const JUMP = { time: 1.6, dist: 6000, outTime: 1.8, arriveSpeed: 40 };
+/**
+ * Convoy in V formation: followers chase their slot at `gain` (1/s), up to `catchUp` x their cruise. Transports'
+ * guns and the escort leash (`escortLeash` m from the lead transport) for escort fighters.
+ */
+export const CONVOY = { gain: 0.35, catchUp: 1.3 };
+/** Escort fighters (Ship.escort) form up this far round the convoy lead when there's nothing to fight. */
+export const ESCORT = { radius: 520, gain: 1.2 };
+
 /**
  * Capitals with a shield generator carry a real shield (shield values in SHIPS) that recharges while the
  * generator stands; once it's destroyed the shield collapses at `collapse` per second and never comes back.

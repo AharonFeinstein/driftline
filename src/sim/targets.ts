@@ -20,6 +20,10 @@ export interface Target {
 export const isCapital = (s: Ship): boolean => SHIPS[s.kind].len !== undefined;
 /** Co-op escape pods are out of the fight: nothing targets them and shots pass them by. */
 export const isPod = (s: Ship): boolean => s.kind === 'pod';
+/** Unarmed-ish cargo ships a convoy is made of (ore haulers, transports): what escorts protect and bombers hunt. */
+export const isHauler = (s: { kind: Ship['kind'] }): boolean => s.kind === 'freighter' || s.kind === 'transport';
+/** Mid-jump (arriving or leaving): not in the fight yet / any more. */
+export const jumping = (s: Ship): boolean => (s.jump ?? 0) > 0 || s.jout !== undefined;
 
 /** Radius for "is it near this ship" checks: half-width for capitals, else the fighter radius. */
 export const hitR = (s: Ship): number => SHIPS[s.kind].wid !== undefined ? SHIPS[s.kind].wid! / 2 : SHIPS[s.kind].r;

@@ -82,6 +82,11 @@ function loadoutHTML(p: LoadoutPick): string {
 }
 
 /** HTML cards over the canvas. Enter/Cross clicks the #go button; Escape-free. */
+/** Co-op lobby: the pilots in a room, the host first. */
+function pilotList(pilots: string[], you: number): string {
+  return `<ul class="coop-pilots">${pilots.map((p, i) => `<li>${esc(p)}${i === you ? ' <span>(you)</span>' : ''}${i === 0 ? ' <span>· host</span>' : ''}</li>`).join('')}</ul>`;
+}
+
 export class Overlay {
   constructor(private root: HTMLElement, private body: HTMLElement) {}
 
@@ -163,24 +168,42 @@ ${FLIGHT_NOTE}${controlsHTML()}
   }
 
   /** Co-op: what it is, the loadout, Host or Join. */
-  coop(pick: LoadoutPick, onHost: () => void, onJoin: () => void, onBack: () => void): void {
+  coop(pick: LoadoutPick, missions: { id: string; title: string; blurb: string }[], onHost: (mission?: string) => void, onJoin: () => void, onBack: () => void): void {
+    const hosts = missions.map((m, i) => `<button class="alt" id="m${i}"><b>Host: ${esc(m.title)}</b><span>${esc(m.blurb)}</span></button>`).join('');
     this.render(`<h1>Co-op</h1>
-<p>Fly with a friend online: endless waves of Ashen fighters, with Lark and Vane on your wing and the carrier Halcyon behind you. If one of you is shot down they eject: the other scoops up the pod (fly slowly over it) and lands it on Halcyon's runway, and they relaunch in a new Heron. If you're both in pods, or Halcyon falls, it's over.</p>
-<p class="note">One of you hosts and gets a code; up to three more join with it. The host flies as Kestrel, then Wren, Merlin and Shrike in joining order. Games run on the Driftline game server.</p>
+<p>Fly with friends online. If one of you is shot down they eject: another pilot scoops up the pod (fly slowly over it) and lands it on Halcyon's runway, and they relaunch in a new Heron. If every pilot is in a pod, it's over.</p>
+<p class="note">The host picks what to fly and gets a code; up to three more join with it. The host flies as Kestrel, then Wren, Merlin and Shrike in joining order. Games run on the Driftline game server.</p>
 ${loadoutHTML(pick)}
-<div class="row"><button class="go" id="go">Host a game</button><button class="go" id="join">Join a game</button><button class="alt" id="alt">Back</button></div>`, { go: onHost, join: onJoin, alt: onBack });
+<div class="row modes"><button class="alt" id="go"><b>Host: Endless</b><span>Endless waves of Ashen fighters, with Lark and Vane on your wing</span></button>${hosts}</div>
+<div class="row"><button class="go" id="join">Join a game</button><button class="alt" id="alt">Back</button></div>`,
+      { go: () => onHost(), join: onJoin, alt: onBack, ...Object.fromEntries(missions.map((m, i) => [`m${i}`, () => onHost(m.id)])) });
     for (const el of this.body.querySelectorAll<HTMLButtonElement>('[data-gun],[data-msl]')) {
       el.onclick = () => pick.onChange({ gun: (el.dataset.gun as GunId) ?? pick.current.gun, msl: (el.dataset.msl as MslId) ?? pick.current.msl });
     }
   }
 
-  /** Co-op host: the code (and a QR code of the join link) while waiting; `status` replaces the wait line. */
-  hosting(code: string | undefined, qr: string | undefined, link: string | undefined, status: string, onCancel: () => void): void {
-    this.render(`<h1>Host co-op</h1>
-${code ? `<p>You'll fly as <b>Kestrel</b>. Give your wingmates this code. They pick <b>Co-op → Join</b> and type it in${qr ? ', or scan the QR code with their phone camera' : ''}.</p>
+  /**
+   * Co-op host: the code (and a QR code of the join link) and who has joined, with Launch once the game is open;
+   * `status` replaces the wait line.
+   */
+  hosting(code: string | undefined, qr: string | undefined, link: string | undefined, status: string, onCancel: () => void, title = 'Endless', pilots: string[] = [], onLaunch?: () => void): void {
+    const n = pilots.length;
+    this.render(`<h1>Host co-op: ${esc(title)}</h1>
+${code ? `<p>You'll fly as <b>${esc(pilots[0] ?? 'Kestrel')}</b>. Give your wingmates this code. They pick <b>Co-op → Join</b> and type it in${qr ? ', or scan the QR code with their phone camera' : ''}.</p>
 <div class="coop-code">${esc(code)}</div>${qr ? `<div class="coop-qr">${qr}</div>` : ''}${link ? `<p class="note coop-link">${esc(link)}</p>` : ''}` : ''}
-<p class="coop-status">${esc(status)}</p>
-<div class="row"><button class="alt" id="alt">Cancel</button></div>`, { alt: onCancel });
+${n ? pilotList(pilots, 0) : ''}
+<p class="coop-status">${esc(n > 1 ? 'Launch when everyone is in. More can still join after launch.' : status)}</p>
+<div class="row">${onLaunch ? `<button class="go" id="go">${n > 1 ? `Launch (${n} pilots)` : 'Launch alone'}</button>` : ''}<button class="alt" id="alt">Cancel</button></div>`, { alt: onCancel, ...(onLaunch ? { go: onLaunch } : {}) });
+    if (onLaunch && n > 1) this.body.querySelector<HTMLButtonElement>('#go')?.focus();
+  }
+
+  /** Co-op guest, joined but not launched: who's in, waiting for the host. */
+  waitingRoom(title: string, pilots: string[], you: number, onLeave: () => void): void {
+    this.render(`<h1>Co-op: ${esc(title)}</h1>
+<p>You're in. You'll fly as <b>${esc(pilots[you])}</b>.</p>
+${pilotList(pilots, you)}
+<p class="coop-status">Waiting for ${esc(pilots[0])} to launch…</p>
+<div class="row"><button class="alt" id="alt">Leave</button></div>`, { alt: onLeave });
   }
 
   /** Co-op guest: type the code (or scan it); `status` shows progress or what went wrong. */

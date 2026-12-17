@@ -504,6 +504,216 @@
   "text": "Kestrel. I told you this was not over."
  },
  {
+  "key": "5b02b56b",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Convoy is moving. Five transports, all of them precious. Talon flight, stay on the transports. Everyone else, meet whatever comes."
+ },
+ {
+  "key": "5c413543",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "Long way to Breakwater. Let us keep it boring."
+ },
+ {
+  "key": "e97b38b4",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Contacts ahead and to port. Raiders, coming straight for the convoy."
+ },
+ {
+  "key": "ee172e03",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "First wave is down. Keep the convoy moving."
+ },
+ {
+  "key": "3aaa3603",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "More of them, starboard side. Interceptors in this group."
+ },
+ {
+  "key": "ee8e2606",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Second wave scattered. Good flying."
+ },
+ {
+  "key": "49ed4c22",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Heavy signatures ahead. Bombers. They want the transports. Stop them before they get in close."
+ },
+ {
+  "key": "9f552f16",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Bombers first. Everyone on the bombers."
+ },
+ {
+  "key": "858e9bef",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Third wave is beaten. The field is next."
+ },
+ {
+  "key": "1661daad",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Convoy, all stop at the edge of the field. We go in when these raiders are gone."
+ },
+ {
+  "key": "8521cf22",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Convoy is in the field. Keep the V tight and watch the rocks. They could be hiding anywhere in here."
+ },
+ {
+  "key": "071de1c4",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Movement in the rocks, both sides! They were waiting for us."
+ },
+ {
+  "key": "1096ab04",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "That ambush is broken. Halfway through the field."
+ },
+ {
+  "key": "937b35ce",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Another group ahead, and one of them is Vesk. Their ace. Keep him off the transports."
+ },
+ {
+  "key": "018774b2",
+  "who": "Vesk",
+  "voice": "bm_fable",
+  "speed": 0.95,
+  "text": "Five fat transports and a handful of fighters. This will not take long."
+ },
+ {
+  "key": "04321e5f",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "The field is clear. Push on."
+ },
+ {
+  "key": "dc2b2262",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Convoy, hold at the edge of the field until the escort has dealt with these."
+ },
+ {
+  "key": "47ffd7d1",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "We are out of the rocks. Open space from here to Breakwater."
+ },
+ {
+  "key": "23920b12",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Big group on an intercept course. Gunships with them. This is a serious push."
+ },
+ {
+  "key": "72cc0438",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "That wave is done. Breakwater is close now."
+ },
+ {
+  "key": "532908e5",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Long-range contacts. A lot of them. Thirty plus, inbound on the convoy."
+ },
+ {
+  "key": "eda712f5",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "That is not a wave. That is everything they have."
+ },
+ {
+  "key": "efd72320",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "Control, tell me someone is coming."
+ },
+ {
+  "key": "dc4fd69c",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Working on it. Hold the convoy together. Every second counts."
+ },
+ {
+  "key": "e57ea7d6",
+  "who": "Resolute",
+  "voice": "am_onyx",
+  "speed": 0.95,
+  "text": "Compact battle group, on station. Flak batteries free. Escort, stay clear of our guns."
+ },
+ {
+  "key": "05f16e8d",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "That is the Resolute! Three carriers! Now we have a fight."
+ },
+ {
+  "key": "ba9e8d28",
+  "who": "Resolute",
+  "voice": "am_onyx",
+  "speed": 0.95,
+  "text": "Transports are jumping to safety. Good work, escort. The Compact owes you."
+ },
+ {
+  "key": "38e2011f",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "We lost a transport. Close up the formation."
+ },
+ {
+  "key": "6cbcd785",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Three transports gone. Protect the last two at any cost."
+ },
+ {
+  "key": "506a8837",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "One transport left. Everything on that ship."
+ },
+ {
   "key": "c0aad42f",
   "who": "Instructor Venn",
   "voice": "af_heart",

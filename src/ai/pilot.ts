@@ -2,8 +2,8 @@
 // (ev, evA, jit, tgt, mode, wp), so it serialises with the world.
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl, dist, lead, rnd, wrapA } from '../sim/math';
-import { hitR, isCapital, isPod, subAlive, targetOf, type Target } from '../sim/targets';
-import { ACE, AVOID, BEAM, DODGE, DODGERS, ENEMY_AI, FORM, GUN, GUNSHIP_AI, RAIDER_SCREEN, ROUTE, SHIPS, STANDOFF, WARSHIP, WING_AUTO, WING_CAPITAL } from '../sim/tuning';
+import { hitR, isCapital, isHauler, isPod, jumping, subAlive, targetOf, type Target } from '../sim/targets';
+import { ACE, AVOID, BEAM, CONVOY, DODGE, ESCORT, DODGERS, ENEMY_AI, FORM, GUN, GUNSHIP_AI, RAIDER_SCREEN, ROUTE, SHIPS, STANDOFF, WARSHIP, WING_AUTO, WING_CAPITAL } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { maxHull, nearestHostile } from '../sim/world';
 import { lockTime } from '../sim/step';
@@ -11,7 +11,8 @@ import { lockTime } from '../sim/step';
 /** Hold a slot behind and beside the leader, matching its velocity. */
 export function formUp(s: Ship, leader: Ship): Command {
   const fx = Math.cos(leader.a), fy = Math.sin(leader.a);
-  const ox = -FORM.back, oy = FORM.side * (s.slot || 1);
+  // slots further out sit further back too: a chevron (a bigger wing doesn't stack up in one line)
+  const ox = -FORM.back * Math.max(1, Math.abs(s.slot)), oy = FORM.side * (s.slot || 1);
   const tx = leader.x + fx * ox - fy * oy, ty = leader.y + fy * ox + fx * oy;
   const ex = tx - s.x, ey = ty - s.y, e = Math.hypot(ex, ey);
   const cruise = SHIPS[s.kind].cruise;
@@ -20,6 +21,50 @@ export function formUp(s: Ship, leader: Ship): Command {
   if (v > cruise) { vx *= cruise / v; vy *= cruise / v; }
   const face = e > 250 ? Math.atan2(vy, vx) : leader.a;
   return { turn: turnToward(s, face), ...commandForVelocity(s, vx, vy), ab: e > 700 };
+}
+
+/**
+ * The ship leading a V-formation group: its front-most live member (largest `vee` x, then nearest the centre line)
+ * that can still fly (one with its engines shot out drifts and is left behind).
+ */
+export function convoyLead(w: World, group: string): Ship | undefined {
+  let best: Ship | undefined;
+  for (const o of w.ships) {
+    if (o.dead || o.group !== group || !o.vee || o.jout !== undefined || crippled(o)) continue;
+    if (!best || o.vee[0] > best.vee![0] || (o.vee[0] === best.vee![0] && Math.abs(o.vee[1]) < Math.abs(best.vee![1]))) best = o;
+  }
+  return best;
+}
+
+/** A ship whose engines are all shot out: dead in space (step.ts). */
+const crippled = (s: Ship): boolean => !!s.subs?.some((x) => x.kind === 'engine') && !s.subs.some((x) => x.kind === 'engine' && x.hp > 0);
+
+/**
+ * A convoy ship in V formation: the lead flies the route; the others hold their slot relative to it (the slots
+ * keep their shape when the lead is lost: the next one forward takes over the route from where it was).
+ */
+export function convoyThink(w: World, s: Ship): Command {
+  const L = convoyLead(w, s.group!);
+  if (!L || L === s) return s.route ? followRoute(s).cmd : {};
+  s.wp = L.wp;
+  const c = Math.cos(L.a), n = Math.sin(L.a), ox = s.vee![0] - L.vee![0], oy = s.vee![1] - L.vee![1];
+  const tx = L.x + c * ox - n * oy, ty = L.y + n * ox + c * oy, ex = tx - s.x, ey = ty - s.y, e = Math.hypot(ex, ey);
+  let vx = L.vx + ex * CONVOY.gain, vy = L.vy + ey * CONVOY.gain;
+  const cap = SHIPS[s.kind].cruise * CONVOY.catchUp, v = Math.hypot(vx, vy);
+  if (v > cap) { vx *= cap / v; vy *= cap / v; }
+  const face = e > 300 && v > 10 ? Math.atan2(vy, vx) : L.a;
+  return { turn: turnToward(s, face), ...commandForVelocity(s, vx, vy) };
+}
+
+/** An escort fighter with nothing to fight: a station round the convoy lead (spread by slot), matching its speed. */
+export function escortUp(s: Ship, leader: Ship): Command {
+  const a = leader.a + (s.slot || 1) * 0.9, r = ESCORT.radius + Math.abs(s.slot) * 40;
+  const tx = leader.x + Math.cos(a) * r, ty = leader.y + Math.sin(a) * r, ex = tx - s.x, ey = ty - s.y, e = Math.hypot(ex, ey);
+  const cruise = SHIPS[s.kind].cruise;
+  let vx = leader.vx + ex * ESCORT.gain, vy = leader.vy + ey * ESCORT.gain;
+  const v = Math.hypot(vx, vy);
+  if (v > cruise) { vx *= cruise / v; vy *= cruise / v; }
+  return { turn: turnToward(s, e > 200 ? Math.atan2(vy, vx) : leader.a), ...commandForVelocity(s, vx, vy), ab: e > 1200 };
 }
 
 /** Follow `route` at `routeSpeed`; hold position once past the last waypoint. Returns true at the end. */
@@ -38,7 +83,7 @@ function nearestCapital(w: World, s: Ship, includeHaulers: boolean): Ship | unde
   let best: Ship | undefined, bd = Infinity;
   for (const o of w.ships) {
     if (o.dead || o.team === s.team || !isCapital(o)) continue;
-    if (!includeHaulers && o.kind === 'freighter') continue;
+    if (jumping(o) || (!includeHaulers && isHauler(o))) continue;
     const d = dist(o, s);
     if (d < bd) { bd = d; best = o; }
   }
@@ -186,7 +231,7 @@ export function followTrail(w: World, s: Ship): Command {
   }
   const keep = BEAM.range + STANDOFF.extra + k.len! / 2;
   for (const o of w.ships) {
-    if (o.dead || o.team === s.team || !isCapital(o) || o.kind === 'freighter') continue;
+    if (o.dead || o.team === s.team || !isCapital(o) || isHauler(o)) continue;
     const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy) || 1;
     if (d < keep) { tx = o.x + (dx / d) * keep; ty = o.y + (dy / d) * keep; }
     // if we're already too close, back straight out
@@ -234,6 +279,7 @@ export function warship(w: World, s: Ship): Command {
 }
 
 export function think(w: World, s: Ship, leader: Ship | undefined, dt: number): Command {
+  if (s.vee && s.group) return convoyThink(w, s);
   if (s.route) return followRoute(s).cmd;
   if (s.trail) return followTrail(w, s);
   if (s.kind === 'station') return { turn: 1 }; // a listening post just turns slowly
@@ -272,10 +318,10 @@ function fighterThink(w: World, s: Ship, leader: Ship | undefined, dt: number): 
   const friendlyWing = !!leader && s.team === leader.team;
   // get off a charging/firing beam's line (wingmen read the red warning line like the player does)
   if (s.ev <= 0) { const br = beamDodge(w, s); if (br !== undefined) { s.ev = 1.3; s.evA = br; } }
-  if (friendlyWing && s.mode === 'form' && s.ev <= 0) return { ...formUp(s, leader!), cm: c.cm };
+  if (friendlyWing && s.mode === 'form' && s.ev <= 0) return { ...(s.escort ? escortUp(s, leader!) : formUp(s, leader!)), cm: c.cm };
 
   const t = chooseTarget(w, s, leader);
-  if (!t) return friendlyWing ? formUp(s, leader!) : c;
+  if (!t) return friendlyWing ? (s.escort ? escortUp(s, leader!) : formUp(s, leader!)) : c;
 
   // against a capital hull, "close" means close to its surface, not its centre
   const standoff = t.sub ? 0 : isCapital(t.ship) ? hitR(t.ship) : 0;

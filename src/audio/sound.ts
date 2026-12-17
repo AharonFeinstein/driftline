@@ -444,7 +444,7 @@ export class Sound {
           const shooter = w.ships.find((s) => s.id === e.id);
           const heavy = !!shooter && SHIPS[shooter.kind].len !== undefined;
           const v = mine ? 0.55 : near(e.x, e.y) * (heavy ? 0.7 : 0.35);
-          if (v < 0.03 || (!mine && !heavy && Math.random() > 0.6)) break;
+          if (v < 0.03 || (!mine && !heavy && Math.random() > 0.6) || (e.gun === 'battery' && Math.random() > 0.3)) break;
           // pan by where the shot is relative to the player (screen x)
           const pan = mine ? (this.barrel = -this.barrel) * 0.12 : p ? (e.x - p.x) / 900 : 0;
           const g = mine && (e.gun === 'flak' || e.gun === 'rail' || e.gun === 'ion') ? e.gun : 'player';
@@ -475,6 +475,24 @@ export class Sound {
         case 'arrive':
           this.tone(300, 1600, 0.6, 0.06);
           break;
+        case 'flak': {
+          // a dull crump: flak bursts are many, so quiet and thinned out
+          const v = near(e.x, e.y);
+          if (v > 0.05 && Math.random() < 0.6) this.explosion(0.5, 0.3 * v, p ? (e.x - p.x) / 900 : 0);
+          break;
+        }
+        case 'jump': {
+          // the rift: a rising charge; the arrival: a deep thunderclap you hear from anywhere
+          const v = Math.max(0.45, near(e.x, e.y)), pan = p ? Math.max(-1, Math.min(1, (e.x - p.x) / 2500)) : 0;
+          if (e.phase === 'open' || e.phase === 'out') { this.tone(60, 700, 1.4, 0.07 * v, 'sawtooth'); this.noise(1.4, 0.12 * v, 400, 3000, 0.6); }
+          else {
+            const b = this.bus(0.9 * v, pan, 0.6, 1.4);
+            this.drop(b, 'sine', 110, 28, 1.6, 0.5);
+            this.burst(b, 'lowpass', 2400, 120, 1.4, 0.5, 0.9);
+            this.explosion(3, 0.5 * v, pan);
+          }
+          break;
+        }
         case 'bay':
           if (e.id === pid) { this.tone(660, 660, 0.1, 0.04); setTimeout(() => this.tone(990, 990, 0.14, 0.04), 120); }
           break;

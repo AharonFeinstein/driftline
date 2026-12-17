@@ -44,6 +44,9 @@ SPECS = {
     'freighter-0': ('ore-hauler', 'the TOP hauler', BARE + 'A stubby industrial ore hauler about 3 times as long as wide: worn chrome with rust-orange and yellow hazard paint, ore containers, cockpit pod at the bow.', '21:9', '1K', 640),
     'freighter-1': ('ore-hauler', 'the MIDDLE hauler (it faces left in the sheet: turn it to face right)', BARE + 'A stubby industrial ore hauler about 3 times as long as wide: worn chrome with rust-orange and yellow hazard paint, ore containers, cockpit pod at the bow.', '21:9', '1K', 640),
     'freighter-2': ('ore-hauler', 'the BOTTOM hauler (it faces left in the sheet: turn it to face right)', BARE + 'A stubby industrial ore hauler about 3 times as long as wide: worn chrome with rust-orange and yellow hazard paint, ore containers, cockpit pod at the bow.', '21:9', '1K', 640),
+    # new Compact ships (Breakwater): no concept sheet; `raw:<name>` uses an existing render as the style reference
+    'transport': ('raw:carrier', 'same navy', BARE + 'Photoreal 3D render like the reference, NOT a drawing: no outlines, no sketch lines. Draw a DIFFERENT, NEW ship: a sleek modern cargo transport about 3.4 times as long as it is wide. A pointed armoured bow with a small glass cockpit, a long spine carrying six rectangular cargo containers in two neat rows, a slimmer tapered stern with an open flat engine deck. Pale silver-white chrome with teal trim stripes and small amber running lights.', '21:9', '1K', 720),
+    'bastion': ('raw:carrier', 'same navy', BARE + 'Draw a DIFFERENT, NEW ship: a large modern battle carrier, newer and more advanced than the reference, about 2.9 times as long as it is wide. A long armoured wedge hull with a sharp prow, crisp angular layered armour plates, a raised command block on the centre line amidships, two long recessed launch-bay slots along the flanks, flat empty armoured pads where turrets will mount. Clean white and silver chrome with glowing teal seams and thin gold trim, small white running lights.', '21:9', '2K', 2048),
     'station': ('listening-post', 'the station', BARE + 'A circular space station filling the image height: two armoured rings, eight spokes, dark core, a few sensor dishes on the rim. Dark iron chrome with oxblood red panels and red glowing seams. No thrusters.', '1:1', '2K', 1400),
 }
 
@@ -63,6 +66,8 @@ PARTS = {
     'part-beam': ('destroyer', 'A beam cannon emitter turret: a round armoured octagonal base ring, a long heavy emitter housing with coil bands, ending in ONE thick barrel with a lens at the tip pointing EXACTLY to the RIGHT. Dark gunmetal chrome with oxblood red panels, faint red glow in the coil bands. The base is the widest part.', '16:9', 300),
     'part-shieldgen': ('destroyer', 'A shield generator: a round glass dome with a glowing pale-blue hexagonal energy lattice inside, set in a round armoured chrome ring with bolts. Perfectly circular.', '1:1', 256),
     'part-mast': ('station', 'A sensor mast: a round armoured base ring with a rotating radar dish on top whose curved bowl and feed arm face EXACTLY to the RIGHT, a small red beacon light in the middle. Dark gunmetal chrome with oxblood red accents. Circular footprint.', '1:1', 256),
+    'part-flak': ('bastion', 'A flak battery turret: a round armoured octagonal base ring with bolts, a squat wide armoured housing on it with FOUR short thick parallel gun barrels side by side pointing EXACTLY to the RIGHT. Silver-white chrome with teal panels and a thin gold trim line. The base is the widest part.', '16:9', 240),
+    'part-beam-friend': ('bastion', 'A beam cannon emitter turret: a round armoured octagonal base ring, a long heavy emitter housing with coil bands, ending in ONE thick barrel with a lens at the tip pointing EXACTLY to the RIGHT. Silver-white chrome with teal panels, the coil bands glowing bright cyan. The base is the widest part.', '16:9', 300),
     'part-engines': ('destroyer', 'A bank of three large rocket engine nozzles side by side in a vertical row, their bell mouths opening EXACTLY to the LEFT, mounted in one armoured rectangular housing taller than it is wide. Dark gunmetal chrome with oxblood red panels, the nozzle throats dark (engines off).', '3:4', 256),
 }
 
@@ -77,7 +82,7 @@ EDITS = {
 
 # Battle-damaged hulls: an edit of the intact render. `process` gives them the intact silhouette and crop,
 # so the game can show damage through holes and scorch marks exactly in place (render/scene.ts drawDamage).
-DAMAGED = ['destroyer', 'carrier', 'freighter-0', 'freighter-1', 'freighter-2', 'station']
+DAMAGED = ['destroyer', 'carrier', 'freighter-0', 'freighter-1', 'freighter-2', 'station', 'transport', 'bastion']
 DMG = ('Edit the attached game sprite: show the SAME ship heavily battle-damaged. Keep the silhouette, size, '
        'position and orientation EXACTLY identical, every outer edge in the same place, and keep the flat magenta '
        'background. Inside the hull outline only: blasted and missing armour plates, torn holes showing dark '
@@ -113,6 +118,12 @@ PLANETS = {
                         'huge spiralling cyclones, sharp turbulent cloud bands in cobalt, ultramarine and pale cyan, and on '
                         'the dark night side bright electric-blue lightning flickering inside the clouds. A glowing aurora '
                         'ring around the pole.', 768),
+    # the jump rift (sim/jump.ts): drawn additively (on black), stretched along the arriving ship's heading
+    'fx-rift': ('Render a glowing hyperspace jump rift for an original 2D space game, as a visual effect on a perfectly flat '
+                'PURE BLACK (#000000) background everywhere, including all edges and corners. Centred in a SQUARE frame: a '
+                'long thin horizontal tear in space, a blazing white-hot core line across the middle two thirds of the frame, '
+                'wrapped in swirling electric-blue and pale cyan energy filaments and wisps that fade out towards the ends, a '
+                'soft blue glow around it, a few thin lens-flare streaks. No stars, no planet, no frame, nothing else.', 768),
     'rings-thessaly': ('Render a flat planetary ring system for an original 2D space game, seen from directly above (face on), '
                        'as perfect concentric circles centred in a SQUARE frame. The background everywhere, including the '
                        'corners and edges, is perfectly flat PURE BLACK (#000000): no border, no frame, no vignette. The '
@@ -141,8 +152,12 @@ def gen(name: str) -> str:
         prompt, mime, size = PART + extra, 'image/png', '1K'
     else:
         ref, which, extra, aspect, size, _ = SPECS[name]
-        img = open(os.path.join(ROOT, 'shots', 'concepts', ref + '.jpg'), 'rb').read()
-        prompt, mime = STYLE + f'Reference design: {which} in the attached concept sheet. ' + extra, 'image/jpeg'
+        if ref.startswith('raw:'):
+            img, mime = open(os.path.join(RAW, ref[4:] + '.png'), 'rb').read(), 'image/png'
+            prompt = STYLE.replace('based on the reference design', 'in the style of the attached ship') + 'The attached ship is a STYLE reference only (materials, render quality, colours, the same navy). ' + extra
+        else:
+            img = open(os.path.join(ROOT, 'shots', 'concepts', ref + '.jpg'), 'rb').read()
+            prompt, mime = STYLE + f'Reference design: {which} in the attached concept sheet. ' + extra, 'image/jpeg'
     body = {
         'contents': [{'parts': ([{'inline_data': {'mime_type': mime, 'data': base64.b64encode(img).decode()}}] if img else [])
                       + [{'text': prompt}]}],
@@ -186,6 +201,16 @@ RING_HOLE = 0.31  # rings: blank everything inside this fraction of the frame (t
 
 def process(name: str) -> str:
     from PIL import Image
+    if name.startswith('fx-'):
+        # effects stay on black (drawn additively); just size them
+        src = Image.open(os.path.join(RAW, name + '.png')).convert('RGB')
+        ow = PLANETS[name][1]
+        m = round(min(src.size) * 0.03)  # Gemini framed it with a thin grey border: cut it off (it would add up)
+        src = src.crop((m, m, src.width - m, src.height - m))
+        out = src.resize((ow, round(src.height * ow / src.width)), Image.LANCZOS)
+        path = os.path.join(OUT, name + '.webp')
+        out.save(path, 'WEBP', quality=80, method=6)
+        return f'{name}: {out.width}x{out.height} {os.path.getsize(path) // 1024} KB'
     if name.startswith('rings-'):
         # rings stay on black (drawn additively); blank the middle, soft edge
         from PIL import ImageDraw, ImageFilter

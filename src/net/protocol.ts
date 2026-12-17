@@ -7,10 +7,17 @@ import type { Command, Loadout, SimEvent } from '../sim/types';
 
 export type Msg =
   /** player -> server on connecting: its build (they must match), loadout, and the code of the game to join
-   *  (none: open a new game) */
-  | { t: 'hello'; build: string; loadout: Loadout; code?: string }
+   *  (none: open a new game, of co-op `mission` if given, else the endless dogfight) */
+  | { t: 'hello'; build: string; loadout: Loadout; code?: string; mission?: string }
   /** server -> player who opened a game: its code, to give the others */
   | { t: 'room'; code: string }
+  /**
+   * server -> everyone in a room that hasn't launched yet, whenever someone comes or goes: the callsigns in joining
+   * order (the first is the host, who launches), which one is you, the game's code and its mission (none: endless)
+   */
+  | { t: 'lobby'; code: string; names: string[]; you: number; mission?: string }
+  /** host -> server: launch the game with whoever is in the room */
+  | { t: 'launch' }
   /** server -> player: a game started (or you joined one); you fly the pilot with this callsign */
   | { t: 'welcome'; name: string }
   /** server -> player: can't join (different build, no such game, full) */
@@ -75,6 +82,8 @@ const code = (i: number) => String.fromCharCode(65 + (i % 26)) + (i >= 26 ? Stri
 const SHORT = new Map<string, string>(), LONG = new Map<string, string>();
 KEYS.forEach((k, i) => { if (!SHORT.has(k)) { SHORT.set(k, code(i)); LONG.set(code(i), k); } });
 const ID = SHORT.get('id')!;
+/** Asteroids have no id; each has its own shape seed (unique, see hitRock), which keys them instead. */
+const SEED = SHORT.get('seed')!;
 
 /** Cooldowns run on below zero for ever; once done (<= 0) they're all the same to a guest: sent as 0. */
 const CLOCKS = new Set(['cd', 'mcd', 'cmcd', 'dcd']);
@@ -110,10 +119,16 @@ export const unpackEvents = (s: string): SimEvent[] => grow(JSON.parse(s)) as Si
 // ------------------------------------------------------------------ changes only
 // A diff turns `a` into `b`. A plain value (or array) replaces. An object patch is { "~": {key: diff}, "-": [gone] }.
 // Arrays of objects with an id (ships, subsystems, pilots) patch by id: { "#": [ids in order], "~": {id: diff} },
-// where an id new to the array carries the whole object.
+// where an id new to the array carries the whole object. Asteroids key by their seed instead ("k": the key's code).
+// So one rock chipped or broken doesn't resend the whole field.
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const SAME = Symbol('same');
-const keyed = (v: unknown): v is Record<string, unknown>[] => Array.isArray(v) && v.length > 0 && v.every((x) => isObj(x) && typeof x[ID] === 'number');
+/** The field an array of objects is keyed by (id, or a rock's seed), or undefined for a plain array. */
+function keyOf(v: unknown): string | undefined {
+  if (!Array.isArray(v) || !v.length || !v.every(isObj)) return undefined;
+  for (const k of [ID, SEED]) if (v.every((x) => typeof (x as Record<string, unknown>)[k] === 'number')) return k;
+  return undefined;
+}
 
 function d(a: unknown, b: unknown): unknown {
   if (a === b) return SAME;
@@ -128,15 +143,19 @@ function d(a: unknown, b: unknown): unknown {
     return p;
   }
   if (Array.isArray(a) && Array.isArray(b)) {
-    if (keyed(b) && keyed(a)) {
-      const old = new Map(a.map((x) => [x[ID] as number, x]));
-      const ids = b.map((x) => x[ID] as number), ch: Record<string, unknown> = {};
-      let any = ids.length !== a.length || ids.some((id, i) => a[i][ID] !== id);
-      for (const x of b) {
-        const o = old.get(x[ID] as number), y = o ? d(o, x) : x;
-        if (y !== SAME) { ch[String(x[ID])] = y; any = true; }
+    const K = keyOf(b);
+    if (K && keyOf(a) === K) {
+      const A = a as Record<string, unknown>[], B = b as Record<string, unknown>[];
+      const old = new Map(A.map((x) => [x[K] as number, x]));
+      const ids = B.map((x) => x[K] as number), ch: Record<string, unknown> = {};
+      const moved = ids.length !== A.length || ids.some((id, i) => A[i][K] !== id);
+      let any = moved;
+      for (const x of B) {
+        const o = old.get(x[K] as number), y = o ? d(o, x) : x;
+        if (y !== SAME) { ch[String(x[K])] = y; any = true; }
       }
-      return any ? { '#': ids, '~': ch } : SAME;
+      // "#": the new order, or 0 when it's the same as before (a big asteroid field's order is long)
+      return any ? { '#': moved ? ids : 0, '~': ch, ...(K !== ID ? { k: K } : {}) } : SAME;
     }
     if (a.length === b.length && a.every((x, i) => d(x, b[i]) === SAME)) return SAME;
     return b;
@@ -149,10 +168,11 @@ export const diff = (a: unknown, b: unknown): unknown => { const x = d(a, b); re
 /** Apply a diff to `a` (not changed) and return the result. */
 export function patch(a: unknown, p: unknown): unknown {
   if (!isObj(p)) return p; // plain value or array: replaces
-  if ('#' in p && Array.isArray(p['#'])) {
-    const old = new Map((Array.isArray(a) ? a : []).filter(isObj).map((x) => [x[ID] as number, x]));
+  if ('#' in p && (Array.isArray(p['#']) || p['#'] === 0)) {
+    const K = typeof p.k === 'string' ? p.k : ID;
+    const prev = (Array.isArray(a) ? a : []).filter(isObj), old = new Map(prev.map((x) => [x[K] as number, x]));
     const ch = p['~'] as Record<string, unknown>;
-    return (p['#'] as number[]).map((id) => (String(id) in ch ? patch(old.get(id), ch[String(id)]) : old.get(id)));
+    return (Array.isArray(p['#']) ? (p['#'] as number[]) : prev.map((x) => x[K] as number)).map((id) => (String(id) in ch ? patch(old.get(id), ch[String(id)]) : old.get(id)));
   }
   if (!('~' in p)) return p; // a whole object (only inside keyed arrays and as replacements)
   const out: Record<string, unknown> = isObj(a) ? { ...a } : {};

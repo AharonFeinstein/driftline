@@ -23,9 +23,10 @@ function server() {
     const l = loopback();
     links.push(l);
     lobby.accept(l.a);
-    const st: { code?: string; name?: string; refused?: string; closed: boolean } = { closed: false };
+    const st: { code?: string; name?: string; refused?: string; closed: boolean; lobby?: { names: string[]; you: number; mission?: string } } = { closed: false };
     const net = new GuestNet(l.b, build, loadout, {
       room: (c) => { st.code = c; },
+      lobby: (names, you, mission) => { st.lobby = { names, you, mission }; },
       welcome: (n) => { st.name = n; },
       refuse: (why) => { st.refused = why; },
       closed: () => { st.closed = true; },
@@ -54,16 +55,25 @@ function pair() {
   const s = server();
   const a = s.player();
   const b = s.player(a.st.code, ION);
+  a.net.launch();
+  s.flush();
   return { ...s, a, b, two: (ca: Command = {}, cb: Command = {}) => s.both([ca, cb], [a, b]) };
 }
 
 describe('co-op game server', () => {
-  it('opens a room with a code; the game starts when a second pilot joins with it', () => {
+  it('opens a room with a code; everyone in it sees who\'s there; the host launches', () => {
     const s = server();
     const a = s.player();
     expect(cleanCode(a.st.code!)).toBe(a.st.code);
-    expect(s.room().game).toBeUndefined();
+    expect(a.st.lobby).toEqual({ names: ['Kestrel'], you: 0 });
     const b = s.player(a.st.code, ION);
+    expect(a.st.lobby).toEqual({ names: ['Kestrel', 'Wren'], you: 0 });
+    expect(b.st.lobby).toEqual({ names: ['Kestrel', 'Wren'], you: 1 });
+    b.net.launch(); // only the host can
+    s.flush();
+    expect(s.room().game).toBeUndefined();
+    a.net.launch();
+    s.flush();
     expect(a.st.name).toBe('Kestrel');
     expect(b.st.name).toBe('Wren');
     expect(ship(s.game(), 'Wren').gun).toBe('ion');
@@ -86,7 +96,7 @@ describe('co-op game server', () => {
     expect(s.player(undefined, DEFAULT_LOADOUT, 'old').st.refused).toContain('Reload');
     expect(s.player('ZZZZZ').st.refused).toContain('ZZZZZ');
     const a = s.player();
-    for (let i = 1; i < COOP.maxPilots; i++) expect(s.player(a.st.code).st.name).toBe(COOP_NAMES[i]);
+    for (let i = 1; i < COOP.maxPilots; i++) expect(s.player(a.st.code).st.lobby?.you).toBe(i);
     expect(s.player(a.st.code).st.refused).toContain('full');
   });
 
@@ -94,6 +104,8 @@ describe('co-op game server', () => {
     const s = server();
     const a = s.player();
     for (let i = 1; i < 4; i++) s.player(a.st.code);
+    a.net.launch();
+    s.flush();
     const g = s.game();
     expect(g.players!.map((p) => p.name)).toEqual(COOP_NAMES.slice(0, 4));
     const foes = (n: number) => {
@@ -116,10 +128,35 @@ describe('co-op game server', () => {
     expect(lobby.rooms.size).toBe(0);
   });
 
+  it('the host can launch alone; later pilots fly straight into the game', () => {
+    const s = server();
+    const a = s.player();
+    a.net.launch();
+    s.flush();
+    expect(s.game().players!.map((p) => p.name)).toEqual(['Kestrel']);
+    const b = s.player(a.st.code);
+    expect(b.st.name).toBe('Wren');
+    expect(b.st.lobby).toBeUndefined();
+  });
+
+  it('if the host leaves before launch, the next in line hosts', () => {
+    const s = server();
+    const a = s.player(), b = s.player(a.st.code), c = s.player(a.st.code);
+    a.link.a.close();
+    s.flush();
+    expect(b.st.lobby).toEqual({ names: ['Kestrel', 'Wren'], you: 0 });
+    expect(c.st.lobby?.you).toBe(1);
+    b.net.launch();
+    s.flush();
+    expect([b.st.name, c.st.name]).toEqual(['Kestrel', 'Wren']);
+  });
+
   it('a late pilot takes the first free callsign', () => {
     const s = server();
     const a = s.player();
     const b = s.player(a.st.code);
+    a.net.launch();
+    s.flush();
     a.link.a.close();
     expect(b.st.name).toBe('Wren');
     const c = s.player(a.st.code);

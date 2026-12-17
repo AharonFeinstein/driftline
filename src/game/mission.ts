@@ -3,7 +3,10 @@
 // Mission *state* lives in Game.mission (JSON); the definition is looked up by id.
 import { rnd } from '../sim/math';
 import { subAlive } from '../sim/targets';
-import type { ShipKind, SubKind, Team, WingOrder, World } from '../sim/types';
+import type { ShipKind, SimEvent, SubKind, Team, WingOrder, World } from '../sim/types';
+import { jumpIn } from '../sim/jump';
+import { freshSeed } from '../sim/capital';
+import { convoyLead } from '../ai/pilot';
 import { ROCK } from '../sim/tuning';
 import { makeAce, maxHull, spawnShip } from '../sim/world';
 
@@ -33,6 +36,14 @@ export interface SpawnSpec {
   ace?: boolean;
   /** scale this ship's hull (e.g. a sturdier survey ship) */
   hullMult?: number;
+  /** convoy V formation slot (m behind, m beside the lead): see Ship.vee */
+  vee?: [number, number];
+  /** escort fighter guarding this group (Ship.escort) */
+  escort?: string;
+  /** arrives by jumping in (a rift opens, then it races in) */
+  jump?: boolean;
+  /** only spawned with at least this many human pilots (co-op waves grow with the team) */
+  minPilots?: number;
 }
 
 /** Things the player does that a tutorial can wait for (counted per mission, see `did`). */
@@ -64,11 +75,29 @@ export type Cond =
   /** an outcome carried over from an earlier mission (see the `story` action) */
   | { t: 'story'; key: string; is: string }
   /** a named ship is below this fraction of its hull */
-  | { t: 'hullBelow'; name: string; frac: number };
+  | { t: 'hullBelow'; name: string; frac: number }
+  /** a V-formation group's lead has passed this many waypoints of its route */
+  | { t: 'wp'; group: string; atLeast: number }
+  /** fewer than `than` ships of the group are left in space (a wave is as good as beaten) */
+  | { t: 'fewer'; group: string; than: number }
+  /** any ship of team `team` (default the enemy, 1), or of group `of`, is within r of the group's lead */
+  | { t: 'hostileNear'; group: string; r: number; team?: number; of?: string };
 
 export type Action =
   | { t: 'say'; who: string; text: string; delay?: number }
-  | { t: 'spawn'; group: string }
+  /**
+   * Spawn a group. `rel`: place it relative to the lead ship of this group (or a ship of this name): the specs'
+   * x is metres ahead of it, y metres to its left (+) / right, a is the heading relative to its own.
+   */
+  | { t: 'spawn'; group: string; rel?: string }
+  /** set the cruising speed of a group's ships on their route (0: all stop, hold position) */
+  | { t: 'speed'; group: string; speed: number }
+  /** replacements: every AI fighter of the start group that's been lost launches again from this carrier's runway */
+  | { t: 'relaunch'; from: string }
+  /** every ship of the group jumps out (each counts as arrived) */
+  | { t: 'jumpOut'; group: string }
+  /** a big HUD warning, with the count and distance of `group`'s ships from `from`'s lead (clear: no text) */
+  | { t: 'alert'; text?: string; group?: string; from?: string }
   | { t: 'objective'; id: string; state: ObjectiveState }
   | { t: 'win'; text: string }
   | { t: 'lose'; text: string }
@@ -110,10 +139,12 @@ export interface MissionDef {
   losePlayerSay?: { who: string; text: string };
   /** main-menu grouping and one-line description */
   menu: { group: 'Training' | 'Missions'; blurb: string };
+  /** also offered as a co-op mission (the host picks it); its player spec is where the pilots start */
+  coop?: boolean;
   /** training: the debrief shows step times and accuracy (for tuning) */
   training?: boolean;
   /** asteroid fields: `n` rocks of radius min..max scattered in a disc, kept clear of `clear` points */
-  rocks?: { x: number; y: number; r: number; n: number; min: number; max: number; clear?: [number, number, number][] }[];
+  rocks?: { x: number; y: number; r: number; n: number; min: number; max: number; clear?: [number, number, number][]; drift?: number }[];
   /** move the planet for this mission */
   planet?: { x: number; y: number };
   /**
@@ -140,6 +171,8 @@ export interface MissionState {
   count: Partial<Record<Act, number>>;
   base: Partial<Record<Act, number>>;
   nav?: { x: number; y: number; r: number; label: string };
+  /** a HUD warning (Action alert) */
+  alert?: { text: string; group?: string; from?: string };
   /** steps started: name and time */
   log: { name: string; t: number }[];
   /** tutorial: the control to point out now (see the `hint` action), and a short-lived one over it */
@@ -162,11 +195,25 @@ export function newMissionState(def: MissionDef): MissionState {
   };
 }
 
+export interface SpawnOpts {
+  /** human pilots in the game (specs with a higher `minPilots` are left out) */
+  pilots?: number;
+  /** place the specs in this frame (x ahead along a, y beside), see the `spawn` action's `rel` */
+  frame?: { x: number; y: number; a: number };
+  /** where jump events go */
+  ev?: SimEvent[];
+  /** leave out the player spec (co-op spawns its pilots itself) */
+  noPlayer?: boolean;
+}
+
 /** Spawn a group. Returns the player's ship id if the group contains the player. */
-export function spawnGroup(w: World, specs: SpawnSpec[]): number | undefined {
+export function spawnGroup(w: World, specs: SpawnSpec[], o: SpawnOpts = {}): number | undefined {
   let pid: number | undefined;
+  const F = o.frame, c = F ? Math.cos(F.a) : 1, n = F ? Math.sin(F.a) : 0;
   for (const p of specs) {
-    const s = spawnShip(w, p.kind, p.team, p.x, p.y, p.a, p.name);
+    if ((p.minPilots ?? 1) > (o.pilots ?? 1) || (p.player && o.noPlayer)) continue;
+    const x = F ? F.x + c * p.x - n * p.y : p.x, y = F ? F.y + n * p.x + c * p.y : p.y;
+    const s = spawnShip(w, p.kind, p.team, x, y, F ? F.a + p.a : p.a, p.name);
     s.ai = p.player ? false : p.ai ?? true;
     if (p.group) s.group = p.group;
     if (p.route) { s.route = p.route.map(([x, y]) => [x, y]); s.wp = 0; }
@@ -178,6 +225,9 @@ export function spawnGroup(w: World, specs: SpawnSpec[]): number | undefined {
     if (p.ace) makeAce(s);
     if (p.hullMult) { s.hm = p.hullMult; s.hull = maxHull(s); }
     if (p.player) { pid = s.id; s.assist = false; } // the player's one flight mode (AI pilots keep assist)
+    if (p.vee) s.vee = [p.vee[0], p.vee[1]];
+    if (p.escort) s.escort = p.escort;
+    if (p.jump) jumpIn(s, o.ev ?? []);
   }
   return pid;
 }
@@ -215,6 +265,12 @@ export function check(c: Cond, w: World, m: MissionState, pid = -1): boolean {
       const s = w.ships.find((x) => x.name === c.name);
       return !!s && s.hull < maxHull(s) * c.frac;
     }
+    case 'wp': return (convoyLead(w, c.group)?.wp ?? 0) >= c.atLeast;
+    case 'fewer': return w.ships.filter((s) => s.group === c.group && !s.dead).length < c.than;
+    case 'hostileNear': {
+      const L = convoyLead(w, c.group), team = c.team ?? 1;
+      return !!L && w.ships.some((s) => (c.of ? s.group === c.of : s.team === team) && !s.dead && (s.x - L.x) ** 2 + (s.y - L.y) ** 2 < c.r * c.r);
+    }
   }
 }
 
@@ -223,14 +279,14 @@ export function placeRocks(w: World, def: MissionDef): void {
   if (!def.rocks) return;
   const rocks = (w.rocks = w.rocks ?? []), fields = (w.rockFields = w.rockFields ?? []);
   for (const f of def.rocks) {
-    const fi = fields.length, da = rnd(w) * Math.PI * 2;
-    fields.push({ x: f.x, y: f.y, r: f.r, vx: Math.cos(da) * ROCK.drift, vy: Math.sin(da) * ROCK.drift });
+    const fi = fields.length, da = rnd(w) * Math.PI * 2, v = f.drift ?? ROCK.drift;
+    fields.push({ x: f.x, y: f.y, r: f.r, vx: Math.cos(da) * v, vy: Math.sin(da) * v });
     for (let tries = 0, made = 0; made < f.n && tries < f.n * 30; tries++) {
       const a = rnd(w) * Math.PI * 2, d = Math.sqrt(rnd(w)) * f.r, r = f.min + rnd(w) * (f.max - f.min);
       const x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;
       if (f.clear?.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr + r)) continue;
       if (rocks.some((o) => Math.hypot(x - o.x, y - o.y) < o.r + r + 60)) continue;
-      rocks.push({ x: Math.round(x), y: Math.round(y), r: Math.round(r), seed: Math.floor(rnd(w) * 1e6), f: fi });
+      rocks.push({ x: Math.round(x), y: Math.round(y), r: Math.round(r), seed: freshSeed(w, Math.floor(rnd(w) * 1e6)), f: fi });
       made++;
     }
   }

@@ -64,6 +64,7 @@ src/sim/          THE SIMULATION. Pure TypeScript, no DOM. Must stay runnable in
   step.ts         step(world, cmds, dt) -> SimEvent[]: weapons, locks, missiles, flares, orders, damage
   capital.ts      subsystems, hit routing (shield gen), turrets, beam, hull/rock bumps, repair bay
   pods.ts         co-op escape pods: scoop, tow, deliver to the carrier
+  jump.ts         ships jumping in (rift, race in, can't be hurt) and out (-> 'arrive')
   targets.ts      targetOf(id) -> ship OR subsystem with world position; isCapital, hullValue
   world.ts        createWorld, spawnShip, makeAce, maxHull, byId, nearestHostile
   math.ts         cl, wrapA, seeded rnd (in world.seed), dist, lead
@@ -76,7 +77,8 @@ src/game/         GAME RULES over the sim (also DOM-free, deterministic)
   campaign.ts     Game state, newGame, tickGame(), modes (mission/skirmish), waves, scoring, applyRules
   chatter.ts      radio lines any mission can say (voiced) + deterministic pick/chance for them
   mission.ts      MissionDef: spawn groups, objectives, triggers (condition -> actions), check()
-  missions/       mission data (training.ts, oreLane.ts, lifeline.ts, listeningPost.ts); index.ts = menu order
+  missions/       mission data (training.ts, oreLane.ts, lifeline.ts, listeningPost.ts, breakwater.ts: co-op
+                  convoy escort, `coop: true` = the co-op host can pick it); index.ts = menu order
   story.ts        intro panels
 src/input/        devices.ts (keyboard, mouse, touch, DualSense), command.ts (devices -> Command),
                   assist.ts (phone assists: auto-target, one-tap missile, auto-flares)
@@ -113,7 +115,8 @@ scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (scree
   `~/kokoro-tts/.venv/bin/python scripts/voice.py` (owner's machine). New speaker -> `VOICES` in voiceKey.ts.
 - **Saved data**: only through `src/app/save.ts`.
 - **Screenshot hooks**: add to `src/app/shotHook.ts` and a flag in `scripts/shot.mjs`. Mission ids:
-  `tut-flight`, `tut-guns`, `tut-capital`, `ore-lane`, `lifeline`, `listening-post`.
+  `tut-flight`, `tut-guns`, `tut-capital`, `ore-lane`, `lifeline`, `listening-post`, `breakwater`
+  (`--group fleet,w7` spawns Breakwater groups around the convoy).
 
 ## Architecture rules (they keep multiplayer cheap)
 

@@ -16,6 +16,8 @@ export const VOICES: Record<string, { voice: string; speed?: number; plain?: boo
   'Hauler Oriel': { voice: 'bf_isabella' },
   Warning: { voice: 'af_nova', speed: 1.12 },
   Vesk: { voice: 'bm_fable', speed: 0.95 },
+  // Breakwater: the captain of the Compact carrier Resolute
+  Resolute: { voice: 'am_onyx', speed: 0.95 },
 };
 export const VOICED = new Set(Object.keys(VOICES));
 

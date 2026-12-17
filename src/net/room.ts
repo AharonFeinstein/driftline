@@ -1,10 +1,11 @@
 // The game server's rooms (DOM-free: the server (server/main.ts) and tests drive it over Links).
 // A player says hello: with no code it opens a room (and gets the code to share), with a code it joins that room.
-// A room's game starts when its second pilot arrives; later pilots launch into it from the carrier, up to
-// COOP.maxPilots. The server steps every room's game at 60 Hz: each pilot's numbered commands (one per step;
+// Until the host (the room's first seat) launches, everyone in it sees who's there (the lobby); then the game
+// starts with them, and later pilots launch into it from the carrier, up to COOP.maxPilots. The server steps every room's game at 60 Hz: each pilot's numbered commands (one per step;
 // each packet repeats the last few, so losses don't matter) in, snapshots out (as changes from one the player
 // confirmed, on the lane that may drop) plus the events (reliable). Anyone can relaunch an ended game.
-import { dropPilot, type Game, joinPilot, newCoop, tickGame } from '../game/campaign';
+import { COOP_NAMES, dropPilot, type Game, joinPilot, newCoop, tickGame } from '../game/campaign';
+import { MISSIONS } from '../game/missions';
 import { STEP } from '../sim/step';
 import { COOP } from '../sim/tuning';
 import type { Command, Loadout, SimEvent } from '../sim/types';
@@ -35,7 +36,7 @@ export class Seat {
   /** snapshots held back because the link was still busy (stats) */
   skipped = 0;
 
-  constructor(readonly link: Link, readonly loadout: Loadout, onAgain: () => void) {
+  constructor(readonly link: Link, readonly loadout: Loadout, onAgain: () => void, onLaunch: () => void = () => {}) {
     link.onMsg((m: Msg) => {
       if (m.t === 'cmd') {
         const first = m.s - m.c.length + 1;
@@ -43,6 +44,7 @@ export class Seat {
         if (m.ack > this.guestAck && this.hist.has(m.ack)) this.guestAck = m.ack;
       } else if (m.t === 'ping') sendFast(link, { t: 'pong', at: m.at });
       else if (m.t === 'again') onAgain();
+      else if (m.t === 'launch') onLaunch();
     });
   }
 
@@ -99,11 +101,12 @@ export class Room {
   seats: Seat[] = [];
   game?: Game;
 
-  constructor(readonly code: string, private seed: () => number) {}
+  /** `mission`: a co-op mission id (MissionDef.coop), or none for the endless dogfight */
+  constructor(readonly code: string, private seed: () => number, readonly mission?: string) {}
 
   add(seat: Seat): void {
     this.seats.push(seat);
-    if (!this.game) { if (this.seats.length >= 2) this.start(); return; }
+    if (!this.game) { this.lobby(); return; }
     if (this.game.over) return; // they fly in the next game
     joinPilot(this.game, seat.loadout);
     seat.welcome(this.game.players![this.game.players!.length - 1].name);
@@ -112,14 +115,24 @@ export class Room {
   remove(seat: Seat): void {
     this.seats = this.seats.filter((s) => s !== seat);
     const g = this.game;
-    if (!g || !seat.name) return;
+    if (!g) { this.lobby(); return; } // the next in line becomes host
+    if (!seat.name) return;
     const i = g.players!.findIndex((p) => p.name === seat.name);
     if (i >= 0 && g.players!.length > 1) dropPilot(g, i);
   }
 
+  /** Not launched yet: tell everyone here who's in (callsigns in joining order; the first is the host). */
+  private lobby(): void {
+    const names = this.seats.map((_, i) => COOP_NAMES[i]);
+    this.seats.forEach((s, you) => s.link.send({ t: 'lobby', code: this.code, names, you, ...(this.mission ? { mission: this.mission } : {}) }));
+  }
+
+  /** The host launches: the game starts with everyone in the room (alone is fine: the AI wing flies with you). */
+  launch(seat: Seat): void { if (!this.game && this.seats[0] === seat) this.start(); }
+
   /** A new game for everyone here. */
   start(): void {
-    const g = (this.game = newCoop(this.seed(), this.seats.map((s) => s.loadout)));
+    const g = (this.game = newCoop(this.seed(), this.seats.map((s) => s.loadout), this.mission));
     this.seats.forEach((s, i) => s.welcome(g.players![i].name));
   }
 
@@ -157,12 +170,12 @@ export class Lobby {
       } else {
         let code = newCode(this.rand);
         while (this.rooms.has(code)) code = newCode(this.rand);
-        room = new Room(code, this.seed);
+        room = new Room(code, this.seed, m.mission && MISSIONS[m.mission]?.coop ? m.mission : undefined);
         this.rooms.set(code, room);
         link.send({ t: 'room', code });
       }
       const r = room;
-      seat = new Seat(link, m.loadout, () => r.again());
+      const s = (seat = new Seat(link, m.loadout, () => r.again(), () => r.launch(s)));
       r.add(seat);
     });
     link.onClose(() => {

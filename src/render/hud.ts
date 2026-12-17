@@ -2,7 +2,7 @@
 import type { Game } from '../game/campaign';
 import { missionDef } from '../game/campaign';
 import { CONTROL } from '../game/chatter';
-import { isCapital, targetOf, type Target } from '../sim/targets';
+import { isCapital, isHauler, targetOf, type Target } from '../sim/targets';
 import { cl, dist, lead, TAU } from '../sim/math';
 import { BEAM, DODGE, SHIPS } from '../sim/tuning';
 import { maxHull } from '../sim/world';
@@ -12,6 +12,7 @@ import { bar, C, panel, txt, wrapText } from './draw';
 import { deviceOf, prompt, type Device } from '../ui/prompts';
 import { toScreen, type View } from './view';
 import { gunSpec, lockTime } from '../sim/step';
+import { convoyLead } from '../ai/pilot';
 
 const COMMS_SECONDS = 14;
 const TOUCH_PAD_H = 150;
@@ -58,7 +59,8 @@ function coopNav(g: Game, p: Ship): { x: number; y: number; r: number; label: st
 }
 
 function drawNav(v: View, g: Game, p: Ship): void {
-  const n = g.mission?.nav ?? coopNav(g, p);
+  // co-op rescues (towing, a pod to pick up) come before the mission's own nav point
+  const n = coopNav(g, p) ?? g.mission?.nav;
   if (!n) return;
   const ctx = v.ctx, [sx, sy] = toScreen(v, n.x, n.y), m = 46, d = Math.hypot(n.x - p.x, n.y - p.y);
   const dist = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
@@ -153,6 +155,7 @@ export function beamThreat(g: Game, p: Ship): 0 | 1 | 2 {
 
 export function drawHUD(v: View, g: Game, p: Ship, inputMode: string): void {
   const dev = deviceOf(inputMode, v.touch);
+  drawAlert(v, g);
   if (v.touch) { drawCompact(v, g, p, dev); return; }
   // short landscape phones: draw the HUD smaller so it doesn't cover the fight
   const sc = v.H < 520 ? 0.72 : 1;
@@ -275,8 +278,8 @@ function drawRadar(ctx: CanvasRenderingContext2D, g: Game, p: Ship, rx: number, 
   }
   for (const s of w.ships) {
     if (s.id === g.pid) continue;
-    const [x, y] = rp(s.x, s.y), big = isCapital(s), hs = big ? (s.kind === 'freighter' ? 3 : 5) : 2;
-    ctx.fillStyle = s.team ? C.ho : s.kind === 'freighter' ? '#ffd27a' : C.fr;
+    const [x, y] = rp(s.x, s.y), big = isCapital(s), hs = big ? (isHauler(s) ? 3 : 5) : 2;
+    ctx.fillStyle = s.team ? C.ho : isHauler(s) ? '#ffd27a' : C.fr;
     ctx.fillRect(x - hs, y - hs * (big ? 0.6 : 1), hs * 2, hs * 2 * (big ? 0.6 : 1));
     if (s.id === p.tgt || s.subs?.some((x) => x.id === p.tgt)) { ctx.strokeStyle = C.ink; ctx.strokeRect(x - hs - 2, y - hs - 2, hs * 2 + 4, hs * 2 + 4); }
   }
@@ -394,13 +397,30 @@ function drawWarnings(ctx: CanvasRenderingContext2D, g: Game, p: Ship, W: number
   if (g.waveT > 0) txt(ctx, `${g.wave ? 'Next' : 'First'} wave in ${Math.ceil(g.waveT)}`, W / 2, y + 2 * (size + 8), C.ink, size, 'center');
 }
 
+/**
+ * A mission alert (Action alert): big blinking red text near the top, with how many of the group there are and how
+ * far the nearest is from the convoy, so you can watch them close in.
+ */
+function drawAlert(v: View, g: Game): void {
+  const a = g.mission?.alert;
+  if (!a) return;
+  const w = g.world, ctx = v.ctx, ships = a.group ? w.ships.filter((s) => s.group === a.group && !s.dead) : [];
+  const from = a.from ? convoyLead(w, a.from) : undefined;
+  let d = Infinity;
+  if (from) for (const s of ships) d = Math.min(d, Math.hypot(s.x - from.x, s.y - from.y));
+  const blink = 0.6 + 0.4 * Math.sin(performance.now() / 150), y = v.touch ? 58 : 84, size = v.touch ? 17 : 22;
+  txt(ctx, a.text.toUpperCase(), v.W / 2, y, `rgba(255,86,70,${blink})`, size, 'center');
+  if (ships.length) txt(ctx, `${ships.length} contacts${d < Infinity ? ` · ${(d / 1000).toFixed(1)} km` : ''}`, v.W / 2, y + size + 6, '#ffb0a0', size - 5, 'center');
+}
+
 /** Where the convoy is heading, if any ship is on a route. */
 export function jumpGate(g: Game): [number, number] | undefined {
-  const s = g.world.ships.find((x) => x.route && x.group);
+  // a convoy in V formation goes to a rendezvous, not a gate
+  const s = g.world.ships.find((x) => x.route && x.group && !x.vee);
   return s ? s.route![s.route!.length - 1] : undefined;
 }
 
-const PART_STATE: Record<string, string> = { turret: 'Turret', engine: 'Engines', beam: 'Beam', shieldgen: 'Shield gen', mast: 'Sensor mast' };
+const PART_STATE: Record<string, string> = { turret: 'Turret', engine: 'Engines', beam: 'Beam', shieldgen: 'Shield gen', mast: 'Sensor mast', flak: 'Flak' };
 
 function drawTargetPanel(ctx: CanvasRenderingContext2D, p: Ship, t: Target, tx: number, ty: number, tw: number): void {
   const s = t.ship, k = SHIPS[s.kind], col = t.team ? C.ho : C.fr;

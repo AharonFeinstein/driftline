@@ -11,6 +11,9 @@ import type { Fx } from '../render/fx';
 import type { View } from '../render/view';
 import { ageScars } from '../render/scene';
 import type { Sound } from '../audio/sound';
+import { MISSIONS } from '../game/missions';
+import { spawnGroup } from '../game/mission';
+import { convoyLead } from '../ai/pilot';
 
 /** What the hook needs from main.ts (which owns the game loop state). */
 export interface ShotHost {
@@ -58,6 +61,13 @@ export function installShotHook(h: ShotHost): void {
     /** hold the camera zoom (whole-planet shots) */
     zoom(z: number) { h.view.cam.fixZ = z; },
     skirmish() { h.setGame(newGame('skirmish', 42)); },
+    /** spawn mission groups now, placed relative to the convoy lead like the mission's spawn actions (Breakwater) */
+    group(names: string[]) {
+      const g = h.game(), def = g.mission ? MISSIONS[g.mission.id] : undefined, L = convoyLead(g.world, 'convoy'), ev: SimEvent[] = [];
+      if (!def) return;
+      for (const n of names) spawnGroup(g.world, def.groups[n] ?? [], { ev, pilots: g.players?.length ?? 1, frame: L ? { x: L.x, y: L.y, a: L.a } : undefined });
+      fxStep(ev);
+    },
     /**
      * co-op (no network): 'start'; 'pod' (Wren shot down, seen from the pod); 'scoop' (seen from Kestrel);
      * 'tow' (Kestrel towing Wren's pod)

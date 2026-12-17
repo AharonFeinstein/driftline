@@ -3,11 +3,11 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-17 (skirmish/co-op open with 5 s of calm; server deployed by CI)_
+_Last updated: 2026-12-17 (Breakwater: convoy escort mission, co-op or solo; fleet jump-in)_
 
 ## Where the game is
 
-Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening Post) / Skirmish / Co-op, plus a
+Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening Post, Breakwater) / Skirmish / Co-op (host picks Endless or Breakwater), plus a
 narrated intro played as live engine scenes. Published as an installable web app on GitHub Pages. The claude.ai artifact
 (slug `a418fb71-...`) is no longer updated (owner, 2026-12-16); the post-push republish hook is removed.
 
@@ -31,14 +31,21 @@ narrated intro played as live engine scenes. Published as an installable web app
   under fire (under 30 m = harmless dust); the path line turns red before a hard hit.
 - **Enemies**: raider, bomber, interceptor (dodges), lancer gunship, ace Vesk (flees at 30%).
 - **Missions**: data in `src/game/missions/`; story outcomes carry between missions (`driftline-story`).
+- **Breakwater** (`missions/breakwater.ts`, co-op or solo): escort 5 Wayfarer transports (turret, shield gen, engines)
+  flying a V (`Ship.vee`; a lead lost or crippled hands over) ~23 km: open space (3 waves), a still asteroid field
+  with a clear lane (2), open space (2). 15 allied fighters (Lark, Vane, Rook 1-5, Talon 1-6 escorting) relaunch from
+  Halcyon after each cleared wave. Waves come 20 s after the last is beaten; the convoy holds at the field edges if
+  needed. Wave 7 is a huge alert ("contacts inbound"); as it arrives three Bastion battle carriers (Resolute,
+  Meridian, Steadfast: flak, turrets, beam) jump in through rifts (`sim/jump.ts`), then everyone jumps out. Win if
+  any transport arrives. Difficulty untuned on purpose (owner tests it).
 - **Ship art**: generated sprites (`src/render/sprites/*.webp`, `scripts/sprites.py`: Gemini from concept sheets
   in `shots/concepts/`, magenta keyed); 2 Kite and 3 hauler variants by ship id; painter is the fallback.
   Subsystems too (`part-*.webp`). Capitals/haulers have Gemini damaged hulls (`*-dmg.webp`) shown through
   wounds and breaches and used for break-up slabs; fighters' damage, glow and fire stay code. Heron fires from
   its two wing-root barrels (`GUN_PORTS`). Asteroids and Thessaly (storm giant; rings drawn in perspective, passing behind and in front) are generated too.
 - **Co-op (POC)**: our game server runs every co-op game (DigitalOcean Frankfurt, see CLAUDE.md; `server/`,
-  `src/net/room.ts`). Host opens a game there and gets a 5-char code + QR of a `?join=CODE` link; up to 4 pilots
-  join with it (Kestrel, Wren, Merlin, Shrike; waves +50% per extra pilot). Anyone may leave (their ship joins the
+  `src/net/room.ts`). Host picks Endless or Breakwater, gets a 5-char code + QR of a `?join=CODE` link; up to 4 pilots
+  join with it into a lobby (everyone sees who's in; the host presses Launch, alone is fine; later pilots drop in) (Kestrel, Wren, Merlin, Shrike; waves +50% per extra pilot). Anyone may leave (their ship joins the
   wing) or relaunch an ended game; a hidden tab no longer freezes anyone. Players connect by WebSocket (wss, IP
   certificate) plus a WebRTC data channel to the server for commands/snapshots (lossy, commands repeated);
   snapshots as changes (~2 KB, ~40 KB/s). Others drawn ~0.1 s in the past between real snapshots, own ship and
@@ -75,14 +82,15 @@ narrated intro played as live engine scenes. Published as an installable web app
 1. Owner feel notes on flight (turn rate, braking, cruise, camera) -> `tuning.ts` / `CAMERA`.
 2. Ore Lane fun/winnable? Then campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using
    the `approach`/`alarm` story keys.
-3. Co-op: owner tries it on phones with 3-4 players (feel, wave 1). Then: rejoin after a dropped connection,
-   co-op HUD polish, story missions in co-op.
+3. Co-op: owner plays Breakwater (difficulty, pacing, the jump-in) and Endless on phones with 3-4 players.
+   Then: rejoin after a dropped connection, more than 4 pilots, the other missions in co-op.
+
+4. On hold (owner): `dev` branch + second site and dev co-op server; plan in docs/HISTORY.md ("dev and main").
 
 ## Engineering backlog (from the 2026-12-16 review)
 
 - `render/hud.ts` (411 lines) and `render/scene.ts` (499) and `audio/sound.ts` (531) are the next big
   files; split by concern if a change gets awkward (e.g. hud: panels / radar / markers / compact).
-- Mission data files have 200-325 char lines; reflow when touching them.
 - Skirmish wave lines are not voiced.
 
 ## Known issues

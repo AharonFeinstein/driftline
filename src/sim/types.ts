@@ -2,7 +2,7 @@
 // the same world can run in the browser, in a Web Worker or on a Node server.
 
 export type Team = 0 | 1;
-export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber' | 'interceptor' | 'gunship' | 'destroyer' | 'carrier' | 'freighter' | 'station' | 'pod';
+export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber' | 'interceptor' | 'gunship' | 'destroyer' | 'carrier' | 'freighter' | 'station' | 'pod' | 'transport' | 'bastion';
 export type GunId = 'pulse' | 'flak' | 'rail' | 'ion';
 export type MslId = 'seeker' | 'swarm' | 'torpedo';
 export interface Loadout { gun: GunId; msl: MslId }
@@ -11,7 +11,7 @@ export interface Loadout { gun: GunId; msl: MslId }
  * form: on your wing; disable: go for a capital's engines; turrets: strip its guns.
  */
 export type WingOrder = 'auto' | 'attack' | 'form' | 'disable' | 'turrets';
-export type SubKind = 'engine' | 'turret' | 'beam' | 'shieldgen' | 'mast';
+export type SubKind = 'engine' | 'turret' | 'beam' | 'shieldgen' | 'mast' | 'flak';
 
 /** A part of a capital ship that can be targeted and destroyed on its own. */
 export interface Subsystem {
@@ -127,11 +127,22 @@ export interface Ship extends Body {
   /** over this friendly carrier's runway, and its velocity (retro braking matches it) */
   deck?: number;
   deckV?: [number, number];
+  /**
+   * Jumping in (> 0: seconds left; it races in along its heading and stops at `jt`) or out (`jout`: seconds since it
+   * started leaving; gone at JUMP.time). Untouchable and silent meanwhile.
+   */
+  jump?: number;
+  jt?: [number, number];
+  jout?: number;
+  /** a convoy in V formation: this ship's slot (m behind, m beside) in the leader's frame; the front-most live one leads */
+  vee?: [number, number];
+  /** escort fighter: guards this mission group (its lead ship is its leader) instead of the human pilot */
+  escort?: string;
 }
 
 export interface Shot extends Body {
-  /** b: gun bolt, m: missile, t: capital turret bolt */
-  k: 'b' | 'm' | 't';
+  /** b: gun bolt, m: missile, t: capital turret bolt, f: flak shell (bursts at the end of its fuse or near a fighter) */
+  k: 'b' | 'm' | 't' | 'f';
   /** how far it has flown over a capital hull (shots cross the deck a little before striking it) */
   pen?: number;
   team: Team;
@@ -239,4 +250,8 @@ export type SimEvent =
   | { t: 'arrive'; x: number; y: number; id: number; name: string; group?: string }
   | { t: 'bay'; id: number }
   /** an escape pod was scooped up (`by` tows it), or delivered onto a carrier's runway (`rescue`) */
-  | { t: 'scoop' | 'rescue'; x: number; y: number; id: number; by: number };
+  | { t: 'scoop' | 'rescue'; x: number; y: number; id: number; by: number }
+  /** a flak shell burst */
+  | { t: 'flak'; x: number; y: number }
+  /** a ship jumping: `open` the rift where it will arrive, `in` it has arrived, `out` it starts leaving */
+  | { t: 'jump'; phase: 'open' | 'in' | 'out'; x: number; y: number; a: number; id: number; kind: ShipKind; r: number };
