@@ -198,16 +198,20 @@ export const BAY = {
   ox: -Math.round(265 * CAPITAL_SCALE.carrier * 0.7), oy: 0,
   hull: 20, shield: 40, rearmEvery: 2,
 };
+/** Lag compensation: the most a network pilot's bolts may rewind their targets (s). Fighters only. */
+export const LAG_COMP = { max: 0.3 };
 /**
  * Co-op escape pods. A player (not an AI) flying within `reach` m of a pod at under `maxRel` m/s relative
  * scoops it up; it trails `back` m behind on a tow line and is delivered when the tug lands on the carrier's
- * runway (BAY). `waveMult`: co-op waves are this much bigger. `launchAhead`: a relaunched fighter starts this
- * far up the runway from the touchdown spot.
+ * runway (BAY).
  */
-/** Lag compensation: the most a network pilot's bolts may rewind their targets (s). Fighters only. */
-export const LAG_COMP = { max: 0.3 };
 export const SCOOP = { reach: 40, maxRel: 160, back: 34 };
-export const COOP = { waveMult: 1.5, launchAhead: 120 };
+/**
+ * Co-op: `perPilot`: each pilot after the first makes the waves this much bigger (2 pilots x1.5, 4 x2.5).
+ * `maxPilots`: players in one game. `launchAhead`: a relaunched fighter starts this far up the runway from the
+ * touchdown spot. `spacing`: m between pilots side by side at the start.
+ */
+export const COOP = { perPilot: 0.5, maxPilots: 4, launchAhead: 120, spacing: 140 };
 /**
  * Hostile warships manoeuvre: close on their target to `range`, circle it (switching direction now and
  * then), swing the bow onto it while the beam charges and fires, and never stray more than `leash` from

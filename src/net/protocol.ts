@@ -1,16 +1,22 @@
-// Co-op messages between the host (runs the game) and a guest (sends its commands, draws snapshots).
-// Everything is plain JSON. A message link is anything that can carry these: WebRTC (peer.ts) or, in tests,
-// an in-memory loopback. Two lanes: `send` is reliable and ordered (joining, events); `sendFast` may drop or
-// reorder (commands, snapshots, pings), so nothing ever waits behind a lost packet.
+// Co-op messages between the game server (runs the game: room.ts, server/main.ts) and each player (sends its
+// commands, draws snapshots: session.ts). Everything is plain JSON. A message link is anything that can carry
+// these: a WebSocket plus a WebRTC data channel (client.ts, server/main.ts) or, in tests, an in-memory loopback.
+// Two lanes: `send` is reliable and ordered (joining, events); `sendFast` may drop or reorder (commands,
+// snapshots, pings), so nothing ever waits behind a lost packet.
 import type { Command, Loadout, SimEvent } from '../sim/types';
 
 export type Msg =
-  /** guest -> host on connecting: its build (they must match) and chosen loadout */
-  | { t: 'hello'; build: string; loadout: Loadout }
-  /** host -> guest: you fly players[slot] */
-  | { t: 'welcome'; slot: number }
-  /** host -> guest: can't join (different build, game full) */
+  /** player -> server on connecting: its build (they must match), loadout, and the code of the game to join
+   *  (none: open a new game) */
+  | { t: 'hello'; build: string; loadout: Loadout; code?: string }
+  /** server -> player who opened a game: its code, to give the others */
+  | { t: 'room'; code: string }
+  /** server -> player: a game started (or you joined one); you fly the pilot with this callsign */
+  | { t: 'welcome'; name: string }
+  /** server -> player: can't join (different build, no such game, full) */
   | { t: 'refuse'; why: string }
+  /** player -> server: fly again (after a game ends) */
+  | { t: 'again' }
   /**
    * guest -> host (fast): its newest commands, `c[i]` numbered `s - (c.length - 1) + i` (the last few again, so a
    * lost packet loses nothing); `ack`: newest snapshot it has decoded (the host's next diff starts from it)
@@ -39,6 +45,17 @@ export interface Link {
   route?(): string | undefined;
 }
 export const sendFast = (l: Link, m: Msg): void => (l.sendFast ? l.sendFast(m) : l.send(m));
+
+/** Game codes: 5 characters with no look-alikes (no 0/O, 1/I/L). */
+export const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+export const CODE_LEN = 5;
+export const newCode = (rand: () => number): string => Array.from({ length: CODE_LEN }, () => CODE_CHARS[Math.floor(rand() * CODE_CHARS.length)]).join('');
+/** What a player typed (or a scanned link with ?join=CODE) as a code, or undefined. */
+export function cleanCode(text: string): string | undefined {
+  const m = /[?&]join=([^&#]+)/.exec(text);
+  const c = (m ? decodeURIComponent(m[1]) : text).toUpperCase().replace(/[^0-9A-Z]/g, '');
+  return c.length === CODE_LEN && [...c].every((ch) => CODE_CHARS.includes(ch)) ? c : undefined;
+}
 
 /** Fields only the host's AI uses: left out of snapshots. */
 const DROP = new Set(['ev', 'evA', 'jit', 'orbit', 'orbitT', 'home', 'route', 'wp', 'routeSpeed', 'trail', 'trailDist', 'dside']);

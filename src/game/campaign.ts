@@ -55,7 +55,7 @@ export function say(g: Game, who: string, text: string, delay = 0): void {
 export function spawnWave(g: Game, n: number, base?: number, d0 = 1600): void {
   const w = g.world, ps = flying(g);
   const cx = ps.length ? ps.reduce((a, s) => a + s.x, 0) / ps.length : 0, cy = ps.length ? ps.reduce((a, s) => a + s.y, 0) / ps.length : 0;
-  const k = g.players ? COOP.waveMult : 1;
+  const k = g.players ? 1 + COOP.perPilot * (g.players.length - 1) : 1;
   const raiders = Math.min(Math.round((2 + n) * k), Math.round(7 * k)), bombers = n >= 3 ? Math.floor(((n - 1) / 2) * k) : 0;
   const b = base ?? rnd(w) * TAU;
   for (let i = 0; i < raiders + bombers; i++) {
@@ -123,14 +123,14 @@ export function newGame(mode: Mode = 'skirmish', seed?: number, missionId = 'ore
   return g;
 }
 
-/** Co-op callsigns, host first. */
-export const COOP_NAMES = ['Kestrel', 'Wren'];
+/** Co-op callsigns, in joining order (one per COOP.maxPilots). */
+export const COOP_NAMES = ['Kestrel', 'Wren', 'Merlin', 'Shrike'];
 const COOP_CARRIER = 'Halcyon';
 
 /**
- * Co-op endless dogfight: two players (plus Lark and Vane) launch from the carrier Halcyon into endless waves.
- * A downed pilot ejects; their wingmate scoops the pod up and lands it on Halcyon's runway to relaunch them.
- * Over when both pilots are in pods, or Halcyon is lost.
+ * Co-op endless dogfight: two to four players (plus Lark and Vane) launch from the carrier Halcyon into endless
+ * waves. A downed pilot ejects; a wingmate scoops the pod up and lands it on Halcyon's runway to relaunch them.
+ * Over when every pilot is in a pod, or Halcyon is lost.
  */
 export function newCoop(seed: number | undefined, loadouts: Loadout[]): Game {
   const world = createWorld(seed);
@@ -139,8 +139,9 @@ export function newCoop(seed: number | undefined, loadouts: Loadout[]): Game {
   spawnShip(world, 'carrier', 0, cx, cy, a, COOP_CARRIER);
   // the pilots start just off the carrier's bow, side by side; the AI wing behind them
   const at = (fwd: number, side: number): [number, number] => [cx + ca * fwd - sa * side, cy + sa * fwd + ca * side];
-  const players: Pilot[] = loadouts.slice(0, COOP_NAMES.length).map((l, i) => {
-    const [x, y] = at(1000, i ? 70 : -70);
+  const n = Math.min(loadouts.length, COOP.maxPilots);
+  const players: Pilot[] = loadouts.slice(0, n).map((l, i) => {
+    const [x, y] = at(1000, (i - (n - 1) / 2) * COOP.spacing);
     const s = spawnShip(world, 'fighter', 0, x, y, a, COOP_NAMES[i]);
     s.assist = false;
     s.ai = false;
@@ -186,7 +187,7 @@ function coopRules(g: Game, ev: SimEvent[]): void {
   g.pid = pls[0].id;
   if (!g.over && pls.every((p) => { const s = byId(w, p.id); return !s || isPod(s); })) {
     g.over = true;
-    g.endText = `Both pilots are in their pods. ${COOP_CARRIER} sends a recovery boat. The raiders reached wave ${g.wave}.`;
+    g.endText = `${pls.length > 2 ? 'Every pilot is in a pod' : pls.length === 2 ? 'Both pilots are in their pods' : 'You\'re in your pod'}. ${COOP_CARRIER} sends a recovery boat. The raiders reached wave ${g.wave}.`;
   }
 }
 
@@ -207,9 +208,10 @@ function launchPilot(g: Game, name: string, l: Loadout): Ship {
   return s;
 }
 
-/** Co-op: a guest joins a game already under way; they launch from the carrier. Returns their slot. */
+/** Co-op: a pilot joins a game already under way; they launch from the carrier. Returns their slot. */
 export function joinPilot(g: Game, l: Loadout): number {
-  const slot = g.players!.length, name = COOP_NAMES[slot] ?? `Pilot ${slot + 1}`;
+  const slot = g.players!.length, taken = new Set(g.players!.map((p) => p.name));
+  const name = COOP_NAMES.find((n) => !taken.has(n)) ?? `Pilot ${slot + 1}`;
   const s = launchPilot(g, name, l);
   g.players!.push({ name, id: s.id, loadout: l, downs: 0 });
   say(g, 'System', `${name} is launching from ${COOP_CARRIER}.`);
@@ -219,11 +221,12 @@ export function joinPilot(g: Game, l: Loadout): number {
 /** Co-op: a pilot left the game. Their fighter flies on as an AI wingman; their pod is picked up off-screen. */
 export function dropPilot(g: Game, i: number): void {
   const pl = g.players?.[i];
-  if (!pl || i === 0) return;
+  if (!pl || g.players!.length < 2) return;
   const s = byId(g.world, pl.id);
   if (s && isPod(s)) s.dead = true;
   else if (s) { s.ai = true; s.assist = true; s.mode = 'auto'; s.slot = 2; }
   g.players!.splice(i, 1);
+  g.pid = g.players![0].id;
   g.world.ships = g.world.ships.filter((o) => !o.dead);
   say(g, 'System', `${pl.name} has left. ${s && !isPod(s) ? 'Their ship flies on with the wing.' : ''}`.trim());
 }

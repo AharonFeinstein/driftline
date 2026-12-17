@@ -28,10 +28,9 @@ jobs:
       - run: npm ci
       - run: npm run verify
       - run: npm run build
-        env:
-          # co-op relay login (Metered TURN), kept out of the repo
-          DRIFTLINE_RELAY_USER: ${{ secrets.DRIFTLINE_RELAY_USER }}
-          DRIFTLINE_RELAY_PASS: ${{ secrets.DRIFTLINE_RELAY_PASS }}
+      # co-op: the page only plays with a game server of the same protocol version (scripts/netver.mjs). The
+      # server is deployed with scripts/deploy-server.sh; this shows which version the page expects.
+      - run: node -e "import('./scripts/netver.mjs').then((m) => console.log('co-op net version', m.netVersion()))"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

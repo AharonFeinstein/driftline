@@ -617,3 +617,25 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
     the sim with server-side WebRTC (`node-datachannel`), i.e. keep this lossy lane; Cloudflare Durable Objects
     are near players and free to start but WebSocket only (TCP: a lost packet holds up the rest) and bill wall
     time while a game ticks (free tier ~28 game-hours a day). Recommendation: DigitalOcean.
+- **Co-op on our own game server** (owner after step 1: "it still doesnt work good ... if we use digital ocean can
+  we drop the 2 free services"; chose a bare IP over a free sslip.io name or a domain; "yes do it all").
+  - DigitalOcean (owner's account, `doctl` logged in by the owner with `--access-token "$(pbpaste)"`): droplet
+    `driftline` s-1vcpu-1gb ($6/mo; the $4 512 MB one risks running out of memory on npm installs) in fra1 (closest
+    to the owner's time zone), Ubuntu 24.04, reserved IP 146.190.176.144, cloud firewall (22, 80, 443 tcp; 40000-40199
+    udp), new key `~/.ssh/driftline_ed25519`. Node 22, swap 1 GB, certbot 5.12 (snap) with a Let's Encrypt IP
+    certificate (shortlived profile, ~6.5 days; IP certs GA since 2026-01; no email given), renewal hook copies it
+    for the service user and sends HUP (server swaps certificates without dropping games).
+  - The server (`server/main.ts`, bundled by vite.server.config.ts with node-datachannel external): its own small
+    WebSocket implementation (no `ws` package), one WebRTC data channel per player (negotiated id 1, unordered, no
+    resends; offer from the browser over the WebSocket), and the rooms from `src/net/room.ts` (Lobby/Room/Seat,
+    DOM-free, tested over loopback links) stepped at 60 Hz. Everything also works over the WebSocket alone
+    ("fallback"). No STUN/TURN: the server has a public address. PeerJS and the Metered relay are gone.
+  - Every player is now a client (GuestNet, tracked by callsign since slots shift when someone leaves); the opener
+    just gets the code. Up to 4 pilots (`COOP.maxPilots`, names Kestrel, Wren, Merlin, Shrike; `COOP.perPilot` 0.5
+    more wave per extra pilot), anyone can leave (incl. the opener) or relaunch.
+  - Version check: `__NET_VERSION__` = hash of src/sim, ai, game, net and server/ (scripts/netver.mjs) instead of
+    the per-build id, so UI-only pushes don't need a server deploy; the server bundle carries no build number, so
+    `deploy.sh` restarts only when it really changed.
+  - Checked: 119 tests; two WebKit windows through a local server ("ping 2 ms · fast") and through the droplet from
+    the owner's Mac ("ping 64 ms · fast"), no page errors. CI deploy (a forced-command deploy key in GitHub
+    secrets) was held back for the owner's OK; deploy is `scripts/deploy-server.sh` for now.

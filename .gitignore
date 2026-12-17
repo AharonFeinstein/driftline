@@ -5,3 +5,4 @@ dist-single/
 scripts/.bin/
 shots/
 .env*.local
+dist-server/

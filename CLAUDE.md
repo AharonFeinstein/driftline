@@ -39,6 +39,14 @@ Everything must stay original: names, ships, factions, story, art, sound.
   `.github/workflows/pages.yml` (verify, build, deploy `dist/` to Pages):
   https://aharonfeinstein.github.io/driftline/ . `public/` holds the install files (manifest, `sw.js`
   offline cache, icons); `src/main.ts` registers the worker except inside a frame (the claude.ai artifact).
+- **Co-op game server**: DigitalOcean droplet `driftline` (fra1, $6/mo, owner's account; `doctl` is logged in),
+  reserved IP 146.190.176.144, `ssh driftline` (key `~/.ssh/driftline_ed25519`). Runs `server/main.ts` as the
+  systemd unit `driftline` (wss on 443 with a Let's Encrypt IP certificate that certbot renews every few days,
+  WebRTC UDP 40000-40199); `curl https://146.190.176.144/health`. Deploy: `scripts/deploy-server.sh` (restarts
+  only if the bundle changed). The page only joins a server with the same `__NET_VERSION__` (hash of
+  src/sim, ai, game, net and server/: `scripts/netver.mjs`): **after pushing a change there, deploy the server**.
+  `npm run server` runs one locally (ws://localhost:8787, what dev builds use); `?server=URL` points a page at one.
+  Rebuilding the droplet: `server/deploy/setup.sh`.
 
 ## Layout
 
@@ -55,8 +63,10 @@ src/sim/          THE SIMULATION. Pure TypeScript, no DOM. Must stay runnable in
   targets.ts      targetOf(id) -> ship OR subsystem with world position; isCapital, hullValue
   world.ts        createWorld, spawnShip, makeAce, maxHull, byId, nearestHostile
   math.ts         cl, wrapA, seeded rnd (in world.seed), dist, lead
-src/net/          co-op: protocol.ts (messages, loopback link), session.ts (HostNet/GuestNet, prediction),
-                  peer.ts (PeerJS WebRTC link, codes)
+src/net/          co-op: protocol.ts (messages, diffs, codes, loopback link), room.ts (server side: Lobby/Room/
+                  Seat, DOM-free), session.ts (player side GuestNet: interpolation, prediction), client.ts
+                  (browser link: WebSocket + WebRTC data channel to the server)
+server/           the co-op game server (Node; main.ts, ws.ts; deploy/), built by vite.server.config.ts
 src/ai/pilot.ts   think() / formUp() / warship() / followRoute(): AI returns the same Command a human does
 src/game/         GAME RULES over the sim (also DOM-free, deterministic)
   campaign.ts     Game state, newGame, tickGame(), modes (mission/skirmish), waves, scoring, applyRules
@@ -130,8 +140,8 @@ scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (scree
 
 ## Rules
 
-- Ask before adding npm dependencies. Current: peerjs (co-op signalling, owner-approved 2026-12-17); dev: vite,
-  typescript, vitest.
+- Ask before adding npm dependencies. Current: node-datachannel (game server's WebRTC, owner-approved
+  2026-12-17; server only); dev: vite, typescript, vitest.
 - Don't commit or push; the owner reviews. Don't republish the artifact unless asked.
 - Keep everything original.
 

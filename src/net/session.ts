@@ -1,8 +1,6 @@
-// Co-op sessions over a Link (DOM-free, so tests drive them through a loopback).
-// Host: runs the real game; takes the guest's numbered commands one per step (each packet repeats the last few,
-// so losses don't matter); sends snapshots as changes from one the guest confirmed, on the lane that may drop
-// (a late snapshot is never waited for), and the events on the reliable lane.
-// Guest: draws other ships a little in the past (`renderT`), gliding between two real snapshots, so uneven
+// A co-op player's side of the link to the game server (DOM-free, so tests drive it through a loopback; the
+// server's side is room.ts). The player sends a numbered command every step and
+// draws other ships a little in the past (`renderT`), gliding between two real snapshots, so uneven
 // delivery never shows; its own ship is flown ahead from its commands (prediction) and its own bolts appear the
 // moment it fires. Its commands carry how far behind it sees others (`lag`): the host's sim rewinds targets by
 // that much for its bolts, so a hit on its screen is a hit.
@@ -14,7 +12,7 @@ import { hullValue, isCapital, isPod, targetOf } from '../sim/targets';
 import { GIMBAL, GUN_PORTS, SHIPS } from '../sim/tuning';
 import type { Command, Loadout, Ship, Shot, SimEvent } from '../sim/types';
 import { byId } from '../sim/world';
-import { diff, grow, type Link, type Msg, packEvents, patch, sendFast, slim, unpackEvents } from './protocol';
+import { grow, type Link, type Msg, patch, sendFast, unpackEvents } from './protocol';
 
 export const NET = {
   /** host steps per snapshot (60 Hz / 3 = 20 snapshots a second) */
@@ -41,95 +39,11 @@ export const NET = {
   buffer: 24,
 };
 
-/** Command fields that happen once (a press), not held: never dropped or repeated. */
-const ONE_SHOT = ['missile', 'cm', 'tgt', 'ets', 'order', 'dodge'] as const;
-const held = (c: Command): Command => {
-  const h = { ...c };
-  for (const k of ONE_SHOT) delete h[k];
-  return h;
-};
-
-export interface HostHooks {
-  /** a guest said hello with a matching build: return its slot (players index), or undefined if full */
-  join(loadout: Loadout): number | undefined;
-  leave(): void;
-}
-
-export class HostNet {
-  private q: { s: number; c: Command }[] = [];
-  private queued = 0;
-  private last: Command = {};
-  private ack = 0;
-  private ev: SimEvent[] = [];
-  private n = 0;
-  private due = false;
-  private snapN = 0;
-  private guestAck = 0;
-  private hist = new Map<number, unknown>();
-  joined = false;
-  /** snapshots held back because the link was still busy (debug) */
-  skipped = 0;
-
-  constructor(private link: Link, build: string, hooks: HostHooks) {
-    link.onMsg((m: Msg) => {
-      if (m.t === 'hello') {
-        if (m.build !== build) { link.send({ t: 'refuse', why: `The host is on build ${build}, you're on ${m.build}. Reload both pages.` }); return; }
-        // joined before the hook runs: it may start the game and send the first snapshot straight away
-        this.joined = true;
-        const slot = hooks.join(m.loadout);
-        if (slot === undefined) { this.joined = false; link.send({ t: 'refuse', why: 'This game is full.' }); return; }
-        link.send({ t: 'welcome', slot });
-      } else if (m.t === 'cmd') {
-        const first = m.s - m.c.length + 1;
-        m.c.forEach((c, i) => { if (first + i > this.queued) { this.q.push({ s: first + i, c }); this.queued = first + i; } });
-        if (m.ack > this.guestAck && this.hist.has(m.ack)) this.guestAck = m.ack;
-      } else if (m.t === 'ping') sendFast(link, { t: 'pong', at: m.at });
-    });
-    link.onClose(() => { if (this.joined) hooks.leave(); this.joined = false; });
-  }
-
-  /** The guest's command for this step: the next one queued, or (none arrived yet) the last held controls. */
-  next(): Command {
-    while (this.q.length > NET.maxQueue) {
-      const drop = this.q.shift()!, into = this.q[0].c;
-      for (const k of ONE_SHOT) if (drop.c[k] !== undefined && into[k] === undefined) (into as Record<string, unknown>)[k] = drop.c[k];
-    }
-    const m = this.q.shift();
-    if (!m) return held(this.last);
-    this.ack = m.s;
-    this.last = m.c;
-    return m.c;
-  }
-
-  /**
-   * After each host step: keep its events; every few steps send them (reliable) and a snapshot (may drop). While
-   * the link is still busy the snapshot waits: queued snapshots would only arrive later and later.
-   */
-  after(g: Game, ev: SimEvent[]): void {
-    if (!this.joined) return;
-    this.ev.push(...ev);
-    if (++this.n % NET.snapEvery !== 0) { if (this.due && !this.link.busy?.()) this.flush(g); return; }
-    if (this.ev.length) { this.link.send({ t: 'ev', at: g.world.t, ev: packEvents(this.ev) }); this.ev = []; }
-    if (this.due) this.skipped++;
-    this.due = true;
-    if (!this.link.busy?.()) this.flush(g);
-  }
-
-  /** Send a snapshot now: the changes since the newest one the guest has, or the whole game. */
-  flush(g: Game): void {
-    if (!this.joined) return;
-    const tree = slim(g), n = ++this.snapN, base = this.hist.get(this.guestAck);
-    sendFast(this.link, { t: 'snap', n, b: base ? this.guestAck : 0, d: JSON.stringify(base ? diff(base, tree) : tree), ack: this.ack });
-    this.hist.set(n, tree);
-    this.hist.delete(n - NET.history);
-    this.due = false;
-  }
-
-  close(): void { this.link.close(); }
-}
-
 export interface GuestHooks {
-  welcome(slot: number): void;
+  /** we opened a game: its code, to give the others */
+  room?(code: string): void;
+  /** a game started (or we joined one), flying the pilot with this callsign */
+  welcome(name: string): void;
   refuse(why: string): void;
   closed(): void;
 }
@@ -137,7 +51,8 @@ export interface GuestHooks {
 interface Snap { t: number; g: Game; at: number }
 
 export class GuestNet {
-  slot = -1;
+  /** our pilot's callsign (players[].name), once a game has started */
+  name = '';
   /** round trip to the host (ms), measured with pings on the fast lane */
   ping = 0;
   /** size of the last snapshot message (characters) */
@@ -157,17 +72,24 @@ export class GuestNet {
   private local: Shot[] = [];
   private lcd = 0;
 
-  constructor(private link: Link, build: string, loadout: Loadout, hooks: GuestHooks, private now: () => number = () => Date.now()) {
+  /** `code`: the game to join; none opens a new one. */
+  constructor(private link: Link, build: string, loadout: Loadout, hooks: GuestHooks, code?: string, private now: () => number = () => Date.now()) {
     link.onMsg((m: Msg) => {
-      if (m.t === 'welcome') { this.slot = m.slot; hooks.welcome(m.slot); }
+      if (m.t === 'room') hooks.room?.(m.code);
+      else if (m.t === 'welcome') { this.name = m.name; hooks.welcome(m.name); }
       else if (m.t === 'refuse') hooks.refuse(m.why);
       else if (m.t === 'snap') this.snapIn(m);
       else if (m.t === 'ev') this.evQ.push({ at: m.at, ev: unpackEvents(m.ev) });
       else if (m.t === 'pong') { const rtt = this.now() - m.at; this.ping = this.ping ? this.ping * 0.7 + rtt * 0.3 : rtt; }
     });
     link.onClose(() => hooks.closed());
-    link.send({ t: 'hello', build, loadout });
+    link.send({ t: 'hello', build, loadout, ...(code ? { code } : {}) });
   }
+
+  /** Fly again, after a game ended (anyone in the room can). */
+  again(): void { this.link.send({ t: 'again' }); }
+
+  private myId(g: Game): number { return g.players?.find((p) => p.name === this.name)?.id ?? -1; }
 
   /** the network path, once known: 'direct' or 'relay' */
   route(): string | undefined { return this.link.route?.(); }
@@ -198,9 +120,8 @@ export class GuestNet {
 
   /** Own ship from the newest snapshot, flown ahead through the commands the host hasn't applied yet. */
   private predict(g: Game): void {
-    const pl = g.players?.[this.slot];
     this.pending = this.pending.filter((p) => p.s > this.ack);
-    const s = pl ? byId(g.world, pl.id) : undefined;
+    const s = byId(g.world, this.myId(g));
     if (!s) { this.me = undefined; return; }
     const me: Ship = structuredClone(s);
     if (me.tow === undefined) for (const p of this.pending) fly(me, p.c, g.world.planet, STEP);
@@ -235,7 +156,7 @@ export class GuestNet {
    */
   frame(cmd: Command, dt = STEP): { game: Game; ev: SimEvent[] } | undefined {
     const nw = this.buf[this.buf.length - 1];
-    if (!nw || this.slot < 0) return undefined;
+    if (!nw || !this.name) return undefined;
     const delay = Math.min(NET.maxDelay, NET.interp + 2 * this.jitter);
     const target = nw.t + (this.now() - nw.at) / 1000 - delay;
     this.renderT = this.renderT < 0 ? target : this.renderT + dt + (target - this.renderT) * 0.1;
@@ -247,7 +168,7 @@ export class GuestNet {
     const f = B ? Math.max(0, Math.min(1, (rt - A.t) / (B.t - A.t))) : 0, ex = B ? 0 : Math.min(NET.maxExtrap, Math.max(0, rt - A.t));
 
     const game: Game = structuredClone(nw.g), w = game.world;
-    const myId = game.players?.[this.slot]?.id ?? -1;
+    const myId = this.myId(game);
     game.pid = myId;
     const from = new Map(A.g.world.ships.map((s) => [s.id, s]));
     const ships: Ship[] = [];

@@ -12,7 +12,9 @@
     "build": "tsc --noEmit && vite build && node scripts/inline.mjs",
     "preview": "vite preview",
     "shot": "node scripts/shot.mjs",
-    "balance": "vitest run --config vitest.balance.config.ts --silent=false"
+    "balance": "vitest run --config vitest.balance.config.ts --silent=false",
+    "server:build": "vite build -c vite.server.config.ts",
+    "server": "npm run server:build && node dist-server/server.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
@@ -20,6 +22,6 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "peerjs": "^1.5.5"
+    "node-datachannel": "^0.33.7"
   }
 }

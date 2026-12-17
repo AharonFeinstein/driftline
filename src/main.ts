@@ -1,9 +1,9 @@
 // Boot and the fixed-step loop. Wires devices -> command -> game -> renderer/audio.
 import './style.css';
-import { dropPilot, type Game, joinPilot, type Mode, missionDef, newCoop, newGame, player, say, tickGame } from './game/campaign';
-import { GuestNet, HostNet } from './net/session';
-import { cleanCode, type Hosting, joinHost, openHost } from './net/peer';
-import type { Link } from './net/protocol';
+import { type Game, type Mode, missionDef, newGame, player, say, tickGame } from './game/campaign';
+import { connect } from './net/client';
+import { cleanCode } from './net/protocol';
+import { GuestNet } from './net/session';
 import { qrSvg } from './ui/qr';
 import { canScan, scanQR } from './ui/scan';
 import { hostileTargets, isCapital, targetOf } from './sim/targets';
@@ -13,7 +13,7 @@ import { attachKeyboard, attachPointer, attachSticks, attachTouch, keys, pad, po
 import { cl, lead } from './sim/math';
 import { predictPath } from './sim/flight';
 import { gunSpec, STEP } from './sim/step';
-import type { Command, Loadout, Ship, SimEvent } from './sim/types';
+import type { Command, Ship, SimEvent } from './sim/types';
 import { Fx } from './render/fx';
 import { notePartHits } from './render/parts';
 import { drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
@@ -89,7 +89,7 @@ function pause(): void {
 function launch(mode: Mode, id = missionId): void {
   missionId = id;
   const train = mode === 'mission' && MISSIONS[id]?.training;
-  if (mode === 'coop') { startCoop(); return; }
+  if (mode === 'coop') { openCoop(); return; }
   game = newGame(mode, (Date.now() % 2147483646) + 1, id, train ? DEFAULT_LOADOUT : save.loadout(), { choice: choices[id], known: save.storyKnown() });
   fx.reset();
   clearScars();
@@ -107,19 +107,16 @@ function menu(): void {
   overlay.start(MISSION_LIST.map((m) => ({ id: m.id, title: m.title, blurb: m.menu.blurb, group: m.menu.group })), save.doneSet(), openBriefing, openSkirmish, () => playIntro(0), openCoop);
 }
 
-// ------------------------------------------------------------------ co-op (host runs the game; see src/net)
-let hosting: Hosting | undefined, hostNet: HostNet | undefined, guestNet: GuestNet | undefined;
-/** the guest's loadout, for relaunching a game together */
-let guestLoadout: Loadout | undefined;
+// ------------------------------------------------------------------ co-op (the game server runs it; see src/net)
+let guestNet: GuestNet | undefined;
 /** set while we close links on purpose (no "connection lost" card) */
 let leaving = false;
 const coopUrl = (code: string) => `${location.origin}${location.pathname}?join=${code}`;
 
 function leaveNet(): void {
   leaving = true;
-  hosting?.close(); hostNet?.close(); guestNet?.close();
-  hosting = hostNet = guestNet = undefined;
-  guestLoadout = undefined;
+  guestNet?.close();
+  guestNet = undefined;
   leaving = false;
 }
 
@@ -130,41 +127,27 @@ function openCoop(): void {
   overlay.coop(loadoutPick(openCoop), hostCoop, () => openJoin(''), menu);
 }
 
+function lost(): void {
+  if (leaving) return;
+  guestNet = undefined;
+  running = false;
+  overlay.message('Connection lost', 'The connection to the game server dropped.', 'Back', openCoop);
+}
+
+/** Open a game on the server: show its code (and QR) until a wingmate joins and it starts. */
 function hostCoop(): void {
   sound.start();
-  overlay.hosting(undefined, undefined, undefined, 'Opening a game…', openCoop);
-  openHost(guestArrived).then((h) => {
-    hosting = h;
-    if (started) return;
-    const url = coopUrl(h.code);
-    overlay.hosting(h.code, qrSvg(url), url, 'Waiting for your wingmate to join…', openCoop);
-  }).catch((e: Error) => overlay.hosting(undefined, undefined, undefined, e.message, openCoop));
-}
-
-/** Host: a guest connected. The first one starts the game; one who comes back rejoins it from the carrier. */
-function guestArrived(link: Link): void {
-  if (hostNet?.joined) { link.send({ t: 'refuse', why: 'This game is full.' }); link.close(); return; }
-  hostNet = new HostNet(link, __BUILD_ID__, {
-    join: (l) => {
-      guestLoadout = l;
-      if (started && game.mode === 'coop' && !game.over) return joinPilot(game, l);
-      startCoop([save.loadout(), l]);
-      return 1;
-    },
-    leave: () => { if (game.mode === 'coop') dropPilot(game, 1); },
-  });
-}
-
-function startCoop(loadouts = guestLoadout && hostNet?.joined ? [save.loadout(), guestLoadout] : [save.loadout()]): void {
-  game = newCoop((Date.now() % 2147483646) + 1, loadouts);
-  missionId = '';
-  fx.reset();
-  clearScars();
-  overShown = false;
-  overPending = undefined;
-  view.cam.init = false;
-  resume();
-  hostNet?.flush(game);
+  const status = (what: string) => overlay.hosting(undefined, undefined, undefined, what, openCoop);
+  status('Reaching the game server…');
+  connect().then((link) => {
+    status('Opening a game…');
+    guestNet = new GuestNet(link, __NET_VERSION__, save.loadout(), {
+      room: (code) => { if (!started) { const url = coopUrl(code); overlay.hosting(code, qrSvg(url), url, 'Waiting for a wingmate to join…', openCoop); } },
+      welcome: () => {},
+      refuse: (why) => { leaveNet(); status(why); },
+      closed: lost,
+    });
+  }).catch((e: Error) => status(e.message));
 }
 
 function openJoin(code: string, status = ''): void {
@@ -179,22 +162,14 @@ function joinCoop(typed: string): void {
   if (!code) { openJoin(typed, 'Codes are 5 letters and numbers.'); return; }
   sound.start();
   const show = (what: string) => overlay.joining(code, what, true, () => {}, undefined, () => openJoin(code));
-  show('Connecting…');
-  joinHost(code, show).then((link) => {
-    show('Connected. Waiting for the host to answer…');
-    // the host answers a hello at once; silence means it's stuck (or on another build without co-op)
-    const quiet = window.setTimeout(() => { leaveNet(); openJoin(code, `Connected, but the host didn't answer. Check you're both on build ${__VERSION__} (shown on the menu), reload both and try again.`); }, 12000);
-    guestNet = new GuestNet(link, __BUILD_ID__, save.loadout(), {
-      welcome: () => { clearTimeout(quiet); show('Joined. Launching…'); },
-      refuse: (why) => { clearTimeout(quiet); openJoin(code, why); },
-      closed: () => {
-        clearTimeout(quiet);
-        if (leaving) return;
-        guestNet = undefined;
-        running = false;
-        overlay.message('Connection lost', 'The host left, or the connection dropped.', 'Back', openCoop);
-      },
-    });
+  show('Reaching the game server…');
+  connect().then((link) => {
+    show('Joining…');
+    guestNet = new GuestNet(link, __NET_VERSION__, save.loadout(), {
+      welcome: () => show('Joined. Launching…'),
+      refuse: (why) => { leaveNet(); openJoin(code, why); },
+      closed: lost,
+    }, code);
   }).catch((e: Error) => openJoin(code, e.message));
 }
 
@@ -209,7 +184,7 @@ function scanCoop(): void {
   }).catch((e: Error) => { if (e.message !== 'stopped') openJoin('', 'Couldn\'t use the camera. Type the code instead.'); });
 }
 
-/** Guest: the first snapshot starts the game on this side. */
+/** The first snapshot of a game starts it on this side. */
 function guestStart(): void {
   if (!guestNet || started) return;
   const s = guestNet.frame({});
@@ -375,18 +350,15 @@ function tick(): void {
   lastCmd = { ...cmd, dodge: undefined };
   let ev: SimEvent[];
   if (guestNet) {
-    // guest: send the command; draw the picture built from the host's snapshots (see net/session.ts)
+    // co-op: send the command; draw the picture built from the server's snapshots (see net/session.ts)
     guestNet.send(cmd);
     const s = guestNet.frame(cmd);
     if (s) {
-      if (overShown && !s.game.over) { overShown = false; overPending = undefined; overlay.hide(); fx.reset(); clearScars(); } // host relaunched
+      if (overShown && !s.game.over) { overShown = false; overPending = undefined; overlay.hide(); fx.reset(); clearScars(); } // relaunched
       game = s.game;
       ev = s.ev;
     } else ev = [];
-  } else {
-    ev = tickGame(game, cmd, STEP, hostNet?.joined ? [hostNet.next()] : []);
-    hostNet?.after(game, ev);
-  }
+  } else ev = tickGame(game, cmd, STEP);
   fx.fromEvents(ev, game.pid, view, game.world);
   notePartHits(ev, game.world);
   // shot down: cut whatever the radio was saying, so the call about it comes straight after
@@ -408,8 +380,9 @@ function tick(): void {
     const debrief = m && b ? { ...b, won: m.status === 'won', text: m.endText + (fresh.length ? ` Unlocked for your loadout: ${fresh.join(', ')}.` : ''), report: trainingReport(), next: nextDef?.title } : undefined;
     const mode = game.mode, id = missionId;
     if (guestNet) {
-      // the host decides whether to fly again; keep listening for its next game
-      overPending = { at: performance.now() + OVER.delay, show: () => overlay.message('Co-op over', `${game.endText ?? ''} Waiting for the host to relaunch…`, 'Leave', menu) };
+      // anyone can fly again (the whole room relaunches); the game keeps running meanwhile
+      const net = guestNet;
+      overPending = { at: performance.now() + OVER.delay, show: () => overlay.over(info(), undefined, () => { net.again(); overlay.message('Co-op over', 'Relaunching…', 'Leave', menu); }, menu) };
       return;
     }
     // the end card waits a few seconds, and for the radio to finish (the last line is the wrap-up)
@@ -501,7 +474,7 @@ function render(now: number, dt: number): void {
     if (started && !game.over) drawSticks(view, hint);
     contextButtons(game, hint, helper.armed > 0);
   }
-  // co-op guest: round trip to the host (command sent -> applied -> seen), to tell the network from the game
+  // co-op: round trip to the game server, and the lane ('fast' data channel or 'fallback' WebSocket)
   if (guestNet && started) {
     const ms = Math.round(guestNet.ping), ctx = view.ctx;
     ctx.font = '600 12px "Chakra Petch", sans-serif';

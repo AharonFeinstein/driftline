@@ -1,79 +1,156 @@
 import { describe, expect, it } from 'vitest';
-import { dropPilot, newCoop, tickGame, type Game } from '../src/game/campaign';
-import { diff, grow, loopback, patch, slim } from '../src/net/protocol';
-import { GuestNet, HostNet, NET } from '../src/net/session';
+import { COOP_NAMES, newCoop, tickGame, type Game } from '../src/game/campaign';
+import { cleanCode, diff, grow, loopback, patch, slim } from '../src/net/protocol';
+import { Lobby, Seat } from '../src/net/room';
+import { GuestNet, NET } from '../src/net/session';
 import { STEP } from '../src/sim/step';
-import { DEFAULT_LOADOUT } from '../src/sim/tuning';
+import { COOP, DEFAULT_LOADOUT } from '../src/sim/tuning';
 import type { Command, Loadout } from '../src/sim/types';
 import { byId } from '../src/sim/world';
 
 const ION: Loadout = { gun: 'ion', msl: 'swarm' };
+const NV = 'net1';
 
-/** A host and a guest joined over an in-memory link, with a fake clock (ms) for the guest. */
-function session(guestBuild = 'b1') {
-  const { a, b, flush, jam, lossy } = loopback();
+/** A game server (lobby) and players joined to it over in-memory links, with a fake clock (ms) for players. */
+function server() {
+  let seed = 5, r = 0;
+  const lobby = new Lobby(NV, () => seed++, () => ((r = (r * 9301 + 49297) % 233280) / 233280));
   const clock = { ms: 1000 };
-  const st: { game?: Game; joinedInHook?: boolean; left: boolean; welcomed: number; refused?: string; closed: boolean } = { left: false, welcomed: -1, closed: false };
-  const host = new HostNet(a, 'b1', {
-    join: (l) => { st.joinedInHook = host.joined; st.game = newCoop(5, [DEFAULT_LOADOUT, l]); host.flush(st.game); return 1; },
-    leave: () => { st.left = true; if (st.game) dropPilot(st.game, 1); },
-  });
-  const guest = new GuestNet(b, guestBuild, ION, {
-    welcome: (s) => { st.welcomed = s; },
-    refuse: (why) => { st.refused = why; },
-    closed: () => { st.closed = true; },
-  }, () => clock.ms);
-  flush();
-  /** one host step with the guest's command */
-  const took: Command[] = [];
-  const tick = () => { const g = st.game!, c = host.next(); took.push(c); const ev = tickGame(g, {}, STEP, [c]); host.after(g, ev); };
-  /** one whole step on both sides: the guest sends, the host steps, the guest draws */
-  const both = (cmd: Command = {}) => {
-    guest.send(cmd); flush(); tick(); flush();
-    clock.ms += STEP * 1000;
-    return guest.frame(cmd);
+  const links: ReturnType<typeof loopback>[] = [];
+  const flush = () => { for (let i = 0; i < 3; i++) links.forEach((l) => l.flush()); };
+  /** a player connects; `code` joins that room, none opens one */
+  const player = (code?: string, loadout: Loadout = DEFAULT_LOADOUT, build = NV) => {
+    const l = loopback();
+    links.push(l);
+    lobby.accept(l.a);
+    const st: { code?: string; name?: string; refused?: string; closed: boolean } = { closed: false };
+    const net = new GuestNet(l.b, build, loadout, {
+      room: (c) => { st.code = c; },
+      welcome: (n) => { st.name = n; },
+      refuse: (why) => { st.refused = why; },
+      closed: () => { st.closed = true; },
+    }, code, () => clock.ms);
+    flush();
+    return { net, st, link: l };
   };
-  return { host, guest, flush, st, tick, both, a, b, jam, lossy, clock, took };
+  const room = () => [...lobby.rooms.values()][0];
+  const game = () => room().game!;
+  /** one whole step: every player sends, the server steps, every player draws */
+  const both = (cmds: Command[] = [], ps: { net: GuestNet }[] = []) => {
+    ps.forEach((p, i) => p.net.send(cmds[i] ?? {}));
+    flush();
+    lobby.step();
+    flush();
+    clock.ms += STEP * 1000;
+    return ps.map((p, i) => p.net.frame(cmds[i] ?? {}));
+  };
+  return { lobby, player, room, game, both, flush, clock, links };
 }
-const wren = (g: Game) => byId(g.world, g.players![1].id)!;
-const speed = (g: Game) => Math.hypot(wren(g).vx, wren(g).vy);
+const ship = (g: Game, name: string) => byId(g.world, g.players!.find((p) => p.name === name)!.id)!;
+const speed = (g: Game, name: string) => Math.hypot(ship(g, name).vx, ship(g, name).vy);
 
-describe('co-op over a link', () => {
-  it('joins with the guest loadout; the guest flies its own ship, drawn where the host has it', () => {
-    const { st, both } = session();
-    expect(st.welcomed).toBe(1);
-    // the host may start the game (and snapshot it) from inside the join hook: the guest counts as joined
-    expect(st.joinedInHook).toBe(true);
-    const g = st.game!, w0 = { ...wren(g) };
-    expect(wren(g).gun).toBe('ion');
+/** Two players in a started game. */
+function pair() {
+  const s = server();
+  const a = s.player();
+  const b = s.player(a.st.code, ION);
+  return { ...s, a, b, two: (ca: Command = {}, cb: Command = {}) => s.both([ca, cb], [a, b]) };
+}
+
+describe('co-op game server', () => {
+  it('opens a room with a code; the game starts when a second pilot joins with it', () => {
+    const s = server();
+    const a = s.player();
+    expect(cleanCode(a.st.code!)).toBe(a.st.code);
+    expect(s.room().game).toBeUndefined();
+    const b = s.player(a.st.code, ION);
+    expect(a.st.name).toBe('Kestrel');
+    expect(b.st.name).toBe('Wren');
+    expect(ship(s.game(), 'Wren').gun).toBe('ion');
+  });
+
+  it('a joining pilot flies their own ship, drawn where the server has it', () => {
+    const { game, two } = pair();
+    const g = game(), w0 = { ...ship(g, 'Wren') };
     let out;
-    for (let i = 0; i < 90; i++) out = both({ thrust: 1 });
-    expect(Math.hypot(wren(g).x - w0.x, wren(g).y - w0.y)).toBeGreaterThan(50);
-    expect(out!.game.pid).toBe(g.players![1].id);
+    for (let i = 0; i < 90; i++) out = two({}, { thrust: 1 })[1];
+    expect(Math.hypot(ship(g, 'Wren').x - w0.x, ship(g, 'Wren').y - w0.y)).toBeGreaterThan(50);
     const mine = byId(out!.game.world, out!.game.pid)!;
-    // the guest is drawn in the present: within a step or two of the host's ship
-    expect(Math.hypot(mine.x - wren(g).x, mine.y - wren(g).y)).toBeLessThan(15);
+    expect(mine.name).toBe('Wren');
+    // drawn in the present: within a step or two of the server's ship
+    expect(Math.hypot(mine.x - ship(g, 'Wren').x, mine.y - ship(g, 'Wren').y)).toBeLessThan(15);
+  });
+
+  it('refuses a wrong version, an unknown code and a full room', () => {
+    const s = server();
+    expect(s.player(undefined, DEFAULT_LOADOUT, 'old').st.refused).toContain('Reload');
+    expect(s.player('ZZZZZ').st.refused).toContain('ZZZZZ');
+    const a = s.player();
+    for (let i = 1; i < COOP.maxPilots; i++) expect(s.player(a.st.code).st.name).toBe(COOP_NAMES[i]);
+    expect(s.player(a.st.code).st.refused).toContain('full');
+  });
+
+  it('runs four pilots with bigger waves', () => {
+    const s = server();
+    const a = s.player();
+    for (let i = 1; i < 4; i++) s.player(a.st.code);
+    const g = s.game();
+    expect(g.players!.map((p) => p.name)).toEqual(COOP_NAMES.slice(0, 4));
+    const foes = (n: number) => newCoop(5, Array(n).fill(DEFAULT_LOADOUT)).world.ships.filter((x) => x.team === 1).length;
+    expect(foes(4)).toBeGreaterThan(foes(2));
+  });
+
+  it('when a pilot leaves their ship joins the wing; anyone may leave, even who opened it; empty rooms close', () => {
+    const { lobby, a, b, game, two } = pair();
+    const kid = ship(game(), 'Kestrel').id;
+    a.link.a.close();
+    expect(game().players!.map((p) => p.name)).toEqual(['Wren']);
+    expect(byId(game().world, kid)?.ai).toBe(true);
+    for (let i = 0; i < 10; i++) two();
+    expect(b.st.closed).toBe(false);
+    b.link.a.close();
+    expect(lobby.rooms.size).toBe(0);
+  });
+
+  it('a late pilot takes the first free callsign', () => {
+    const s = server();
+    const a = s.player();
+    const b = s.player(a.st.code);
+    a.link.a.close();
+    expect(b.st.name).toBe('Wren');
+    const c = s.player(a.st.code);
+    expect(c.st.name).toBe('Kestrel');
+  });
+
+  it('anyone can relaunch an ended game, for the whole room', () => {
+    const { game, a, b, two } = pair();
+    game().over = true;
+    two();
+    b.net.again();
+    for (let i = 0; i < 5; i++) two();
+    expect(game().over).toBe(false);
+    expect(game().world.t).toBeLessThan(1);
+    expect(a.st.name).toBe('Kestrel');
   });
 
   it('loses nothing when every other fast packet is dropped: commands come again in the next packets', () => {
-    const lossy = session(), clean = session();
-    lossy.lossy(2);
-    for (let i = 0; i < 120; i++) { lossy.both({ thrust: 1 }); clean.both({ thrust: 1 }); }
-    expect(speed(lossy.st.game!)).toBeGreaterThan(speed(clean.st.game!) * 0.9);
+    const lossy = pair(), clean = pair();
+    lossy.links.forEach((l) => l.lossy(2));
+    for (let i = 0; i < 120; i++) { lossy.two({}, { thrust: 1 }); clean.two({}, { thrust: 1 }); }
+    expect(speed(lossy.game(), 'Wren')).toBeGreaterThan(speed(clean.game(), 'Wren') * 0.9);
   });
 
   it('never loses a one-shot action, even when commands pile up', () => {
-    const { host, guest, flush } = session();
-    guest.send({ thrust: 1, missile: true });
-    for (let i = 0; i < NET.maxQueue + 3; i++) guest.send({ thrust: 1 });
-    flush();
-    expect(host.next().missile).toBe(true);
-    for (let i = 0; i < NET.maxQueue + 3; i++) expect(host.next().missile).toBeUndefined();
-    guest.send({ thrust: 0.5, cm: true });
-    flush();
-    expect(host.next()).toMatchObject({ thrust: 0.5, cm: true });
-    // nothing new: the held controls go on, the one-shot doesn't repeat
-    const again = host.next();
+    const { a, b, flush } = loopback();
+    const seat = new Seat(a, DEFAULT_LOADOUT, () => {});
+    const send = (s: number, c: Command[]) => { b.sendFast!({ t: 'cmd', s, c, ack: 0 }); flush(); };
+    send(1, [{ thrust: 1, missile: true }]);
+    for (let i = 2; i < NET.maxQueue + 5; i++) send(i, [{ thrust: 1 }]);
+    expect(seat.next().missile).toBe(true);
+    for (let i = 0; i < NET.maxQueue + 3; i++) expect(seat.next().missile).toBeUndefined();
+    send(NET.maxQueue + 5, [{ thrust: 0.5, cm: true }]);
+    expect(seat.next()).toMatchObject({ thrust: 0.5, cm: true });
+    const again = seat.next();
     expect(again).toMatchObject({ thrust: 0.5 });
     expect(again.cm).toBeUndefined();
   });
@@ -85,13 +162,11 @@ describe('co-op over a link', () => {
       tickGame(g, { fire: true, thrust: 0.6, turn: Math.sin(i / 40) }, STEP, [{ fire: true }]);
       if (i % 3) continue;
       const cur = slim(g), d = diff(prev, cur);
-      // same game (a key that comes back may sit in another place in its object: order means nothing here)
       expect(patch(JSON.parse(JSON.stringify(prev)), JSON.parse(JSON.stringify(d)))).toEqual(cur);
       total += JSON.stringify(d).length; whole += JSON.stringify(cur).length;
       prev = cur;
     }
     expect(total).toBeLessThan(whole * 0.6);
-    // and back to the game: positions to 0.1, AI memory gone
     const back = grow(slim(g)) as Game;
     for (const s of g.world.ships) {
       const t = byId(back.world, s.id)!;
@@ -102,78 +177,61 @@ describe('co-op over a link', () => {
     expect(back.players).toEqual(g.players);
   });
 
-  it('keeps decoding when snapshots are lost (each diff is from one the guest confirmed)', () => {
-    const { st, both, lossy } = session();
-    for (let i = 0; i < 30; i++) both();
-    lossy(3);
+  it('keeps decoding when snapshots are lost (each diff is from one the player confirmed)', () => {
+    const { game, two, links } = pair();
+    for (let i = 0; i < 30; i++) two();
+    links.forEach((l) => l.lossy(3));
     let out;
-    for (let i = 0; i < 120; i++) out = both({ thrust: 1 });
+    for (let i = 0; i < 120; i++) out = two({}, { thrust: 1 })[1];
     const shown = new Set(out!.game.world.ships.map((s) => s.id));
-    for (const s of st.game!.world.ships) expect(shown.has(s.id)).toBe(true);
-    expect(out!.game.world.t).toBeGreaterThan(st.game!.world.t - 0.5);
+    for (const s of game().world.ships) expect(shown.has(s.id)).toBe(true);
+    expect(out!.game.world.t).toBeGreaterThan(game().world.t - 0.5);
   });
 
   it('draws other ships between two real snapshots: no jumps when snapshots arrive', () => {
-    const { both } = session();
+    const { two } = pair();
     let lastX: number | undefined, worst = 0;
     for (let i = 0; i < 180; i++) {
-      const out = both();
-      const lark = out?.game.world.ships.find((s) => s.name === 'Lark');
+      const lark = two()[1]?.game.world.ships.find((s) => s.name === 'Lark');
       if (lark && lastX !== undefined && i > 20) worst = Math.max(worst, Math.abs(lark.x - lastX));
       if (lark) lastX = lark.x;
     }
-    // a wingman moves at most ~6 m a step; a snap back would be far more
     expect(worst).toBeLessThan(12);
   });
 
-  it('draws the guest\'s own bolts the moment it fires, from its guns', () => {
-    const { both } = session();
-    for (let i = 0; i < 20; i++) both();
-    const out = both({ fire: true })!;
+  it('draws a player\'s own bolts the moment they fire, from their guns', () => {
+    const { two } = pair();
+    for (let i = 0; i < 20; i++) two();
+    const out = two({}, { fire: true })[1]!;
     const me = byId(out.game.world, out.game.pid)!;
     const mine = out.game.world.shots.filter((m) => m.o === me.id);
     expect(mine.length).toBeGreaterThan(0);
     expect(Math.hypot(mine[0].x - me.x, mine[0].y - me.y)).toBeLessThan(60);
     expect(out.ev.some((e) => e.t === 'fire' && e.id === me.id)).toBe(true);
-    // the host's copy of the same shot is not played again later
+    // the server's copy of the same shot is not played again later
     let more = 0;
-    for (let i = 0; i < 30; i++) more += both()!.ev.filter((e) => e.t === 'fire' && e.id === me.id).length;
+    for (let i = 0; i < 30; i++) more += two()[1]!.ev.filter((e) => e.t === 'fire' && e.id === me.id).length;
     expect(more).toBe(0);
   });
 
-  it('tells the host how far behind it sees others (lag compensation)', () => {
-    const { both, took } = session();
-    for (let i = 0; i < 90; i++) both();
-    const lag = Math.max(...took.slice(30).map((c) => c.lag ?? 0));
+  it('tells the server how far behind it sees others (lag compensation)', () => {
+    const { game, two } = pair();
+    let lag = 0;
+    for (let i = 0; i < 90; i++) { two(); if (i > 30) lag = Math.max(lag, ship(game(), 'Wren').lag ?? 0); }
     expect(lag).toBeGreaterThan(0.05);
     expect(lag).toBeLessThan(0.5);
   });
 
   it('holds a snapshot back while the link is busy, then sends the latest', () => {
-    const { st, guest, flush, tick, jam, clock } = session();
-    for (let i = 0; i < 6; i++) { tick(); flush(); }
-    jam(true);
-    const t0 = st.game!.world.t;
-    for (let i = 0; i < NET.snapEvery * 5; i++) { tick(); flush(); }
+    const { lobby, b, game, flush, links, clock } = pair();
+    for (let i = 0; i < 6; i++) { lobby.step(); flush(); }
+    links[1].jam(true);
+    const t0 = game().world.t;
+    for (let i = 0; i < NET.snapEvery * 5; i++) { lobby.step(); flush(); }
     clock.ms += 1000;
-    expect(guest.frame({})!.game.world.t).toBeLessThanOrEqual(t0 + 0.01);
-    jam(false);
-    tick(); flush();
-    expect(guest.frame({})!.game.world.t).toBeGreaterThan(t0 + 0.2);
-  });
-
-  it('turns a departed guest ship into an AI wingman', () => {
-    const { st, a } = session();
-    const id = st.game!.players![1].id;
-    a.close();
-    expect(st.left).toBe(true);
-    expect(st.game!.players).toHaveLength(1);
-    expect(byId(st.game!.world, id)?.ai).toBe(true);
-  });
-
-  it('refuses a guest on a different build', () => {
-    const { st } = session('b2');
-    expect(st.refused).toContain('b1');
-    expect(st.game).toBeUndefined();
+    expect(b.net.frame({})!.game.world.t).toBeLessThanOrEqual(t0 + 0.01);
+    links[1].jam(false);
+    lobby.step(); flush();
+    expect(b.net.frame({})!.game.world.t).toBeGreaterThan(t0 + 0.2);
   });
 });
