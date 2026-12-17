@@ -96,7 +96,11 @@ describe('co-op game server', () => {
     for (let i = 1; i < 4; i++) s.player(a.st.code);
     const g = s.game();
     expect(g.players!.map((p) => p.name)).toEqual(COOP_NAMES.slice(0, 4));
-    const foes = (n: number) => newCoop(5, Array(n).fill(DEFAULT_LOADOUT)).world.ships.filter((x) => x.team === 1).length;
+    const foes = (n: number) => {
+      const c = newCoop(5, Array(n).fill(DEFAULT_LOADOUT));
+      for (let t = 0; t < 5.5; t += 1 / 60) tickGame(c, {}, 1 / 60, Array(n - 1).fill({}));
+      return c.world.ships.filter((x) => x.team === 1).length;
+    };
     expect(foes(4)).toBeGreaterThan(foes(2));
   });
 

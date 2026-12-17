@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newCoop, newGame, tickGame, type Game } from '../src/game/campaign';
 import { bayPos } from '../src/sim/capital';
 import { STEP } from '../src/sim/step';
-import { DEFAULT_LOADOUT, LAG_COMP } from '../src/sim/tuning';
+import { DEFAULT_LOADOUT, LAG_COMP, OPENING } from '../src/sim/tuning';
 import { step } from '../src/sim/step';
 import { createWorld } from '../src/sim/world';
 import type { Command, Ship } from '../src/sim/types';
@@ -30,8 +30,12 @@ function shootDown(g: Game, s: Ship): void {
 
 describe('co-op', () => {
   it('radio calls go to the right pilot: everyone for the waves, the one who did it otherwise', () => {
-    expect(newGame('skirmish', 3).comms[0].text).toMatch(/^Kestrel, Ashen Reach/);
-    expect(newCoop(3, L).comms.at(-1)!.text).toMatch(/^Kestrel and Wren, Ashen Reach/);
+    const solo = newGame('skirmish', 3), duo = newCoop(3, L);
+    expect(solo.comms[0].text).toMatch(/, Kestrel\. Get your bearings/);
+    expect(duo.comms[0].text).toMatch(/, Kestrel and Wren\. Get your bearings/);
+    for (let t = 0; t < 5.5; t += STEP) { tickGame(solo, {}, STEP); tickGame(duo, {}, STEP, [{}]); }
+    expect(solo.comms.at(-1)!.text).toMatch(/^Kestrel, Ashen Reach/);
+    expect(duo.comms.at(-1)!.text).toMatch(/^Kestrel and Wren, Ashen Reach/);
     // Wren orders the wing: the replies that name a pilot name Wren
     const g = quiet();
     run(g, STEP, {}, { order: 'form' });
@@ -51,6 +55,22 @@ describe('co-op', () => {
     expect(said.some((t) => t.includes('Kestrel'))).toBe(false);
   });
 
+  it('starts calm: wave 1 jumps in after the opening seconds, ahead of the launch', () => {
+    for (const g of [newGame('skirmish', 3), newCoop(3, L)]) {
+      const foes = () => g.world.ships.filter((s) => s.team === 1);
+      expect(foes()).toHaveLength(0);
+      const others = g.players ? [{}] : undefined;
+      for (let t = 0; t < OPENING.secs - 0.1; t += STEP) tickGame(g, {}, STEP, others);
+      expect(foes()).toHaveLength(0);
+      for (let t = 0; t < 0.3; t += STEP) tickGame(g, {}, STEP, others);
+      expect(g.wave).toBe(1);
+      expect(foes().length).toBeGreaterThan(0);
+      // in front of the launch heading
+      const p = byId(g.world, g.pid)!, f = foes()[0], a = g.open!.a;
+      expect((f.x - p.x) * Math.cos(a) + (f.y - p.y) * Math.sin(a)).toBeGreaterThan(300);
+    }
+  });
+
   it('starts two human pilots off the carrier, with the AI wing and a bigger first wave', () => {
     const g = newCoop(3, L);
     expect(g.mode).toBe('coop');
@@ -60,6 +80,7 @@ describe('co-op', () => {
     expect(carrier(g).name).toBe('Halcyon');
     expect(g.world.ships.filter((s) => s.kind === 'wing')).toHaveLength(2);
     const solo = newGame('skirmish', 3);
+    for (let t = 0; t < OPENING.secs + 0.2; t += STEP) { tickGame(g, {}, STEP, [{}]); tickGame(solo, {}, STEP); }
     expect(g.world.ships.filter((s) => s.team === 1).length).toBeGreaterThan(solo.world.ships.filter((s) => s.team === 1).length);
     expect(solo.players).toBeUndefined();
   });

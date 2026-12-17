@@ -12,6 +12,8 @@ export const WINGMEN = ['Lark', 'Vane'] as const;
 export const named = (text: string, you: string): string => text.replaceAll('{you}', you);
 /** "Kestrel", "Kestrel and Wren", "Kestrel, Wren and Merlin" */
 export const together = (names: string[]): string => names.length < 2 ? names[0] ?? '' : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+/** Skirmish/co-op launch call, before wave 1 (text only, not voiced). */
+export const OPENING_LINE = 'You are clear of the deck, {you}. Get your bearings: raiders inbound.';
 /** Skirmish wave announcements (text only, not voiced). */
 export const WAVE_LINES = [
   '{you}, Ashen Reach raiders are hitting the ore lanes over Thessaly. Clear them out.',

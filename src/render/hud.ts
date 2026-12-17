@@ -82,6 +82,9 @@ function drawNav(v: View, g: Game, p: Ship): void {
   txt(ctx, `${n.label} · ${dist}`, ax - Math.cos(a) * 34, ay - Math.sin(a) * 24 + 4, C.control, 12, 'center');
 }
 
+/** "Wave 3", or "Launch" during the calm opening (skirmish and co-op; the countdown is by the ship). */
+const waveLabel = (g: Game): string => g.wave ? `Wave ${g.wave}` : 'Launch';
+
 export function drawMarkers(v: View, g: Game, p: Ship): void {
   drawNav(v, g, p);
   const { ctx, W, H } = v, z = v.cam.z, w = g.world;
@@ -200,7 +203,7 @@ function drawPanels(v: View, g: Game, p: Ship, inputMode: string, W: number, H: 
     ty += h + 8;
   } else {
     panel(ctx, tx, ty, tw, 40);
-    txt(ctx, def ? def.title : `Wave ${g.wave}`, tx + 14, ty + 26, C.ink, 15);
+    txt(ctx, def ? def.title : waveLabel(g), tx + 14, ty + 26, C.ink, 15);
     txt(ctx, `${g.score}`, tx + tw - 14, ty + 26, C.ink, 15, 'right');
     ty += 48;
   }
@@ -239,7 +242,7 @@ function drawPanels(v: View, g: Game, p: Ship, inputMode: string, W: number, H: 
   const beam = beamThreat(g, p);
   if (beam && Math.floor(performance.now() / (beam === 2 ? 120 : 220)) % 2)
     txt(ctx, beam === 2 ? 'BEAM FIRING: GET CLEAR' : 'Beam charging on your line: move!', W / 2, narrow ? H - bp - 226 : 106, '#ff5050', 17, 'center');
-  if (g.waveT > 0) txt(ctx, `Next wave in ${Math.ceil(g.waveT)}`, W / 2, H / 2 - 90, C.ink, 16, 'center');
+  if (g.waveT > 0) txt(ctx, `${g.wave ? 'Next' : 'First'} wave in ${Math.ceil(g.waveT)}`, W / 2, H / 2 - 90, C.ink, 16, 'center');
 }
 
 function drawRadar(ctx: CanvasRenderingContext2D, g: Game, p: Ship, rx: number, ry: number, R: number): void {
@@ -336,7 +339,7 @@ function drawCompact(v: View, g: Game, p: Ship, dev: Device): void {
   ctx.shadowBlur = 4;
   const def = missionDef(g), ms = g.mission;
   const obj = def && ms ? def.objectives.find((o) => o.kind === 'primary' && ms.objectives[o.id] !== 'done') ?? def.objectives.find((o) => ms.objectives[o.id] === 'open') : undefined;
-  const head = obj ? obj.text : def ? def.title : `Wave ${g.wave}`;
+  const head = obj ? obj.text : def ? def.title : waveLabel(g);
   let y = ry + R + 16;
   for (const s of wrapText(ctx, head, 170, 11).slice(0, 2)) { txt(ctx, s, W - 12, y, C.ink2, 11, 'right', 500); y += 14; }
   const t = targetOf(w, p.tgt);
@@ -388,7 +391,7 @@ function drawWarnings(ctx: CanvasRenderingContext2D, g: Game, p: Ship, W: number
   const beam = beamThreat(g, p);
   if (beam && Math.floor(performance.now() / (beam === 2 ? 120 : 220)) % 2)
     txt(ctx, beam === 2 ? 'BEAM FIRING: GET CLEAR' : 'Beam charging on your line: move!', W / 2, y + size + 8, '#ff5050', size + 1, 'center');
-  if (g.waveT > 0) txt(ctx, `Next wave in ${Math.ceil(g.waveT)}`, W / 2, y + 2 * (size + 8), C.ink, size, 'center');
+  if (g.waveT > 0) txt(ctx, `${g.wave ? 'Next' : 'First'} wave in ${Math.ceil(g.waveT)}`, W / 2, y + 2 * (size + 8), C.ink, size, 'center');
 }
 
 /** Where the convoy is heading, if any ship is on a route. */

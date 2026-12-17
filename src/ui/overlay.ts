@@ -142,7 +142,7 @@ ${pick ? loadoutHTML(pick) : ''}
   }
 
   pause(info: Info, brief: Brief | undefined, onGo: () => void, onQuit: () => void): void {
-    this.render(`<h1>Paused</h1>${brief ? `<h2 class="sub">${esc(brief.title)}</h2>${objectivesHTML(brief)}` : `<p>Wave ${info.wave}, score ${info.score}.</p>`}
+    this.render(`<h1>Paused</h1>${brief ? `<h2 class="sub">${esc(brief.title)}</h2>${objectivesHTML(brief)}` : `<p>${info.wave ? `Wave ${info.wave}, score ${info.score}` : 'Wave 1 is on its way'}.</p>`}
 ${FLIGHT_NOTE}${controlsHTML()}
 <div class="row"><button class="go" id="go">Resume</button><button class="alt" id="alt">Main menu</button><span class="note">Enter also resumes. <span class="ver">${esc(__VERSION__)}</span></span></div>`, { go: onGo, alt: onQuit });
   }

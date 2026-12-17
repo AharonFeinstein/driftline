@@ -5,12 +5,12 @@ import { rnd, TAU } from '../sim/math';
 import { step } from '../sim/step';
 import { bayPos, maxMissiles } from '../sim/capital';
 import { isPod } from '../sim/targets';
-import { COOP, DEFAULT_LOADOUT, MISSILES, SHIPS } from '../sim/tuning';
+import { COOP, DEFAULT_LOADOUT, MISSILES, OPENING, SHIPS } from '../sim/tuning';
 import type { Command, Loadout, Ship, SimEvent, World } from '../sim/types';
 import { byId, createWorld, makeAce, nearestHostile, spawnShip } from '../sim/world';
 import { check, newMissionState, placeRocks, spawnGroup, type Act, type MissionState } from './mission';
 import { MISSIONS } from './missions';
-import { ACE_DOWN, ACE_FLEE, ACE_NAME, aceEscaped, BAY_LINE, beamWarning, chance, CONTROL, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, named, ORDER_REPLIES, pick, together, WAVE_LINES, WING_KILL_LINES, WINGMEN, wingDownLine } from './chatter';
+import { ACE_DOWN, ACE_FLEE, ACE_NAME, aceEscaped, BAY_LINE, beamWarning, chance, CONTROL, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, named, OPENING_LINE, ORDER_REPLIES, pick, together, WAVE_LINES, WING_KILL_LINES, WINGMEN, wingDownLine } from './chatter';
 
 export interface Msg {
   who: string;
@@ -30,6 +30,8 @@ export interface Game {
   pid: number;
   wave: number;
   waveT: number;
+  /** skirmish/co-op opening: wave 1 comes in from this heading (rad) and distance (m), after `waveT` s */
+  open?: { a: number; d: number };
   score: number;
   over: boolean;
   comms: Msg[];
@@ -134,10 +136,10 @@ export function newGame(mode: Mode = 'skirmish', seed?: number, missionId = 'ore
   const p = spawnShip(world, 'fighter', 0, -950, 450, a, 'Kestrel');
   p.assist = false; // the player's one flight mode: softened Newtonian (AI pilots keep assist)
   equip(p, loadout);
-  const g: Game = { mode, world, pid: p.id, wave: 1, waveT: 0, score: 0, over: false, comms: [] };
+  const g: Game = { mode, world, pid: p.id, wave: 0, waveT: OPENING.secs, open: { a, d: OPENING.soloD }, score: 0, over: false, comms: [] };
   spawnWingman(g, 'Lark', -1030, 380, a);
   spawnWingman(g, 'Vane', -1010, 540, a);
-  spawnWave(g, 1, a, 780);
+  say(g, CONTROL, named(OPENING_LINE, 'Kestrel'));
   return g;
 }
 
@@ -166,10 +168,10 @@ export function newCoop(seed: number | undefined, loadouts: Loadout[]): Game {
     equip(s, l);
     return { name: COOP_NAMES[i], id: s.id, loadout: l, downs: 0 };
   });
-  const g: Game = { mode: 'coop', world, pid: players[0].id, wave: 1, waveT: 0, score: 0, over: false, comms: [], players };
+  const g: Game = { mode: 'coop', world, pid: players[0].id, wave: 0, waveT: OPENING.secs, open: { a, d: OPENING.coopD }, score: 0, over: false, comms: [], players };
   spawnWingman(g, 'Lark', ...at(900, -160), a);
   spawnWingman(g, 'Vane', ...at(900, 160), a);
-  spawnWave(g, 1, a, 900);
+  say(g, CONTROL, named(OPENING_LINE, together(players.map((p) => p.name))));
   return g;
 }
 
@@ -406,7 +408,7 @@ export function tickGame(g: Game, playerCmd: Command, dt: number, others: Comman
     if (g.waveT <= 0) { g.waveT = 5; resupply(g); }
     else {
       g.waveT -= dt;
-      if (g.waveT <= 0) { g.wave++; spawnWave(g, g.wave); }
+      if (g.waveT <= 0) { g.wave++; spawnWave(g, g.wave, g.wave === 1 ? g.open?.a : undefined, g.wave === 1 ? g.open?.d : undefined); }
     }
   }
   return ev;

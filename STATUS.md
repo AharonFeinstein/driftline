@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-17 (co-op: radio calls use each pilot's name, "You are Wren" banner)_
+_Last updated: 2026-12-17 (skirmish/co-op open with 5 s of calm; server deployed by CI)_
 
 ## Where the game is
 
@@ -89,7 +89,7 @@ narrated intro played as live engine scenes. Published as an installable web app
 
 - An off-screen target arrow can sit under the comms panel.
 - Real phone and real DualSense not tried yet. Audio never checked by ear.
-- Co-op wave 1 may be harsh: scripted pilots flying straight at it were both down in 5-10 s.
+- Co-op wave 1 may still be harsh once it arrives (5 s calm opening now, `OPENING`); owner to judge.
 - Co-op: missiles appear after a round trip (bolts are local). A dropped connection can't rejoin its ship.
   The Metered relay account is unused (owner may close it).
 - `?shot` WebKit screenshots don't run requestAnimationFrame; `__driftline.run()` steps the sim itself.

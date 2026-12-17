@@ -664,3 +664,8 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   runs the install script instead); private half only in the repo secret `DRIFTLINE_DEPLOY_KEY`. pages.yml deploys
   the server after verify/build and before the page; a failed server deploy stops the page deploy. Removed the
   relay leftovers (repo secrets DRIFTLINE_RELAY_USER/PASS, `.env.local`).
+- **Calm opening** (owner: "need there to be at least 5 seconds when starting to get orientated before first wave
+  comes in"). Skirmish and co-op start at wave 0 with `OPENING.secs` 5 on the wave timer; wave 1 then jumps in
+  ahead of the launch heading (`Game.open`, 780 m solo / 900 m co-op as before), so first contact is ~7-8 s in.
+  Control: "You are clear of the deck, {you}. Get your bearings: raiders inbound." HUD: "Launch" top right,
+  "First wave in N" by the ship.

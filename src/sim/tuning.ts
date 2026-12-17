@@ -212,6 +212,12 @@ export const SCOOP = { reach: 40, maxRel: 160, back: 34, reel: 8 };
  * touchdown spot. `spacing`: m between pilots side by side at the start.
  */
 export const COOP = { perPilot: 0.5, maxPilots: 4, launchAhead: 120, spacing: 140 };
+
+/**
+ * Skirmish and co-op start calm (owner: "at least 5 seconds when starting to get orientated before first wave
+ * comes in"): wave 1 jumps in `secs` after launch, `soloD` / `coopD` m ahead of the launch heading.
+ */
+export const OPENING = { secs: 5, soloD: 780, coopD: 900 };
 /**
  * Hostile warships manoeuvre: close on their target to `range`, circle it (switching direction now and
  * then), swing the bow onto it while the beam charges and fires, and never stray more than `leash` from
