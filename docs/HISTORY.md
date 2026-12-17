@@ -650,3 +650,11 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
     "fast", snapshots ~1.3-2 KB. The other pilot is drawn ~0.19 s behind (interpolation delay + one way).
   - Note: scripted pilots flying straight at wave 1 were both down in 5-10 s; co-op wave 1 (x1.5, 900 m out at
     launch) may be harsh for real players too.
+- **Co-op names** (owner: "both players are kestrel?", then "make the lines use the right name, and make it
+  clear to player when he starts who he is"). Callsigns were already right (host Kestrel, joiners Wren...),
+  but the radio called everyone Kestrel. Lines now carry `{you}` (chatter.ts `named()`/`together()`): kill and
+  ace-down calls name the pilot who scored, order replies the pilot who gave the order, Vesk's taunt and a
+  wingman's "That one is mine" the nearest pilot, wave calls every pilot ("Kestrel and Wren, ..."). Single-player
+  is unchanged (Kestrel). 30 new Kokoro recordings (each named line x Wren/Merlin/Shrike). Wingman orders now
+  get replies from any co-op pilot, not just the first. In game: "You are Wren / Flying with Kestrel" banner
+  for 6 s at start and relaunch, "You're Wren · ping..." line; host card says "You'll fly as Kestrel".

@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { VOICES, voiceKey } from '../src/audio/voiceKey';
-import { ACE_DOWN, ACE_FLEE, ACE_NAME, BAY_LINE, CONTROL, aceEscaped, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, ORDER_REPLIES, WING_KILL_LINES, beamWarning, wingDownLine } from '../src/game/chatter';
+import { ACE_DOWN, ACE_FLEE, ACE_NAME, BAY_LINE, CONTROL, aceEscaped, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, named, ORDER_REPLIES, WING_KILL_LINES, beamWarning, wingDownLine } from '../src/game/chatter';
+import { COOP_NAMES } from '../src/game/campaign';
 import { MISSION_LIST } from '../src/game/missions';
 import { INTRO, NARRATOR } from '../src/game/story';
 import { type Device, prompt } from '../src/ui/prompts';
@@ -9,15 +10,19 @@ import { type Device, prompt } from '../src/ui/prompts';
 /** Every voiced line, as spoken on each device: mission scripts plus the chatter campaign.ts can say. */
 export function voiceLines(): { key: string; who: string; voice: string; speed: number; text: string }[] {
   const said: [string, string][] = [];
+  // lines said to a pilot ({you}): once per callsign (Kestrel alone in single-player, any of them in co-op)
+  const toEach = (who: string, t: string) => { for (const you of COOP_NAMES) said.push([who, named(t, you)]); };
   for (const m of MISSION_LIST) for (const tr of m.triggers) for (const a of tr.do) if (a.t === 'say') said.push([a.who, a.text]);
   for (const m of MISSION_LIST) if (m.losePlayerSay) said.push([m.losePlayerSay.who, m.losePlayerSay.text]);
   const wing = ['Lark', 'Vane'];
-  for (const t of KILL_LINES) said.push([CONTROL, t]);
+  for (const t of KILL_LINES) toEach(CONTROL, t);
   for (const n of wing) said.push([CONTROL, wingDownLine(n)]);
-  for (const n of wing) for (const t of [...WING_KILL_LINES, ...Object.values(ORDER_REPLIES).flat()]) said.push([n, t]);
+  for (const n of wing) for (const t of [...WING_KILL_LINES, ...Object.values(ORDER_REPLIES).flat()]) toEach(n, t);
   for (const n of ['Hauler Tamsin', 'Hauler Brack', 'Hauler Oriel', 'Wren']) said.push([n, HAULER_BREACH]);
   for (const p of INTRO) said.push([NARRATOR, p.text]);
-  said.push([CONTROL, ACE_DOWN], [CONTROL, aceEscaped(ACE_NAME)], [ACE_NAME, ACE_FLEE]);
+  toEach(CONTROL, ACE_DOWN);
+  toEach(ACE_NAME, ACE_FLEE);
+  said.push([CONTROL, aceEscaped(ACE_NAME)]);
   said.push(['Warning', MISSILE_WARNING], ['Warning', beamWarning('Cinderfall')], ['Warning', beamWarning('Old Ember')], ['Halcyon deck', BAY_LINE]);
   const out = new Map<string, { key: string; who: string; voice: string; speed: number; text: string }>();
   for (const [who, raw] of said) {

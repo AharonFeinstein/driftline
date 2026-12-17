@@ -29,6 +29,28 @@ function shootDown(g: Game, s: Ship): void {
 }
 
 describe('co-op', () => {
+  it('radio calls go to the right pilot: everyone for the waves, the one who did it otherwise', () => {
+    expect(newGame('skirmish', 3).comms[0].text).toMatch(/^Kestrel, Ashen Reach/);
+    expect(newCoop(3, L).comms.at(-1)!.text).toMatch(/^Kestrel and Wren, Ashen Reach/);
+    // Wren orders the wing: the replies that name a pilot name Wren
+    const g = quiet();
+    run(g, STEP, {}, { order: 'form' });
+    run(g, 2);
+    const replies = g.comms.filter((c) => c.who === 'Lark' || c.who === 'Vane');
+    expect(replies.length).toBe(2);
+    for (const c of replies) expect(c.text).not.toMatch(/Kestrel|\{you\}/);
+    // kills: whoever scores is the one Control congratulates
+    const k = quiet();
+    for (let i = 0; i < 40; i++) {
+      const r = spawnShip(k.world, 'raider', 1, 0, 9000 + i * 200, 0, `R${i}`);
+      k.world.shots.push({ k: 'b', x: r.x, y: r.y, vx: 0, vy: 0, team: 0, o: pilotShip(k, 1).id, dmg: 1e6, life: 1, tg: -1 });
+      run(k, 0.05);
+    }
+    const said = k.comms.filter((c) => /kill|Splash/.test(c.text)).map((c) => c.text);
+    expect(said.some((t) => t.includes('Wren'))).toBe(true);
+    expect(said.some((t) => t.includes('Kestrel'))).toBe(false);
+  });
+
   it('starts two human pilots off the carrier, with the AI wing and a bigger first wave', () => {
     const g = newCoop(3, L);
     expect(g.mode).toBe('coop');

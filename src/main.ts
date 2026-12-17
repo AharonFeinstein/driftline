@@ -26,6 +26,7 @@ import { VOICED } from './audio/voiceKey';
 import { type Brief, type LoadoutPick, Overlay, type TrainingReport } from './ui/overlay';
 import { MISSION_LIST, MISSIONS } from './game/missions';
 import { INTRO, NARRATOR } from './game/story';
+import { together } from './game/chatter';
 import { type Cine, drawOver, drawUnder, isHero, makeScene, sceneCamera, sceneDrift, sceneGates, stepScene } from './ui/intro';
 import { deviceOf, prompt } from './ui/prompts';
 import { drawHint, tutorialHint } from './ui/tutorialHint';
@@ -112,6 +113,8 @@ function menu(): void {
 
 // ------------------------------------------------------------------ co-op (the game server runs it; see src/net)
 let guestNet: GuestNet | undefined;
+/** co-op: when this game started here (ms), for the "You are Wren" banner */
+let youAt = 0;
 /** `?netdebug`: per-frame smoothness numbers (app/netDebug.ts) */
 const meter = netDebug();
 /** set while we close links on purpose (no "connection lost" card) */
@@ -171,7 +174,7 @@ function joinCoop(typed: string): void {
   connect().then((link) => {
     show('Joining…');
     guestNet = new GuestNet(link, __NET_VERSION__, save.loadout(), {
-      welcome: () => show('Joined. Launching…'),
+      welcome: (name) => show(`Joined. You're ${name}. Launching…`),
       refuse: (why) => { leaveNet(); openJoin(code, why); },
       closed: lost,
     }, code);
@@ -189,6 +192,26 @@ function scanCoop(): void {
   }).catch((e: Error) => { if (e.message !== 'stopped') openJoin('', 'Couldn\'t use the camera. Type the code instead.'); });
 }
 
+/** Co-op: for the first seconds of a game, who you are and who you fly with, big across the top of the screen. */
+function youBanner(): void {
+  const t = (performance.now() - youAt) / 1000, me = guestNet?.name;
+  if (!me || t > 6) return;
+  const ctx = view.ctx, y = view.H * (view.touch ? 0.24 : 0.2), big = view.touch ? 30 : 40;
+  const others = (game.players ?? []).map((p) => p.name).filter((n) => n !== me);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, t * 3, 6 - t);
+  ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,0,0,.8)';
+  ctx.shadowBlur = 12;
+  ctx.font = `700 ${big}px "Chakra Petch", sans-serif`;
+  ctx.fillStyle = '#7ef0d2';
+  ctx.fillText(`You are ${me}`, view.W / 2, y);
+  ctx.font = `600 ${view.touch ? 14 : 16}px "Chakra Petch", sans-serif`;
+  ctx.fillStyle = 'rgba(216,230,240,.85)';
+  ctx.fillText(`${others.length ? `Flying with ${together(others)}` : 'Flying alone'} · Lark and Vane on your wing`, view.W / 2, y + big * 0.8);
+  ctx.restore();
+}
+
 /** The first snapshot of a game starts it on this side. */
 function guestStart(): void {
   if (!guestNet || started) return;
@@ -200,6 +223,7 @@ function guestStart(): void {
   clearScars();
   overShown = false;
   view.cam.init = false;
+  youAt = performance.now();
   resume();
 }
 
@@ -359,7 +383,7 @@ function tick(): void {
     guestNet.send(cmd);
     const s = guestNet.frame(cmd);
     if (s) {
-      if (overShown && !s.game.over) { overShown = false; overPending = undefined; overlay.hide(); fx.reset(); clearScars(); } // relaunched
+      if (overShown && !s.game.over) { overShown = false; overPending = undefined; overlay.hide(); fx.reset(); clearScars(); youAt = performance.now(); } // relaunched
       game = s.game;
       ev = s.ev;
       meter?.(game, STEP, () => ({ ping: Math.round(guestNet!.ping), route: guestNet!.route(), bytes: guestNet!.lastBytes }));
@@ -487,7 +511,8 @@ function render(now: number, dt: number): void {
     ctx.textAlign = 'center';
     ctx.fillStyle = ms > 250 ? '#ff7a6a' : ms > 120 ? '#ffc27a' : 'rgba(216,230,240,.6)';
     const route = guestNet.route();
-    ctx.fillText(`ping ${ms} ms${route ? ` · ${route}` : ''}`, view.W / 2, view.touch ? 46 : 22);
+    ctx.fillText(`${guestNet.name ? `You're ${guestNet.name} · ` : ''}ping ${ms} ms${route ? ` · ${route}` : ''}`, view.W / 2, view.touch ? 46 : 22);
+    youBanner();
   }
   const aimOn = running && scheme === 'simple' && ptr.on && !pad.active;
   view.cv.classList.toggle('aim', aimOn);

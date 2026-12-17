@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-17 (co-op on our own game server: DigitalOcean Frankfurt, up to 4 pilots, no PeerJS/relay)_
+_Last updated: 2026-12-17 (co-op: radio calls use each pilot's name, "You are Wren" banner)_
 
 ## Where the game is
 
@@ -45,6 +45,9 @@ narrated intro played as live engine scenes. Published as an installable web app
   bolts at once, lag-compensated hits (`LAG_COMP`). Everyone sees "ping N ms · fast/fallback" (top centre).
   Scripted two-window demo: ~0-2 visible jerks per 30 s at full speed (`?netdebug` meter, `?mute`).
   A downed pilot ejects in a pod; a wingmate scoops it and lands on Halcyon's runway to relaunch them.
+  Names: host Kestrel, then Wren, Merlin, Shrike; a "You are Wren" banner at start and "You're Wren" by the
+  ping. Radio lines say `{you}` (chatter.ts `named()`): the pilot who did it, or every pilot for wave calls;
+  voiced per callsign.
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
 - **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 12/16 wins (always loses a hauler);
   Lifeline 5/12.

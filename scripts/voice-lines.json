@@ -518,6 +518,27 @@
   "text": "Good kill, Kestrel."
  },
  {
+  "key": "e06aa609",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Good kill, Wren."
+ },
+ {
+  "key": "98a8ee96",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Good kill, Merlin."
+ },
+ {
+  "key": "3f2cf6cd",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Good kill, Shrike."
+ },
+ {
   "key": "3caa7be8",
   "who": "Halcyon Control",
   "voice": "bm_george",
@@ -530,6 +551,27 @@
   "voice": "bm_george",
   "speed": 1.05,
   "text": "Splash one for Kestrel."
+ },
+ {
+  "key": "e24f7f20",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Splash one for Wren."
+ },
+ {
+  "key": "0e4bd6cf",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Splash one for Merlin."
+ },
+ {
+  "key": "35a97544",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Splash one for Shrike."
  },
  {
   "key": "e0618f4d",
@@ -567,6 +609,27 @@
   "text": "That one is mine, Kestrel."
  },
  {
+  "key": "6f070f29",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "That one is mine, Wren."
+ },
+ {
+  "key": "f5058036",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "That one is mine, Merlin."
+ },
+ {
+  "key": "c54e306d",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "That one is mine, Shrike."
+ },
+ {
   "key": "f9ebf446",
   "who": "Lark",
   "voice": "am_michael",
@@ -593,6 +656,27 @@
   "voice": "am_michael",
   "speed": 1.05,
   "text": "We will cover you, Kestrel."
+ },
+ {
+  "key": "024c1cd9",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "We will cover you, Wren."
+ },
+ {
+  "key": "664929c6",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "We will cover you, Merlin."
+ },
+ {
+  "key": "fa992c5d",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "We will cover you, Shrike."
  },
  {
   "key": "6b78ef0e",
@@ -635,6 +719,27 @@
   "voice": "am_michael",
   "speed": 1.05,
   "text": "On your wing, Kestrel."
+ },
+ {
+  "key": "b18c1822",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "On your wing, Wren."
+ },
+ {
+  "key": "58a1e7a5",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "On your wing, Merlin."
+ },
+ {
+  "key": "f9db0fa6",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "text": "On your wing, Shrike."
  },
  {
   "key": "cfb6ee60",
@@ -700,6 +805,27 @@
   "text": "That one is mine, Kestrel."
  },
  {
+  "key": "61ca5521",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "That one is mine, Wren."
+ },
+ {
+  "key": "6c96b7de",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "That one is mine, Merlin."
+ },
+ {
+  "key": "a920dae5",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "That one is mine, Shrike."
+ },
+ {
   "key": "194f848e",
   "who": "Vane",
   "voice": "af_bella",
@@ -726,6 +852,27 @@
   "voice": "af_bella",
   "speed": 1.05,
   "text": "We will cover you, Kestrel."
+ },
+ {
+  "key": "cff15991",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "We will cover you, Wren."
+ },
+ {
+  "key": "9700326e",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "We will cover you, Merlin."
+ },
+ {
+  "key": "2d142d55",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "We will cover you, Shrike."
  },
  {
   "key": "93aca856",
@@ -768,6 +915,27 @@
   "voice": "af_bella",
   "speed": 1.05,
   "text": "On your wing, Kestrel."
+ },
+ {
+  "key": "ae194a8a",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "On your wing, Wren."
+ },
+ {
+  "key": "f5cb9c7d",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "On your wing, Merlin."
+ },
+ {
+  "key": "c77c228e",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "text": "On your wing, Shrike."
  },
  {
   "key": "f9ff8af8",
@@ -889,11 +1057,25 @@
   "text": "Vesk is down! That was their ace, Kestrel. Outstanding."
  },
  {
-  "key": "3548b07d",
+  "key": "76f3bc77",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
-  "text": "Vesk broke off and jumped out. We will see that one again."
+  "text": "Vesk is down! That was their ace, Wren. Outstanding."
+ },
+ {
+  "key": "3ee6402a",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Vesk is down! That was their ace, Merlin. Outstanding."
+ },
+ {
+  "key": "4607fa2b",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Vesk is down! That was their ace, Shrike. Outstanding."
  },
  {
   "key": "77dff9b7",
@@ -901,6 +1083,34 @@
   "voice": "bm_fable",
   "speed": 0.95,
   "text": "Not today. This is not over, Kestrel."
+ },
+ {
+  "key": "1f646961",
+  "who": "Vesk",
+  "voice": "bm_fable",
+  "speed": 0.95,
+  "text": "Not today. This is not over, Wren."
+ },
+ {
+  "key": "2d8b521e",
+  "who": "Vesk",
+  "voice": "bm_fable",
+  "speed": 0.95,
+  "text": "Not today. This is not over, Merlin."
+ },
+ {
+  "key": "9119d925",
+  "who": "Vesk",
+  "voice": "bm_fable",
+  "speed": 0.95,
+  "text": "Not today. This is not over, Shrike."
+ },
+ {
+  "key": "3548b07d",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Vesk broke off and jumped out. We will see that one again."
  },
  {
   "key": "37709848",

@@ -10,7 +10,7 @@ import type { Command, Loadout, Ship, SimEvent, World } from '../sim/types';
 import { byId, createWorld, makeAce, nearestHostile, spawnShip } from '../sim/world';
 import { check, newMissionState, placeRocks, spawnGroup, type Act, type MissionState } from './mission';
 import { MISSIONS } from './missions';
-import { ACE_DOWN, ACE_FLEE, ACE_NAME, aceEscaped, BAY_LINE, beamWarning, chance, CONTROL, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, ORDER_REPLIES, pick, WAVE_LINES, WING_KILL_LINES, WINGMEN, wingDownLine } from './chatter';
+import { ACE_DOWN, ACE_FLEE, ACE_NAME, aceEscaped, BAY_LINE, beamWarning, chance, CONTROL, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, named, ORDER_REPLIES, pick, together, WAVE_LINES, WING_KILL_LINES, WINGMEN, wingDownLine } from './chatter';
 
 export interface Msg {
   who: string;
@@ -72,7 +72,25 @@ export function spawnWave(g: Game, n: number, base?: number, d0 = 1600): void {
   };
   if (n >= 4) extra('gunship', 'Lancer', 0.5);
   if (n === 5) makeAce(extra('interceptor', ACE_NAME, -0.4));
-  say(g, CONTROL, WAVE_LINES[n - 1] ?? `Wave ${n} inbound. ${raiders + bombers} contacts.`);
+  const line = WAVE_LINES[n - 1];
+  say(g, CONTROL, line ? named(line, g.players ? together(g.players.map((p) => p.name)) : 'Kestrel') : `Wave ${n} inbound. ${raiders + bombers} contacts.`);
+}
+
+/**
+ * Who a radio line is said to (`{you}`): Kestrel in single-player; in co-op the pilot flying ship `id`, else the
+ * pilot nearest to (x, y).
+ */
+function callsign(g: Game, id: number, x = 0, y = 0): string {
+  if (!g.players) return 'Kestrel';
+  const mine = g.players.find((p) => p.id === id);
+  if (mine) return mine.name;
+  let best = g.players[0].name, bd = Infinity;
+  for (const p of g.players) {
+    const s = byId(g.world, p.id);
+    const d = s ? (s.x - x) ** 2 + (s.y - y) ** 2 : Infinity;
+    if (d < bd) { bd = d; best = p.name; }
+  }
+  return best;
 }
 
 function spawnWingman(g: Game, name: string, x: number, y: number, a: number): Ship {
@@ -279,11 +297,11 @@ function applyRules(g: Game, ev: SimEvent[]): void {
       }
       if (e.team === 1) {
         g.score += SHIPS[e.kind].pts * (e.name === ACE_NAME ? 4 : 1);
-        if (e.name === ACE_NAME) { say(g, CONTROL, ACE_DOWN); if (m) m.story.vesk = 'dead'; }
+        const killer = w.ships.find((s) => s.id === e.by), you = callsign(g, e.by, killer?.x, killer?.y);
+        if (e.name === ACE_NAME) { say(g, CONTROL, named(ACE_DOWN, you)); if (m) m.story.vesk = 'dead'; }
         if (m) m.kills++;
-        const killer = w.ships.find((s) => s.id === e.by);
-        if (e.by === g.pid || g.players?.some((pl) => pl.id === e.by)) { if (chance(w, e.id, 0.45)) say(g, CONTROL, pick(w, e.id, KILL_LINES)); }
-        else if (killer && killer.team === 0 && killer.ai && !killer.route && chance(w, e.id, 0.6)) say(g, killer.name, pick(w, e.id, WING_KILL_LINES));
+        if (e.by === g.pid || g.players?.some((pl) => pl.id === e.by)) { if (chance(w, e.id, 0.45)) say(g, CONTROL, named(pick(w, e.id, KILL_LINES), you)); }
+        else if (killer && killer.team === 0 && killer.ai && !killer.route && chance(w, e.id, 0.6)) say(g, killer.name, named(pick(w, e.id, WING_KILL_LINES), you));
       } else if (g.players?.some((pl) => pl.id === e.id)) {
         // co-op: the pilot ejects (coopRules)
       } else if (e.id === g.pid) {
@@ -295,7 +313,7 @@ function applyRules(g: Game, ev: SimEvent[]): void {
         }
       } else if (e.kind === 'wing') say(g, CONTROL, wingDownLine(e.name));
       else if (e.kind === 'freighter') say(g, e.name, HAULER_BREACH);
-    } else if (e.t === 'flee') say(g, e.name, ACE_FLEE);
+    } else if (e.t === 'flee') { const ace = byId(w, e.id); say(g, e.name, named(ACE_FLEE, callsign(g, -1, ace?.x, ace?.y))); }
     else if (e.t === 'escaped') { say(g, CONTROL, aceEscaped(e.name)); if (m) { m.dead.push(e.name); if (e.name === ACE_NAME) m.story.vesk = 'escaped'; } }
     else if (e.t === 'subDown' && e.by === g.pid) {
       g.score += 250;
@@ -309,9 +327,10 @@ function applyRules(g: Game, ev: SimEvent[]): void {
     else if (e.t === 'arrive') {
       if (m && e.group) m.arrived[e.group] = (m.arrived[e.group] ?? 0) + 1;
       g.score += 500;
-    } else if (e.t === 'order' && e.id === g.pid) {
+    } else if (e.t === 'order' && (e.id === g.pid || g.players?.some((pl) => pl.id === e.id))) {
+      const you = callsign(g, e.id);
       w.ships.filter((s) => s.team === 0 && s.ai && !s.route && s.kind === 'wing').forEach((s, i) =>
-        say(g, s.name, pick(w, s.id, ORDER_REPLIES[e.o]), 0.3 + i * 0.7));
+        say(g, s.name, named(pick(w, s.id, ORDER_REPLIES[e.o]), you), 0.3 + i * 0.7));
     }
   }
 }

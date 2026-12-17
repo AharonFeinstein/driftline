@@ -122,7 +122,7 @@ export class Overlay {
     this.render(`<h1>Driftline <span class="ver">${esc(__VERSION__)}</span></h1>
 <p>You're Kestrel, a fighter pilot for Halcyon Control. The Ashen Reach is choking the ore lanes over Thessaly, and now they've brought a destroyer.</p>
 ${groups.map((g) => `<h2 class="sub">${esc(g)}</h2><div class="row modes">${list.filter((m) => m.group === g).map(btn).join('')}</div>`).join('')}
-<h2 class="sub">Free play</h2><div class="row modes"><button class="alt" id="alt"><b>Skirmish</b><span>Endless waves of raiders and bombers</span></button>${onCoop ? '<button class="alt" id="coop"><b>Co-op</b><span>Two pilots online: endless waves, rescue each other</span></button>' : ''}${onIntro ? '<button class="alt" id="intro"><b>The story so far</b><span>Replay the intro</span></button>' : ''}</div>
+<h2 class="sub">Free play</h2><div class="row modes"><button class="alt" id="alt"><b>Skirmish</b><span>Endless waves of raiders and bombers</span></button>${onCoop ? '<button class="alt" id="coop"><b>Co-op</b><span>Up to 4 pilots online: endless waves, rescue each other</span></button>' : ''}${onIntro ? '<button class="alt" id="intro"><b>The story so far</b><span>Replay the intro</span></button>' : ''}</div>
 ${FLIGHT_NOTE}${controlsHTML()}
 <p class="note">Prototype: placeholder ships, story and sound.</p>`, { alt: onSkirmish, ...(onIntro ? { intro: onIntro } : {}), ...(onCoop ? { coop: onCoop } : {}) });
     for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-mission]')) b.onclick = () => onPick(b.dataset.mission!);
@@ -166,7 +166,7 @@ ${FLIGHT_NOTE}${controlsHTML()}
   coop(pick: LoadoutPick, onHost: () => void, onJoin: () => void, onBack: () => void): void {
     this.render(`<h1>Co-op</h1>
 <p>Fly with a friend online: endless waves of Ashen fighters, with Lark and Vane on your wing and the carrier Halcyon behind you. If one of you is shot down they eject: the other scoops up the pod (fly slowly over it) and lands it on Halcyon's runway, and they relaunch in a new Heron. If you're both in pods, or Halcyon falls, it's over.</p>
-<p class="note">One of you hosts and gets a code; the other joins with it. You talk to each other directly (peer to peer); a free public server only introduces you.</p>
+<p class="note">One of you hosts and gets a code; up to three more join with it. The host flies as Kestrel, then Wren, Merlin and Shrike in joining order. Games run on the Driftline game server.</p>
 ${loadoutHTML(pick)}
 <div class="row"><button class="go" id="go">Host a game</button><button class="go" id="join">Join a game</button><button class="alt" id="alt">Back</button></div>`, { go: onHost, join: onJoin, alt: onBack });
     for (const el of this.body.querySelectorAll<HTMLButtonElement>('[data-gun],[data-msl]')) {
@@ -177,7 +177,7 @@ ${loadoutHTML(pick)}
   /** Co-op host: the code (and a QR code of the join link) while waiting; `status` replaces the wait line. */
   hosting(code: string | undefined, qr: string | undefined, link: string | undefined, status: string, onCancel: () => void): void {
     this.render(`<h1>Host co-op</h1>
-${code ? `<p>Give your wingmate this code. They pick <b>Co-op → Join</b> and type it in${qr ? ', or scan the QR code with their phone camera' : ''}.</p>
+${code ? `<p>You'll fly as <b>Kestrel</b>. Give your wingmates this code. They pick <b>Co-op → Join</b> and type it in${qr ? ', or scan the QR code with their phone camera' : ''}.</p>
 <div class="coop-code">${esc(code)}</div>${qr ? `<div class="coop-qr">${qr}</div>` : ''}${link ? `<p class="note coop-link">${esc(link)}</p>` : ''}` : ''}
 <p class="coop-status">${esc(status)}</p>
 <div class="row"><button class="alt" id="alt">Cancel</button></div>`, { alt: onCancel });
