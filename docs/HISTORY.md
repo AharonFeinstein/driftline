@@ -639,3 +639,14 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   - Checked: 119 tests; two WebKit windows through a local server ("ping 2 ms · fast") and through the droplet from
     the owner's Mac ("ping 64 ms · fast"), no page errors. CI deploy (a forced-command deploy key in GitHub
     secrets) was held back for the owner's OK; deploy is `scripts/deploy-server.sh` for now.
+- **Co-op demo by script** (owner: "demo it yourself with the two window, and move the players around"). Two WebKit
+  windows through the droplet, classic keys scripted for 30 s, `?netdebug` meter (app/netDebug.ts: per drawn ship,
+  the change in per-frame movement; > 2 m = a visible jerk) and `?mute` (owner: test sound "annoying").
+  - Found and fixed: own escape pod predicted as a fighter (now `shipCmd()` shared with step.ts); a scooped pod
+    snapped up to ~70 m onto the tow line (now reeled in, `SCOOP.reel`); own towed pod tugged back and forth
+    (follows the tug as drawn); own-ship corrections snapped halfway at once (now drawn away over ~8 frames,
+    `NET.settle`). An early meter that used stored velocity overcounted towed pods (they swing round a turning tug).
+  - After: weaving at 566 m/s for 30 s, own ship 0-2 jerks / 1920 frames, the other pilot 0-1, ping 72-78 ms
+    "fast", snapshots ~1.3-2 KB. The other pilot is drawn ~0.19 s behind (interpolation delay + one way).
+  - Note: scripted pilots flying straight at wave 1 were both down in 5-10 s; co-op wave 1 (x1.5, 900 m out at
+    launch) may be harsh for real players too.

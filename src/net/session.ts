@@ -7,9 +7,9 @@
 import type { Game } from '../game/campaign';
 import { fly } from '../sim/flight';
 import { lead, wrapA } from '../sim/math';
-import { gunSpec, STEP } from '../sim/step';
+import { gunSpec, shipCmd, STEP } from '../sim/step';
 import { hullValue, isCapital, isPod, targetOf } from '../sim/targets';
-import { GIMBAL, GUN_PORTS, SHIPS } from '../sim/tuning';
+import { GIMBAL, GUN_PORTS, SCOOP, SHIPS } from '../sim/tuning';
 import type { Command, Loadout, Ship, Shot, SimEvent } from '../sim/types';
 import { byId } from '../sim/world';
 import { grow, type Link, type Msg, patch, sendFast, unpackEvents } from './protocol';
@@ -32,8 +32,11 @@ export const NET = {
   maxExtrap: 0.25,
   /** guest: ms between pings */
   pingEvery: 500,
-  /** guest: a corrected own ship starts this share of the way back toward where it was drawn (unless > snapDist m) */
-  blend: 0.5,
+  /**
+   * own ship: a correction from the server is drawn away gradually: the gap to where it was drawn shrinks to this
+   * share each frame (0.82: mostly gone in ~8 frames), unless it's over snapDist m (then it jumps)
+   */
+  settle: 0.82,
   snapDist: 150,
   /** decoded snapshots a guest keeps to draw from */
   buffer: 24,
@@ -69,6 +72,9 @@ export class GuestNet {
   private lastArrive = 0;
   private lastPing = 0;
   private me?: Ship;
+  /** own ship: drawn this far (m) from its predicted spot while a correction settles */
+  private offX = 0;
+  private offY = 0;
   private local: Shot[] = [];
   private lcd = 0;
 
@@ -124,12 +130,16 @@ export class GuestNet {
     const s = byId(g.world, this.myId(g));
     if (!s) { this.me = undefined; return; }
     const me: Ship = structuredClone(s);
-    if (me.tow === undefined) for (const p of this.pending) fly(me, p.c, g.world.planet, STEP);
+    // the same rules as the server's step (a pod only steers): what we draw is what it will do
+    if (me.tow === undefined) for (const p of this.pending) fly(me, shipCmd(me, p.c), g.world.planet, STEP);
     const was = this.me;
-    if (was && was.id === me.id && Math.hypot(was.x - me.x, was.y - me.y) < NET.snapDist) {
-      me.x += (was.x - me.x) * NET.blend;
-      me.y += (was.y - me.y) * NET.blend;
-    }
+    // towed: we follow the tug as it's drawn (in the past), not the server's newer spot, or it would tug back and forth
+    if (me.tow !== undefined && was && was.id === me.id && was.tow === me.tow) { me.x = was.x; me.y = was.y; me.a = was.a; }
+    else if (was && was.id === me.id) {
+      // keep drawing it where it was; the gap closes over the next frames (frame())
+      const ox = was.x + this.offX - me.x, oy = was.y + this.offY - me.y;
+      if (Math.hypot(ox, oy) < NET.snapDist) { this.offX = ox; this.offY = oy; } else this.offX = this.offY = 0;
+    } else this.offX = this.offY = 0;
     this.me = me;
   }
 
@@ -183,13 +193,19 @@ export class GuestNet {
     }
     const ev: SimEvent[] = [];
     if (this.me) {
-      if (this.me.tow === undefined) fly(this.me, cmd, w.planet, dt);
+      if (this.me.tow === undefined) fly(this.me, shipCmd(this.me, cmd), w.planet, dt);
       else {
-        const tug = ships.find((s) => s.id === this.me!.tow);
-        if (tug) { const back = SHIPS[tug.kind].r + 34; this.me.x = tug.x - Math.cos(tug.a) * back; this.me.y = tug.y - Math.sin(tug.a) * back; this.me.a = tug.a; }
+        // towed: follow the tug as drawn, the way the sim reels it onto the line (pods.ts)
+        const tug = ships.find((s) => s.id === this.me!.tow), me = this.me;
+        if (tug) {
+          const back = SHIPS[tug.kind].r + SCOOP.back, k = Math.min(1, SCOOP.reel * dt);
+          me.x += (tug.x - Math.cos(tug.a) * back - me.x) * k; me.y += (tug.y - Math.sin(tug.a) * back - me.y) * k;
+          me.vx = tug.vx; me.vy = tug.vy; me.a = tug.a;
+        }
       }
       this.fire(cmd, ships, ev, dt);
-      ships.push(structuredClone(this.me));
+      this.offX *= NET.settle; this.offY *= NET.settle;
+      ships.push({ ...structuredClone(this.me), x: this.me.x + this.offX, y: this.me.y + this.offY });
     }
     w.ships = ships;
     const age = rt - A.t;
@@ -219,7 +235,7 @@ export class GuestNet {
     if (me.wep < G.cost) return;
     const fx = Math.cos(me.a), fy = Math.sin(me.a), sc = SHIPS[me.kind].r / 15, port = GUN_PORTS[me.kind];
     const ox = port ? port[0] : 10 * sc, oy = (me.gi++ % 2 ? 1 : -1) * (port ? port[1] : 5 * sc);
-    const x = me.x + fx * ox - fy * oy, y = me.y + fy * ox + fx * oy;
+    const x = me.x + this.offX + fx * ox - fy * oy, y = me.y + this.offY + fy * ox + fx * oy;
     let ba = me.a;
     const gt = targetOf({ ships } as Game['world'], me.tgt);
     if (cmd.gimbal && gt && gt.team !== me.team && !(isCapital(gt.ship) && !gt.sub)) {

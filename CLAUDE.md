@@ -46,6 +46,8 @@ Everything must stay original: names, ships, factions, story, art, sound.
   only if the bundle changed). The page only joins a server with the same `__NET_VERSION__` (hash of
   src/sim, ai, game, net and server/: `scripts/netver.mjs`): **after pushing a change there, deploy the server**.
   `npm run server` runs one locally (ws://localhost:8787, what dev builds use); `?server=URL` points a page at one.
+  Page options for tests: `?mute` (silent; the owner finds test windows' sound annoying), `?netdebug`
+  (`window.__net.stats()`: per-frame jerks of each drawn ship, ping, lane).
   Rebuilding the droplet: `server/deploy/setup.sh`.
 
 ## Layout

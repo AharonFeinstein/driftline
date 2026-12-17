@@ -73,7 +73,10 @@ describe('co-op', () => {
     const pod = pilotShip(g, 1), host = pilotShip(g, 0);
     // fly over the pod slowly: it's scooped up and trails behind on the tow line
     host.x = pod.x + 20; host.y = pod.y; host.vx = pod.vx; host.vy = pod.vy;
-    run(g, 0.1);
+    // it's reeled onto the line: no jump on pickup
+    let px = pod.x, py = pod.y, jump = 0;
+    for (let i = 0; i < 6; i++) { tickGame(g, {}, STEP, [{}]); jump = Math.max(jump, Math.hypot(pod.x - px - pod.vx * STEP, pod.y - py - pod.vy * STEP)); px = pod.x; py = pod.y; }
+    expect(jump).toBeLessThan(12);
     expect(pod.tow).toBe(host.id);
     expect(g.comms.some((m) => m.text.includes('in tow'))).toBe(true);
     run(g, 1, { thrust: 1 });

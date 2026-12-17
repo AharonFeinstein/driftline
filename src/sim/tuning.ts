@@ -203,9 +203,9 @@ export const LAG_COMP = { max: 0.3 };
 /**
  * Co-op escape pods. A player (not an AI) flying within `reach` m of a pod at under `maxRel` m/s relative
  * scoops it up; it trails `back` m behind on a tow line and is delivered when the tug lands on the carrier's
- * runway (BAY).
+ * runway (BAY). `reel`: how fast (1/s) a just-scooped pod is pulled onto the line (no jump on pickup).
  */
-export const SCOOP = { reach: 40, maxRel: 160, back: 34 };
+export const SCOOP = { reach: 40, maxRel: 160, back: 34, reel: 8 };
 /**
  * Co-op: `perPilot`: each pilot after the first makes the waves this much bigger (2 pilots x1.5, 4 x2.5).
  * `maxPilots`: players in one game. `launchAhead`: a relaunched fighter starts this far up the runway from the

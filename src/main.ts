@@ -1,6 +1,7 @@
 // Boot and the fixed-step loop. Wires devices -> command -> game -> renderer/audio.
 import './style.css';
 import { type Game, type Mode, missionDef, newGame, player, say, tickGame } from './game/campaign';
+import { netDebug } from './app/netDebug';
 import { connect } from './net/client';
 import { cleanCode } from './net/protocol';
 import { GuestNet } from './net/session';
@@ -46,6 +47,8 @@ const view = createView(el<HTMLCanvasElement>('c'));
 const overlay = new Overlay(el('ov'), el('ovb'));
 const fx = new Fx();
 const sound = new Sound();
+// `?mute`: start silent (automated test windows; M toggles it as usual)
+if (new URLSearchParams(location.search).has('mute')) sound.muted = true;
 
 let missionId = MISSION_LIST[0].id;
 let game: Game = newGame('mission', undefined, missionId);
@@ -109,6 +112,8 @@ function menu(): void {
 
 // ------------------------------------------------------------------ co-op (the game server runs it; see src/net)
 let guestNet: GuestNet | undefined;
+/** `?netdebug`: per-frame smoothness numbers (app/netDebug.ts) */
+const meter = netDebug();
 /** set while we close links on purpose (no "connection lost" card) */
 let leaving = false;
 const coopUrl = (code: string) => `${location.origin}${location.pathname}?join=${code}`;
@@ -357,6 +362,7 @@ function tick(): void {
       if (overShown && !s.game.over) { overShown = false; overPending = undefined; overlay.hide(); fx.reset(); clearScars(); } // relaunched
       game = s.game;
       ev = s.ev;
+      meter?.(game, STEP, () => ({ ping: Math.round(guestNet!.ping), route: guestNet!.route(), bytes: guestNet!.lastBytes }));
     } else ev = [];
   } else ev = tickGame(game, cmd, STEP);
   fx.fromEvents(ev, game.pid, view, game.world);

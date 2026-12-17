@@ -43,6 +43,7 @@ narrated intro played as live engine scenes. Published as an installable web app
   certificate) plus a WebRTC data channel to the server for commands/snapshots (lossy, commands repeated);
   snapshots as changes (~2 KB, ~40 KB/s). Others drawn ~0.1 s in the past between real snapshots, own ship and
   bolts at once, lag-compensated hits (`LAG_COMP`). Everyone sees "ping N ms · fast/fallback" (top centre).
+  Scripted two-window demo: ~0-2 visible jerks per 30 s at full speed (`?netdebug` meter, `?mute`).
   A downed pilot ejects in a pod; a wingmate scoops it and lands on Halcyon's runway to relaunch them.
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
 - **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 12/16 wins (always loses a hauler);
@@ -85,6 +86,7 @@ narrated intro played as live engine scenes. Published as an installable web app
 
 - An off-screen target arrow can sit under the comms panel.
 - Real phone and real DualSense not tried yet. Audio never checked by ear.
+- Co-op wave 1 may be harsh: scripted pilots flying straight at it were both down in 5-10 s.
 - Co-op: the server is deployed by hand (`scripts/deploy-server.sh`); a push that changes the game logic makes
   co-op refuse to join ("different version") until it's deployed. Missiles appear after a round trip (bolts are
   local). Unused leftovers: repo secrets DRIFTLINE_RELAY_USER/PASS, `.env.local`, the Metered account.

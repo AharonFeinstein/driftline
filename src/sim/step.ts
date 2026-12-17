@@ -7,6 +7,10 @@ import { maxHull } from './world';
 import { ACE, DODGE, FLARE, GIMBAL, GUN, GUN_PORTS, GUNS, HULL_PEN, LAG_COMP, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
 import type { Command, Ship, SimEvent, World } from './types';
 
+/** What a ship can do with a command: an escape pod only steers (towed, it just follows its tug: runPods). */
+export const shipCmd = (s: Ship, c: Command): Command =>
+  isPod(s) ? (s.tow !== undefined ? {} : { turn: c.turn, thrust: c.thrust, strafe: c.strafe }) : c;
+
 /** The gun a ship fires: its loadout gun (player), else its class gun as a pulse bolt. */
 export function gunSpec(s: Ship): { dmg: number; cd: number; cost: number; speed: number; life: number; n: number; spread: number } {
   if (s.gun) return GUNS[s.gun];
@@ -52,8 +56,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     if (s.dead) continue;
     const k = SHIPS[s.kind];
     let c = cmds[s.id] ?? {};
-    // an escape pod only steers (towed, it just follows its tug: runPods)
-    if (isPod(s)) c = s.tow !== undefined ? {} : { turn: c.turn, thrust: c.thrust, strafe: c.strafe };
+    c = shipCmd(s, c);
     if (c.tgt !== undefined) s.tgt = c.tgt;
     if (c.lag !== undefined) s.lag = cl(c.lag, 0, LAG_COMP.max);
     if (c.ets !== undefined) shiftEts(s, c.ets);
@@ -153,7 +156,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
   }
 
   collideHulls(w, ev);
-  runPods(w, ev);
+  runPods(w, ev, dt);
   moveRocks(w, dt);
   collideRocks(w, ev);
 
