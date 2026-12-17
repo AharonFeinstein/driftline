@@ -28,9 +28,19 @@ jobs:
       - run: npm ci
       - run: npm run verify
       - run: npm run build
-      # co-op: the page only plays with a game server of the same protocol version (scripts/netver.mjs). The
-      # server is deployed with scripts/deploy-server.sh; this shows which version the page expects.
+      # co-op: the page only plays with a game server of the same protocol version (scripts/netver.mjs), so the
+      # server goes out first; the page deploys only if that worked. The deploy key can only run the droplet's
+      # /opt/driftline/deploy.sh (forced command), which restarts the server only if the bundle changed.
       - run: node -e "import('./scripts/netver.mjs').then((m) => console.log('co-op net version', m.netVersion()))"
+      - name: Deploy the co-op game server
+        env:
+          DEPLOY_KEY: ${{ secrets.DRIFTLINE_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          echo '146.190.176.144 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEE6jaLb/VAvJ2TRr+ujN7ydCiV7qWIYo5iGCvxlzuVO' > ~/.ssh/known_hosts
+          DEPLOY_SSH="ssh -i $HOME/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@146.190.176.144" ./scripts/deploy-server.sh
+          curl -fsS https://146.190.176.144/health
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

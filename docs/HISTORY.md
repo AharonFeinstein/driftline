@@ -658,3 +658,9 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   is unchanged (Kestrel). 30 new Kokoro recordings (each named line x Wren/Merlin/Shrike). Wingman orders now
   get replies from any co-op pilot, not just the first. In game: "You are Wren / Flying with Kestrel" banner
   for 6 s at start and relaunch, "You're Wren · ping..." line; host card says "You'll fly as Kestrel".
+- **Server deployed by CI** (owner OK, 2026-12-17; asked whether the server should be its own repo: no, it is two
+  files around the same sim/game code and must ship in step with the page). A new ed25519 key whose line in the
+  droplet's root authorized_keys is `command="/opt/driftline/deploy.sh",restrict` (checked: asking it for a shell
+  runs the install script instead); private half only in the repo secret `DRIFTLINE_DEPLOY_KEY`. pages.yml deploys
+  the server after verify/build and before the page; a failed server deploy stops the page deploy. Removed the
+  relay leftovers (repo secrets DRIFTLINE_RELAY_USER/PASS, `.env.local`).

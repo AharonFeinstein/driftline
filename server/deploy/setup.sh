@@ -2,6 +2,9 @@
 # One-time droplet setup (already run on the current droplet; kept to rebuild it): Node 22, certbot (IP
 # certificate, renewed by its timer; the hook hands it to the server), service user, systemd unit, deploy script.
 # Run as root: IP=<reserved ip> sh setup.sh   (with driftline.service and deploy.sh next to it)
+# Then CI's deploy key: append to /root/.ssh/authorized_keys
+#   command="/opt/driftline/deploy.sh",restrict ssh-ed25519 <public key> driftline-ci
+# put the private key in the repo secret DRIFTLINE_DEPLOY_KEY, and the new host key in pages.yml.
 set -eu
 : "${IP:?set IP}"
 export DEBIAN_FRONTEND=noninteractive

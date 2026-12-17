@@ -75,8 +75,8 @@ narrated intro played as live engine scenes. Published as an installable web app
 1. Owner feel notes on flight (turn rate, braking, cruise, camera) -> `tuning.ts` / `CAMERA`.
 2. Ore Lane fun/winnable? Then campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using
    the `approach`/`alarm` story keys.
-3. Co-op: owner tries the server version on phones (ping, fast/fallback, feel; 3-4 players). Then: deploy the
-   server from CI (needs the owner's OK for a deploy key), co-op HUD polish.
+3. Co-op: owner tries it on phones with 3-4 players (feel, wave 1). Then: rejoin after a dropped connection,
+   co-op HUD polish, story missions in co-op.
 
 ## Engineering backlog (from the 2026-12-16 review)
 
@@ -90,7 +90,6 @@ narrated intro played as live engine scenes. Published as an installable web app
 - An off-screen target arrow can sit under the comms panel.
 - Real phone and real DualSense not tried yet. Audio never checked by ear.
 - Co-op wave 1 may be harsh: scripted pilots flying straight at it were both down in 5-10 s.
-- Co-op: the server is deployed by hand (`scripts/deploy-server.sh`); a push that changes the game logic makes
-  co-op refuse to join ("different version") until it's deployed. Missiles appear after a round trip (bolts are
-  local). Unused leftovers: repo secrets DRIFTLINE_RELAY_USER/PASS, `.env.local`, the Metered account.
+- Co-op: missiles appear after a round trip (bolts are local). A dropped connection can't rejoin its ship.
+  The Metered relay account is unused (owner may close it).
 - `?shot` WebKit screenshots don't run requestAnimationFrame; `__driftline.run()` steps the sim itself.

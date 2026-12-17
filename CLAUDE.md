@@ -36,19 +36,21 @@ Everything must stay original: names, ships, factions, story, art, sound.
   (`__VERSION__`, vite.config.ts; `+` = uncommitted changes), checkable against `git rev-list --count HEAD`.
 - `prototype/index.html`: the original single-file prototype, kept for reference only.
 - **Web app**: pushing to `main` on GitHub (`AharonFeinstein/driftline`, public) runs
-  `.github/workflows/pages.yml` (verify, build, deploy `dist/` to Pages):
+  `.github/workflows/pages.yml` (verify, build, deploy the co-op server, then `dist/` to Pages):
   https://aharonfeinstein.github.io/driftline/ . `public/` holds the install files (manifest, `sw.js`
   offline cache, icons); `src/main.ts` registers the worker except inside a frame (the claude.ai artifact).
 - **Co-op game server**: DigitalOcean droplet `driftline` (fra1, $6/mo, owner's account; `doctl` is logged in),
   reserved IP 146.190.176.144, `ssh driftline` (key `~/.ssh/driftline_ed25519`). Runs `server/main.ts` as the
   systemd unit `driftline` (wss on 443 with a Let's Encrypt IP certificate that certbot renews every few days,
-  WebRTC UDP 40000-40199); `curl https://146.190.176.144/health`. Deploy: `scripts/deploy-server.sh` (restarts
-  only if the bundle changed). The page only joins a server with the same `__NET_VERSION__` (hash of
-  src/sim, ai, game, net and server/: `scripts/netver.mjs`): **after pushing a change there, deploy the server**.
+  WebRTC UDP 40000-40199); `curl https://146.190.176.144/health`. Deployed by CI on every push to `main`
+  (secret `DRIFTLINE_DEPLOY_KEY`, a key the droplet only lets run `/opt/driftline/deploy.sh`), before the page;
+  by hand: `scripts/deploy-server.sh` (restarts only if the bundle changed). The page only joins a server with the
+  same `__NET_VERSION__` (hash of src/sim, ai, game, net and server/: `scripts/netver.mjs`), so don't deploy the
+  server by hand ahead of a push unless you push right after (live co-op refuses to join in between).
   `npm run server` runs one locally (ws://localhost:8787, what dev builds use); `?server=URL` points a page at one.
   Page options for tests: `?mute` (silent; the owner finds test windows' sound annoying), `?netdebug`
   (`window.__net.stats()`: per-frame jerks of each drawn ship, ping, lane).
-  Rebuilding the droplet: `server/deploy/setup.sh`.
+  Rebuilding the droplet: `server/deploy/setup.sh`, then a new CI key and host key (see its header).
 
 ## Layout
 
