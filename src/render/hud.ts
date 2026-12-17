@@ -6,6 +6,7 @@ import { isCapital, targetOf, type Target } from '../sim/targets';
 import { cl, dist, lead, TAU } from '../sim/math';
 import { BEAM, DODGE, SHIPS } from '../sim/tuning';
 import { maxHull } from '../sim/world';
+import { bayPos } from '../sim/capital';
 import type { Ship } from '../sim/types';
 import { bar, C, panel, txt, wrapText } from './draw';
 import { deviceOf, prompt, type Device } from '../ui/prompts';
@@ -39,8 +40,25 @@ function markerR(t: Target): number {
 export const targetName = (t: Target): string => (t.sub ? `${t.ship.name}: ${t.sub.name}` : t.ship.name);
 
 /** The mission's nav point: a pulsing ring in space, or an arrow at the screen edge with its distance. */
+/** Co-op: where to go now. Towing a pod: the carrier's runway. A wingmate in a pod: go get them. In one: your rescuer. */
+function coopNav(g: Game, p: Ship): { x: number; y: number; r: number; label: string } | undefined {
+  if (!g.players) return undefined;
+  const w = g.world;
+  if (p.kind === 'pod') {
+    const tug = p.tow !== undefined ? w.ships.find((s) => s.id === p.tow) : undefined;
+    if (tug) return undefined;
+    const mate = g.players.map((pl) => w.ships.find((s) => s.id === pl.id)).find((s) => s && s.id !== p.id && s.kind !== 'pod');
+    return mate ? { x: mate.x, y: mate.y, r: 40, label: `${mate.name} (your ride)` } : undefined;
+  }
+  const towing = w.ships.find((s) => s.kind === 'pod' && s.tow === p.id);
+  const c = w.ships.find((s) => s.kind === 'carrier' && s.team === p.team);
+  if (towing && c) { const [x, y] = bayPos(c); return { x, y, r: 70, label: `Land on ${c.name}` }; }
+  const pod = w.ships.find((s) => s.kind === 'pod' && s.team === p.team && s.tow === undefined);
+  return pod ? { x: pod.x, y: pod.y, r: 40, label: `Scoop up ${pod.name}` } : undefined;
+}
+
 function drawNav(v: View, g: Game, p: Ship): void {
-  const n = g.mission?.nav;
+  const n = g.mission?.nav ?? coopNav(g, p);
   if (!n) return;
   const ctx = v.ctx, [sx, sy] = toScreen(v, n.x, n.y), m = 46, d = Math.hypot(n.x - p.x, n.y - p.y);
   const dist = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;

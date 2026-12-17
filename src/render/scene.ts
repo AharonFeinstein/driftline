@@ -484,6 +484,24 @@ export function drawBeams(v: View, w: World): void {
  * Friendly carriers' runways (drawn over the hull, under fighters): sequenced approach lights running in
  * from behind the stern, the landing stretch outlined (bright while you're on the deck), and a label.
  */
+/** Co-op tow lines: a taut cable from each towed escape pod to its tug, and a blinking beacon on loose pods. */
+export function drawTows(v: View, w: World): void {
+  const { ctx } = v, z = v.cam.z, blink = Math.floor(performance.now() / 400) % 2 === 0;
+  for (const p of w.ships) {
+    if (p.kind !== 'pod' || p.dead) continue;
+    const [px, py] = toScreen(v, p.x, p.y);
+    const tug = p.tow !== undefined ? w.ships.find((s) => s.id === p.tow) : undefined;
+    if (tug) {
+      const r = SHIPS[tug.kind].r, [tx, ty] = toScreen(v, tug.x - Math.cos(tug.a) * r * 0.8, tug.y - Math.sin(tug.a) * r * 0.8);
+      ctx.strokeStyle = 'rgba(200,215,230,.75)';
+      ctx.lineWidth = Math.max(1, 1.5 * z);
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(tx, ty); ctx.stroke();
+    } else if (blink) {
+      drawGlow(ctx, '#ffbe5a', px, py, 16 * Math.max(z, 0.6), 0.8);
+    }
+  }
+}
+
 export function drawBays(v: View, w: World, pid: number): void {
   const { ctx } = v, z = v.cam.z, t = performance.now() / 1000;
   const me = w.ships.find((o) => o.id === pid);

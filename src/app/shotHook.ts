@@ -1,6 +1,6 @@
 // Screenshot/test hook, only with ?shot in the URL (scripts/shot.mjs drives it). Never on in normal play.
 // Exposes window.__driftline; see CLAUDE.md "Commands" for the matching `npm run shot` flags.
-import { type Game, newGame, player, tickGame } from '../game/campaign';
+import { type Game, newCoop, newGame, player, tickGame } from '../game/campaign';
 import { hostileTargets } from '../sim/targets';
 import { STEP } from '../sim/step';
 import { hitCapital, hurt } from '../sim/capital';
@@ -31,6 +31,8 @@ export interface ShotHost {
 
 export function installShotHook(h: ShotHost): void {
   let voiceProbe = '';
+  /** co-op shots: draw as this pilot (players index) */
+  let coopView = 0;
   const w = window as unknown as Record<string, unknown>;
   w.GP = { state: true }; // what the WebKit helper waits for
   const fxStep = (ev: SimEvent[]) => { const g = h.game(); h.fx.fromEvents(ev, g.pid, h.view, g.world); };
@@ -43,6 +45,7 @@ export function installShotHook(h: ShotHost): void {
       for (let t = 0; t < seconds; t += STEP) {
         h.setLastCmd(cmd);
         fxStep(tickGame(g, cmd, STEP));
+        if (g.players) g.pid = g.players[coopView]?.id ?? g.pid;
         h.fx.emit(g.world, g.pid);
         h.fx.draw(h.view, STEP);
       }
@@ -55,6 +58,27 @@ export function installShotHook(h: ShotHost): void {
     /** hold the camera zoom (whole-planet shots) */
     zoom(z: number) { h.view.cam.fixZ = z; },
     skirmish() { h.setGame(newGame('skirmish', 42)); },
+    /**
+     * co-op (no network): 'start'; 'pod' (Wren shot down, seen from the pod); 'scoop' (seen from Kestrel);
+     * 'tow' (Kestrel towing Wren's pod)
+     */
+    coop(stage = 'start') {
+      const g = newCoop(42, [DEFAULT_LOADOUT, DEFAULT_LOADOUT]), w = g.world;
+      coopView = stage === 'pod' ? 1 : 0;
+      if (stage !== 'start') {
+        const wren = w.ships.find((s) => s.id === g.players![1].id)!, k = w.ships.find((s) => s.id === g.players![0].id)!;
+        wren.x = k.x + 260; wren.y = k.y - 60;
+        w.shots.push({ k: 'b', x: wren.x, y: wren.y, vx: 0, vy: 0, team: 1, o: -1, dmg: 1e6, life: 1, tg: -1 });
+        tickGame(g, {}, STEP);
+        w.shots = w.shots.filter((m) => m.dmg < 1e6);
+        if (stage === 'tow') {
+          const pod = w.ships.find((s) => s.id === g.players![1].id)!;
+          k.x = pod.x + 20; k.y = pod.y; k.vx = pod.vx; k.vy = pod.vy;
+          for (let i = 0; i < 30; i++) tickGame(g, {}, STEP);
+        }
+      }
+      h.setGame(g);
+    },
     /** spawn enemies in front of the player for screenshots: 'interceptor', 'gunship', 'ace' */
     spawn(kinds: string[]) {
       const g = h.game(), p = player(g);

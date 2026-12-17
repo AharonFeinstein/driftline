@@ -1,7 +1,8 @@
 import { collideHulls, collideRocks, hasLive, hitCapital, hitRock, hurt, moveRocks, runBay, runSystems } from './capital';
 import { fly } from './flight';
+import { runPods } from './pods';
 import { cl, lead, rnd, wrapA } from './math';
-import { hullValue, isCapital, subAlive, targetOf } from './targets';
+import { hullValue, isCapital, isPod, subAlive, targetOf } from './targets';
 import { maxHull } from './world';
 import { ACE, DODGE, FLARE, GIMBAL, GUN, GUN_PORTS, GUNS, HULL_PEN, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
 import type { Command, Ship, SimEvent, World } from './types';
@@ -51,6 +52,8 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     if (s.dead) continue;
     const k = SHIPS[s.kind];
     let c = cmds[s.id] ?? {};
+    // an escape pod only steers (towed, it just follows its tug: runPods)
+    if (isPod(s)) c = s.tow !== undefined ? {} : { turn: c.turn, thrust: c.thrust, strafe: c.strafe };
     if (c.tgt !== undefined) s.tgt = c.tgt;
     if (c.ets !== undefined) shiftEts(s, c.ets);
     if (c.dodge !== undefined && (s.dcd ?? 0) <= 0 && s.ab >= DODGE.cost) {
@@ -149,6 +152,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
   }
 
   collideHulls(w, ev);
+  runPods(w, ev);
   moveRocks(w, dt);
   collideRocks(w, ev);
 
@@ -173,7 +177,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
       hitRock(w, ri, m.dmg, ev);
     } else {
       for (const s of w.ships) {
-        if (s.dead || s.team === m.team) continue;
+        if (s.dead || s.team === m.team || isPod(s)) continue;
         const k = SHIPS[s.kind], pad = m.k === 'm' ? 6 : 2;
         if (k.len !== undefined) {
           if (Math.abs(s.x - m.x) > k.r + pad || Math.abs(s.y - m.y) > k.r + pad) continue;

@@ -540,3 +540,31 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   bins from the centre, max-grown over +-3 bins, smoothed, +22 m) into a star polygon; shield hits clip to it,
   light its rim and land on it along the line from the centre. Fighters keep a circle. The old flat ellipse that
   scene.ts drew round a shielded capital when hit is gone.
+- **Co-op endless dogfight, proof of concept** (2026-12-17; owner: "user to choose host or join ... short alpha
+  numeric code ... on mobile can use qr code"; signalling: PeerJS public broker, owner's pick; QR: own encoder;
+  downed player: "other player needs to scoop up their eject pod and bring back to carrier, then they relaunch").
+  - Model: host-authoritative. The host's browser runs `tickGame` with `others` = the guest's commands
+    (`HostNet.next()`: one queued command per step, max 4 queued, one-shot fields merged so a missile/flare/target
+    press is never lost; nothing queued = last held controls). Snapshot = the whole `Game` JSON + events since the
+    last one, every 3 steps (20 Hz). Guest (`GuestNet`) sends a numbered command every step; on a snapshot it sets
+    `pid` to its own ship and replays its unacknowledged commands through `fly()` (prediction); between snapshots
+    `coast()` moves everything on its velocity. Lockstep was rejected: `Math.sin`/`atan2` can differ between
+    Safari and Chrome. Radio lines are keyed by content on the guest (each snapshot brings fresh objects).
+  - Link (`net/peer.ts`): WebRTC data channel, `serialization: 'raw'`, our own JSON chunking at 15 000 chars, a
+    1 s ping and an 8 s dead-link timeout. Peer id `driftline-coop-<CODE>`, 5 chars from 23456789ABCDEFGHJKMNPQRSTUVWXYZ.
+    PeerJS is bundled statically (a lazy chunk broke the single-file build). Builds must match (`__BUILD_ID__`).
+  - Rules (`campaign.ts` `newCoop`/`coopRules`): Kestrel (host) and Wren (guest) launch off Halcyon's bow with Lark
+    and Vane; waves x1.5 (`COOP.waveMult`) centred on the flying pilots. A downed pilot ejects into a `pod` ship
+    (can't die: minHull; untargetable and shots pass it: `isPod`; steers weakly). A player ship (not AI) within
+    40 m + r at under 160 m/s relative scoops it (`SCOOP`, `sim/pods.ts`); it trails on a tow line and is
+    delivered when the tug lands in the bay (`rescue` event): the pilot relaunches 120 m up the runway. Over when
+    every pilot is in a pod, or Halcyon dies. A guest who leaves: their fighter becomes an AI wingman; a guest
+    who rejoins launches from the carrier (`joinPilot`). Co-op never pauses (Esc shows the card, the game runs).
+  - Join UI: Co-op card (loadout, Host / Join). Host shows the code, a QR of `<page>?join=CODE` and the link; the
+    QR opens the game with the code filled in (phone camera app, iOS and Android). In-game Scan only where
+    `BarcodeDetector` exists (Chrome on Android). QR encoder (`ui/qr.ts`, byte mode, level M, v1-6) checked by
+    decoding with macOS CoreImage (5 strings incl. the join URLs, 100-byte max).
+  - Verified: tests (coop.test.ts, net.test.ts over a loopback link), screenshots (`--coop start|pod|scoop|tow`),
+    and two real WebKit windows joined through the public broker (code typed, both launched, guest flew and
+    fought, ejections and radio synced on both). Found there: the host started the game before marking the guest
+    joined, so the guest had no ship (fixed; regression test).

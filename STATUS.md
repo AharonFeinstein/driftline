@@ -3,11 +3,11 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-16 (graded shields with Star Trek-style hits; fly over capitals; lethal training)_
+_Last updated: 2026-12-17 (co-op endless dogfight POC: host/join by code or QR, eject pods, rescue to carrier)_
 
 ## Where the game is
 
-Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening Post) / Skirmish, plus a
+Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening Post) / Skirmish / Co-op, plus a
 narrated intro played as live engine scenes. Published as an installable web app on GitHub Pages. The claude.ai artifact
 (slug `a418fb71-...`) is no longer updated (owner, 2026-12-16); the post-push republish hook is removed.
 
@@ -36,6 +36,11 @@ narrated intro played as live engine scenes. Published as an installable web app
   Subsystems too (`part-*.webp`). Capitals/haulers have Gemini damaged hulls (`*-dmg.webp`) shown through
   wounds and breaches and used for break-up slabs; fighters' damage, glow and fire stay code. Heron fires from
   its two wing-root barrels (`GUN_PORTS`). Asteroids and Thessaly (storm giant; rings drawn in perspective, passing behind and in front) are generated too.
+- **Co-op (POC)**: Host gets a 5-char code + QR of a `?join=CODE` link; Join types it (or scans: Android Chrome
+  only; iPhone uses the camera app on the link). PeerJS public broker + WebRTC peer to peer (`src/net/`); host
+  runs the game, guest sends commands and draws 20 Hz snapshots with its own ship predicted. Kestrel + Wren +
+  Lark/Vane off the carrier Halcyon, waves x1.5; a downed pilot ejects in a pod, the other scoops it (fly slowly
+  over it) and lands on Halcyon's runway to relaunch them; over when both are in pods or Halcyon falls.
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
 - **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 12/16 wins (always loses a hauler);
   Lifeline 5/12.
@@ -63,7 +68,9 @@ narrated intro played as live engine scenes. Published as an installable web app
 1. Owner feel notes on flight (turn rate, braking, cruise, camera) -> `tuning.ts` / `CAMERA`.
 2. Ore Lane fun/winnable? Then campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using
    the `approach`/`alarm` story keys.
-3. Two-player co-op over the network (authoritative server reusing `src/sim`, client prediction).
+3. Co-op: owner tries it on two devices (incl. phone + QR). Then: smaller snapshots (measure first), smoothing
+   of the guest's own-ship corrections, co-op HUD polish, more than 2 players, maybe a relay server (TURN) for
+   mobile networks.
 
 ## Engineering backlog (from the 2026-12-16 review)
 
@@ -76,4 +83,7 @@ narrated intro played as live engine scenes. Published as an installable web app
 
 - An off-screen target arrow can sit under the comms panel.
 - Real phone and real DualSense not tried yet. Audio never checked by ear.
+- Co-op: if the host's tab is hidden the game freezes for both (browsers stop its frames). Some mobile networks
+  can't connect peer to peer without a relay (none yet). Guest bolts appear after a round trip. Snapshots are
+  the whole Game as JSON (not measured on a phone yet).
 - `?shot` WebKit screenshots don't run requestAnimationFrame; `__driftline.run()` steps the sim itself.

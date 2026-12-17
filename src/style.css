@@ -125,3 +125,11 @@ body.cine #pad { display: none; }
   #ov.cine .story .dots { margin-bottom: 6px; }
   #ov.cine .story h2.sub { font-size: 12px; }
 }
+/* co-op host/join cards */
+.coop-code { font: 600 56px/1 "Chakra Petch", sans-serif; letter-spacing: .25em; color: var(--fr); text-align: center; margin: 8px 0 14px; user-select: all; -webkit-user-select: all; }
+.coop-qr { display: flex; justify-content: center; margin: 0 0 10px; }
+.coop-qr svg { border-radius: 8px; max-width: 60vw; height: auto; }
+.coop-link { text-align: center; word-break: break-all; margin: 0 auto 10px; }
+.coop-status { color: var(--ink); text-align: center; }
+.coop-in { display: block; width: 7.5em; margin: 6px auto 16px; padding: 8px 12px; font: 600 40px/1 "Chakra Petch", sans-serif; letter-spacing: .2em; text-align: center; text-transform: uppercase; color: var(--fr); background: rgba(20, 34, 54, .9); border: 1px solid rgba(63, 224, 192, .45); border-radius: 10px; }
+.coop-cam { display: block; width: 100%; max-height: 55vh; object-fit: cover; border-radius: 10px; background: #000; margin: 0 0 14px; }

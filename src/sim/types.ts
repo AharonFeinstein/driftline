@@ -2,7 +2,7 @@
 // the same world can run in the browser, in a Web Worker or on a Node server.
 
 export type Team = 0 | 1;
-export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber' | 'interceptor' | 'gunship' | 'destroyer' | 'carrier' | 'freighter' | 'station';
+export type ShipKind = 'fighter' | 'wing' | 'raider' | 'bomber' | 'interceptor' | 'gunship' | 'destroyer' | 'carrier' | 'freighter' | 'station' | 'pod';
 export type GunId = 'pulse' | 'flak' | 'rail' | 'ion';
 export type MslId = 'seeker' | 'swarm' | 'torpedo';
 export interface Loadout { gun: GunId; msl: MslId }
@@ -118,6 +118,8 @@ export interface Ship extends Body {
   /** follow this mission group from behind (support ships like the carrier), at this distance */
   trail?: string;
   trailDist?: number;
+  /** escape pod: id of the friendly ship towing it (scooped up, to be carried onto a carrier's runway) */
+  tow?: number;
   /** landed on a friendly carrier's runway this step (repairing) */
   inBay?: boolean;
   /** over this friendly carrier's runway, and its velocity (retro braking matches it) */
@@ -226,4 +228,6 @@ export type SimEvent =
   | { t: 'subDown'; x: number; y: number; id: number; sub: number; kind: SubKind; name: string; ship: string; by: number }
   | { t: 'beam'; id: number; sub: number; phase: 'charge' | 'fire' }
   | { t: 'arrive'; x: number; y: number; id: number; name: string; group?: string }
-  | { t: 'bay'; id: number };
+  | { t: 'bay'; id: number }
+  /** an escape pod was scooped up (`by` tows it), or delivered onto a carrier's runway (`rescue`) */
+  | { t: 'scoop' | 'rescue'; x: number; y: number; id: number; by: number };

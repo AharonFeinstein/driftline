@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { newCoop, newGame, tickGame, type Game } from '../src/game/campaign';
+import { bayPos } from '../src/sim/capital';
+import { STEP } from '../src/sim/step';
+import { DEFAULT_LOADOUT } from '../src/sim/tuning';
+import type { Command, Ship } from '../src/sim/types';
+import { byId, nearestHostile, spawnShip } from '../src/sim/world';
+
+const L = [DEFAULT_LOADOUT, DEFAULT_LOADOUT];
+const pilotShip = (g: Game, i: number): Ship => byId(g.world, g.players![i].id)!;
+const carrier = (g: Game): Ship => g.world.ships.find((s) => s.kind === 'carrier')!;
+
+/** A quiet co-op game: no enemies and no next wave, so only what the test does happens. */
+function quiet(seed = 7): Game {
+  const g = newCoop(seed, L);
+  g.world.ships = g.world.ships.filter((s) => s.team === 0);
+  g.waveT = 1e9;
+  return g;
+}
+function run(g: Game, secs: number, host: Command = {}, guest: Command = {}): void {
+  for (let t = 0; t < secs; t += STEP) tickGame(g, host, STEP, [guest]);
+}
+/** Shoot a ship down through the normal damage path: a hostile bolt sitting on it. */
+function shootDown(g: Game, s: Ship): void {
+  g.world.shots.push({ k: 'b', x: s.x, y: s.y, vx: 0, vy: 0, team: 1, o: -1, dmg: 1e6, life: 1, tg: -1 });
+  run(g, STEP);
+}
+
+describe('co-op', () => {
+  it('starts two human pilots off the carrier, with the AI wing and a bigger first wave', () => {
+    const g = newCoop(3, L);
+    expect(g.mode).toBe('coop');
+    expect(g.players!.map((p) => p.name)).toEqual(['Kestrel', 'Wren']);
+    expect(g.pid).toBe(g.players![0].id);
+    for (let i = 0; i < 2; i++) expect(pilotShip(g, i)).toMatchObject({ kind: 'fighter', ai: false, assist: false });
+    expect(carrier(g).name).toBe('Halcyon');
+    expect(g.world.ships.filter((s) => s.kind === 'wing')).toHaveLength(2);
+    const solo = newGame('skirmish', 3);
+    expect(g.world.ships.filter((s) => s.team === 1).length).toBeGreaterThan(solo.world.ships.filter((s) => s.team === 1).length);
+    expect(solo.players).toBeUndefined();
+  });
+
+  it('flies each pilot from their own command', () => {
+    const g = quiet();
+    const h0 = { ...pilotShip(g, 0) }, g0 = { ...pilotShip(g, 1) };
+    run(g, 1, {}, { thrust: 1 });
+    const h = pilotShip(g, 0), w = pilotShip(g, 1);
+    expect(Math.hypot(w.x - g0.x, w.y - g0.y)).toBeGreaterThan(100);
+    expect(Math.hypot(h.x - h0.x, h.y - h0.y)).toBeLessThan(20);
+  });
+
+  it('ejects a downed pilot into a pod that nothing targets or hits', () => {
+    const g = quiet();
+    shootDown(g, pilotShip(g, 1));
+    const pod = pilotShip(g, 1);
+    expect(pod.kind).toBe('pod');
+    expect(g.players![1].downs).toBe(1);
+    expect(g.over).toBe(false);
+    // a raider sitting next to the pod picks the host, not the pod; its bolts pass the pod by
+    const r = spawnShip(g.world, 'raider', 1, pod.x + 50, pod.y, Math.PI, 'Raider');
+    expect(nearestHostile(g.world, r)?.kind).not.toBe('pod');
+    g.world.shots.push({ k: 'b', x: pod.x, y: pod.y, vx: 0, vy: 0, team: 1, o: r.id, dmg: 1e6, life: 1, tg: -1 });
+    g.world.ships = g.world.ships.filter((s) => s.team === 0);
+    run(g, 0.1);
+    expect(pilotShip(g, 1).kind).toBe('pod');
+  });
+
+  it('scoop the pod up, land it on the carrier and the pilot relaunches', () => {
+    const g = quiet();
+    shootDown(g, pilotShip(g, 1));
+    const pod = pilotShip(g, 1), host = pilotShip(g, 0);
+    // fly over the pod slowly: it's scooped up and trails behind on the tow line
+    host.x = pod.x + 20; host.y = pod.y; host.vx = pod.vx; host.vy = pod.vy;
+    run(g, 0.1);
+    expect(pod.tow).toBe(host.id);
+    expect(g.comms.some((m) => m.text.includes('in tow'))).toBe(true);
+    run(g, 1, { thrust: 1 });
+    expect(Math.hypot(pod.x - host.x, pod.y - host.y)).toBeLessThan(60);
+    // land on the runway: the pod is delivered and Wren relaunches in a fresh Heron on the deck
+    const c = carrier(g), [bx, by] = bayPos(c);
+    host.x = bx; host.y = by; host.vx = c.vx; host.vy = c.vy;
+    run(g, 0.2);
+    const wren = pilotShip(g, 1);
+    expect(wren.kind).toBe('fighter');
+    expect(wren.name).toBe('Wren');
+    expect(g.world.ships.some((s) => s.kind === 'pod')).toBe(false);
+    expect(Math.hypot(wren.x - c.x, wren.y - c.y)).toBeLessThan(800);
+  });
+
+  it('is over when both pilots are in pods, or when the carrier is lost', () => {
+    const g = quiet();
+    shootDown(g, pilotShip(g, 1));
+    expect(g.over).toBe(false);
+    shootDown(g, pilotShip(g, 0));
+    expect(g.over).toBe(true);
+    expect(g.pid).toBe(g.players![0].id);
+    expect(pilotShip(g, 0).kind).toBe('pod');
+
+    const h = quiet();
+    // a capital takes a moving bolt on its plating (a still one never gets through the deck)
+    const c = carrier(h);
+    c.hull = 1;
+    h.world.shots.push({ k: 'b', x: c.x, y: c.y, vx: 600, vy: 0, team: 1, o: -1, dmg: 1e6, life: 1, tg: -1 });
+    run(h, 0.5);
+    expect(h.over).toBe(true);
+    expect(h.endText).toContain('Halcyon');
+  });
+
+  it('is deterministic and survives a JSON round trip (it goes over the network)', () => {
+    const a = newCoop(11, L), b = newCoop(11, L);
+    for (let i = 0; i < 600; i++) {
+      const c: Command = { thrust: 1, turn: Math.sin(i / 40), fire: i % 3 === 0 };
+      tickGame(a, c, STEP, [{ thrust: 0.5, fire: true }]);
+      tickGame(b, c, STEP, [{ thrust: 0.5, fire: true }]);
+    }
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+    const copy = JSON.parse(JSON.stringify(a)) as Game;
+    tickGame(a, {}, STEP, [{}]); tickGame(copy, {}, STEP, [{}]);
+    expect(JSON.stringify(copy)).toBe(JSON.stringify(a));
+  });
+});

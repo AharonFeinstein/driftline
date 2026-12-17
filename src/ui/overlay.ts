@@ -36,10 +36,12 @@ const controlsHTML = () =>
 const FLIGHT_NOTE = `<p class="note">The dotted line ahead of your ship is where you'll be over the next few seconds if you keep doing what you're doing. Moving the way you aim is fastest. Your ship keeps its momentum, but slides settle after a turn, and letting go of the controls brakes you with the retro thrusters.</p>`;
 
 export interface Info {
-  mode: 'mission' | 'skirmish';
+  mode: 'mission' | 'skirmish' | 'coop';
   wave: number;
   score: number;
   best: number;
+  /** co-op: why it ended */
+  end?: string;
 }
 
 export interface MenuItem { id: string; title: string; blurb: string; group: string }
@@ -113,16 +115,16 @@ export class Overlay {
   }
 
   /** Main menu: missions grouped (Training, Missions), then Skirmish. `done`: ids completed on this device. */
-  start(list: MenuItem[], done: Set<string>, onPick: (id: string) => void, onSkirmish: () => void, onIntro?: () => void): void {
+  start(list: MenuItem[], done: Set<string>, onPick: (id: string) => void, onSkirmish: () => void, onIntro?: () => void, onCoop?: () => void): void {
     const next = list.find((m) => !done.has(m.id))?.id ?? list[list.length - 1].id;
     const groups = [...new Set(list.map((m) => m.group))];
     const btn = (m: MenuItem) => `<button class="${m.id === next ? 'go' : 'alt'}" ${m.id === next ? 'id="go"' : ''} data-mission="${m.id}"><b>${done.has(m.id) ? '✓ ' : ''}${esc(m.title)}</b><span>${esc(m.blurb)}</span></button>`;
     this.render(`<h1>Driftline <span class="ver">${esc(__VERSION__)}</span></h1>
 <p>You're Kestrel, a fighter pilot for Halcyon Control. The Ashen Reach is choking the ore lanes over Thessaly, and now they've brought a destroyer.</p>
 ${groups.map((g) => `<h2 class="sub">${esc(g)}</h2><div class="row modes">${list.filter((m) => m.group === g).map(btn).join('')}</div>`).join('')}
-<h2 class="sub">Free play</h2><div class="row modes"><button class="alt" id="alt"><b>Skirmish</b><span>Endless waves of raiders and bombers</span></button>${onIntro ? '<button class="alt" id="intro"><b>The story so far</b><span>Replay the intro</span></button>' : ''}</div>
+<h2 class="sub">Free play</h2><div class="row modes"><button class="alt" id="alt"><b>Skirmish</b><span>Endless waves of raiders and bombers</span></button>${onCoop ? '<button class="alt" id="coop"><b>Co-op</b><span>Two pilots online: endless waves, rescue each other</span></button>' : ''}${onIntro ? '<button class="alt" id="intro"><b>The story so far</b><span>Replay the intro</span></button>' : ''}</div>
 ${FLIGHT_NOTE}${controlsHTML()}
-<p class="note">Prototype: placeholder ships, story and sound.</p>`, { alt: onSkirmish, ...(onIntro ? { intro: onIntro } : {}) });
+<p class="note">Prototype: placeholder ships, story and sound.</p>`, { alt: onSkirmish, ...(onIntro ? { intro: onIntro } : {}), ...(onCoop ? { coop: onCoop } : {}) });
     for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-mission]')) b.onclick = () => onPick(b.dataset.mission!);
   }
 
@@ -153,10 +155,56 @@ ${FLIGHT_NOTE}${controlsHTML()}
     const stats = r ? '' : `<div class="row stats"><div><div class="big">${info.score}</div><span class="note">Score</span></div><div><div class="big">${info.best}</div><span class="note">Best on this device</span></div></div>`;
     const head = debrief
       ? `<h1>${debrief.won ? 'Mission complete' : 'Mission failed'}</h1><p>${esc(debrief.text)}</p><h2 class="sub">Debrief: ${esc(debrief.title)}</h2>${objectivesHTML(debrief)}`
+      : info.end ? `<h1>Co-op over</h1><p>${esc(info.end)}</p>`
       : `<h1>Kestrel is down</h1><p>Halcyon recovered your pod. The raiders reached wave ${info.wave}.</p>`;
     const nextBtn = onNext && debrief?.won && debrief.next ? `<button class="go" id="next">Next: ${esc(debrief.next)}</button>` : '';
     this.render(`${head}${report}${stats}<div class="row">${nextBtn}<button class="${nextBtn ? 'alt' : 'go'}" id="go">${debrief ? 'Fly it again' : 'Relaunch'}</button><button class="alt" id="alt">Main menu</button></div>`, { go: onGo, alt: onMenu, ...(nextBtn && onNext ? { next: onNext } : {}) });
     if (nextBtn) this.body.querySelector<HTMLButtonElement>('#next')?.focus();
+  }
+
+  /** Co-op: what it is, the loadout, Host or Join. */
+  coop(pick: LoadoutPick, onHost: () => void, onJoin: () => void, onBack: () => void): void {
+    this.render(`<h1>Co-op</h1>
+<p>Fly with a friend online: endless waves of Ashen fighters, with Lark and Vane on your wing and the carrier Halcyon behind you. If one of you is shot down they eject: the other scoops up the pod (fly slowly over it) and lands it on Halcyon's runway, and they relaunch in a new Heron. If you're both in pods, or Halcyon falls, it's over.</p>
+<p class="note">One of you hosts and gets a code; the other joins with it. You talk to each other directly (peer to peer); a free public server only introduces you.</p>
+${loadoutHTML(pick)}
+<div class="row"><button class="go" id="go">Host a game</button><button class="go" id="join">Join a game</button><button class="alt" id="alt">Back</button></div>`, { go: onHost, join: onJoin, alt: onBack });
+    for (const el of this.body.querySelectorAll<HTMLButtonElement>('[data-gun],[data-msl]')) {
+      el.onclick = () => pick.onChange({ gun: (el.dataset.gun as GunId) ?? pick.current.gun, msl: (el.dataset.msl as MslId) ?? pick.current.msl });
+    }
+  }
+
+  /** Co-op host: the code (and a QR code of the join link) while waiting; `status` replaces the wait line. */
+  hosting(code: string | undefined, qr: string | undefined, link: string | undefined, status: string, onCancel: () => void): void {
+    this.render(`<h1>Host co-op</h1>
+${code ? `<p>Give your wingmate this code. They pick <b>Co-op → Join</b> and type it in${qr ? ', or scan the QR code with their phone camera' : ''}.</p>
+<div class="coop-code">${esc(code)}</div>${qr ? `<div class="coop-qr">${qr}</div>` : ''}${link ? `<p class="note coop-link">${esc(link)}</p>` : ''}` : ''}
+<p class="coop-status">${esc(status)}</p>
+<div class="row"><button class="alt" id="alt">Cancel</button></div>`, { alt: onCancel });
+  }
+
+  /** Co-op guest: type the code (or scan it); `status` shows progress or what went wrong. */
+  joining(code: string, status: string, busy: boolean, onJoin: (code: string) => void, onScan: (() => void) | undefined, onBack: () => void): void {
+    this.render(`<h1>Join co-op</h1>
+<p>Type the code shown on your wingmate's screen.${onScan ? '' : ' On a phone you can also point the camera app at their QR code.'}</p>
+<input class="coop-in" id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" value="${esc(code)}" ${busy ? 'disabled' : ''}>
+${status ? `<p class="coop-status">${esc(status)}</p>` : ''}
+<div class="row"><button class="go" id="go" ${busy ? 'disabled' : ''}>Join</button>${onScan ? '<button class="alt" id="scan">Scan QR code</button>' : ''}<button class="alt" id="alt">Back</button></div>`, { alt: onBack, ...(onScan ? { scan: onScan } : {}) });
+    const input = this.body.querySelector<HTMLInputElement>('#code')!;
+    this.body.querySelector<HTMLButtonElement>('#go')!.onclick = () => onJoin(input.value);
+    if (!busy) input.focus();
+  }
+
+  /** Co-op guest: the camera, reading the host's QR code. */
+  scanning(onCancel: () => void): HTMLVideoElement {
+    this.render(`<h1>Scan the host's code</h1><video class="coop-cam" muted></video>
+<div class="row"><button class="alt" id="alt">Cancel</button></div>`, { alt: onCancel });
+    return this.body.querySelector<HTMLVideoElement>('video')!;
+  }
+
+  /** A plain message with one button (co-op: the host left, waiting for a relaunch). */
+  message(title: string, text: string, button: string, onGo: () => void): void {
+    this.render(`<h1>${esc(title)}</h1><p>${esc(text)}</p><div class="row"><button class="go" id="go">${esc(button)}</button></div>`, { go: onGo });
   }
 
   hide(): void {

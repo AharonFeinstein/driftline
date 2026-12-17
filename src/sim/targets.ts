@@ -18,6 +18,8 @@ export interface Target {
 }
 
 export const isCapital = (s: Ship): boolean => SHIPS[s.kind].len !== undefined;
+/** Co-op escape pods are out of the fight: nothing targets them and shots pass them by. */
+export const isPod = (s: Ship): boolean => s.kind === 'pod';
 
 /** Radius for "is it near this ship" checks: half-width for capitals, else the fighter radius. */
 export const hitR = (s: Ship): number => SHIPS[s.kind].wid !== undefined ? SHIPS[s.kind].wid! / 2 : SHIPS[s.kind].r;
@@ -46,7 +48,7 @@ export function targetOf(w: World, id: number): Target | undefined {
 
 /** Hostile targets for cycling: ships nearest first, each capital followed by its live subsystems. */
 export function hostileTargets(w: World, from: Ship): number[] {
-  const ships = w.ships.filter((s) => s.team !== from.team && !s.dead).sort((a, b) => dist(a, from) - dist(b, from));
+  const ships = w.ships.filter((s) => s.team !== from.team && !s.dead && !isPod(s)).sort((a, b) => dist(a, from) - dist(b, from));
   const out: number[] = [];
   for (const s of ships) {
     out.push(s.id);

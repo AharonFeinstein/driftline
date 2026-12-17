@@ -28,7 +28,7 @@ Everything must stay original: names, ships, factions, story, art, sound.
   screenshot of the built game in macOS WebKit (`scripts/wkshot.swift`, compiled once to `scripts/.bin/`).
   Writes `shots/<name>.png` and prints a JSON summary. It opens the page with `?shot`, which exposes
   `window.__driftline` (`run(seconds, cmd)`, `draw()`, `info()`, `place(x,y,a)`, `skirmish()`); that hook is off
-  in normal play. `--place x,y,a` moves the player first (e.g. next to the destroyer); `--skirmish 1` for waves; `--kill Name1,Name2` destroys ships (break-up shots); `--zoom Z` holds the camera zoom (whole-planet shots); `--strafe Name,passes,noShield,bolts,coolMs` walks gun hits down a capital's hull (damage shots);
+  in normal play. `--place x,y,a` moves the player first (e.g. next to the destroyer); `--skirmish 1` for waves; `--coop start|pod|scoop|tow` for co-op (no network); `--kill Name1,Name2` destroys ships (break-up shots); `--zoom Z` holds the camera zoom (whole-planet shots); `--strafe Name,passes,noShield,bolts,coolMs` walks gun hits down a capital's hull (damage shots);
   `--sound 1` runs 4 s of combat with Web Audio on first (catches audio runtime errors; nobody listens).
 - **The claude.ai artifact** (slug `a418fb71-ad09-4734-9cd0-17778ce8aaac`) is no longer updated (owner,
   2026-12-16): push to GitHub only. If asked to publish it again: `npm run build`, then `publish_files`
@@ -51,9 +51,12 @@ src/sim/          THE SIMULATION. Pure TypeScript, no DOM. Must stay runnable in
   flight.ts       fly(), turnToward(), commandForVelocity(), predictPath(), gravity()
   step.ts         step(world, cmds, dt) -> SimEvent[]: weapons, locks, missiles, flares, orders, damage
   capital.ts      subsystems, hit routing (shield gen), turrets, beam, hull/rock bumps, repair bay
+  pods.ts         co-op escape pods: scoop, tow, deliver to the carrier
   targets.ts      targetOf(id) -> ship OR subsystem with world position; isCapital, hullValue
   world.ts        createWorld, spawnShip, makeAce, maxHull, byId, nearestHostile
   math.ts         cl, wrapA, seeded rnd (in world.seed), dist, lead
+src/net/          co-op: protocol.ts (messages, loopback link), session.ts (HostNet/GuestNet, prediction),
+                  peer.ts (PeerJS WebRTC link, codes)
 src/ai/pilot.ts   think() / formUp() / warship() / followRoute(): AI returns the same Command a human does
 src/game/         GAME RULES over the sim (also DOM-free, deterministic)
   campaign.ts     Game state, newGame, tickGame(), modes (mission/skirmish), waves, scoring, applyRules
@@ -67,7 +70,7 @@ src/render/       view.ts (canvas, camera, CAMERA), scene.ts (space, planet, shi
                   shipArt.ts (sprite painting per kind/livery), parts.ts (capital subsystems), wreck.ts
                   (break-up), fx.ts (particles from SimEvents), hud.ts (panels, radar, markers, phone HUD)
 src/audio/        sound.ts (synth from SimEvents), radio.ts (voice chain), voiceKey.ts (VOICES per speaker)
-src/ui/           overlay.ts (menu/briefing/pause/debrief cards), intro.ts (live intro scenes),
+src/ui/           overlay.ts (menu/briefing/pause/debrief/co-op cards), qr.ts (QR encoder), scan.ts (camera QR), intro.ts (live intro scenes),
                   prompts.ts ({dodge}-style control names per device), tutorialHint.ts, touchPad.ts (phone buttons)
 src/app/          save.ts (ALL localStorage), shotHook.ts (?shot window.__driftline for screenshots)
 src/main.ts       boot, menu flow, fixed 60 Hz loop: input -> tickGame -> fx/sound/render
@@ -127,7 +130,8 @@ scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (scree
 
 ## Rules
 
-- Ask before adding npm dependencies. Current: vite, typescript, vitest (dev only).
+- Ask before adding npm dependencies. Current: peerjs (co-op signalling, owner-approved 2026-12-17); dev: vite,
+  typescript, vitest.
 - Don't commit or push; the owner reviews. Don't republish the artifact unless asked.
 - Keep everything original.
 

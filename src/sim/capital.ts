@@ -1,7 +1,7 @@
 // Capital ships: subsystems, damage routing, turrets, the beam cannon, hull collisions, repair bay.
 import { cl, lead, rnd, wrapA } from './math';
 import { BAY, BEAM, HULL_BUMP, MISSILES, ROCK, SHIELD_LEAK, SHIPS, SUB_BLEED, TURRET, WEAPON_FX, type SubSpec } from './tuning';
-import { hitR, hullValue, isCapital, subAlive, subPos, targetOf } from './targets';
+import { hitR, hullValue, isCapital, isPod, subAlive, subPos, targetOf } from './targets';
 import type { Rock, Ship, SimEvent, Subsystem, World } from './types';
 
 /**
@@ -200,7 +200,7 @@ export function hitRock(w: World, i: number, dmg: number, ev: SimEvent[]): void 
 function nearestHostileTo(w: World, team: number, x: number, y: number, range: number, big: boolean): Ship | undefined {
   let best: Ship | undefined, bd = range;
   for (const o of w.ships) {
-    if (o.dead || o.team === team || isCapital(o) !== big) continue;
+    if (o.dead || o.team === team || isCapital(o) !== big || isPod(o)) continue;
     const d = Math.hypot(o.x - x, o.y - y) - (big ? hitR(o) : 0);
     if (d < bd) { bd = d; best = o; }
   }

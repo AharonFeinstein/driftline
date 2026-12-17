@@ -106,6 +106,8 @@ export const SHIPS: Record<ShipKind, ShipClass> = {
     path: scalePath('M139 57L57 139L-57 139L-139 57L-139 -57L-57 -139L57 -139L139 -57Z', CAPITAL_SCALE.station) },
   interceptor: { r: 13, hull: 60, shield: 36, cruise: 420, fwd: 360, rev: 280, side: 280, maxTurn: 4.4, angAcc: 22, gunCd: 0.15, dmg: 6, mis: 0, cms: 2, pts: 150, cls: 'Ashen interceptor', path: 'M22 0L10-3 4-6-2-14-8-15-5-5-12-3-12 3-5 5-8 15-2 14 4 6 10 3Z' },
   gunship: { r: 28, hull: 320, shield: 130, cruise: 210, fwd: 150, rev: 120, side: 100, maxTurn: 1.3, angAcc: 3.5, gunCd: 0.35, dmg: 10, mis: 14, cms: 3, pts: 400, cls: 'Ashen lancer gunship', path: 'M30 0L22-7 10-9 6-22-6-24-10-12-24-12-30-6-30 6-24 12-10 12-6 24 6 22 10 9 22 7Z' },
+  // co-op: a downed player's escape pod. Can't be destroyed or targeted; steers a little; a wingmate tows it home
+  pod: { r: 8, hull: 40, shield: 0, cruise: 70, fwd: 45, rev: 40, side: 35, maxTurn: 2.4, angAcc: 8, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Escape pod', path: 'M9 0L6-5-6-6-9-3-9 3-6 6 6 5Z' },
   bomber: { r: 22, hull: 230, shield: 92, cruise: 250, fwd: 180, rev: 140, side: 110, maxTurn: 1.85, angAcc: 5.5, gunCd: 0.3, dmg: 14, mis: 4, cms: 2, pts: 300, cls: 'Ashen bomber', path: 'M23 0L12-8 2-9-10-20-22-14-19-6-23 0-19 6-22 14-10 20 2 9 12 8Z' },
 };
 // pace and kill-speed factors (PACE, KILL above), applied once here so every reader sees the same numbers
@@ -196,6 +198,14 @@ export const BAY = {
   ox: -Math.round(265 * CAPITAL_SCALE.carrier * 0.7), oy: 0,
   hull: 20, shield: 40, rearmEvery: 2,
 };
+/**
+ * Co-op escape pods. A player (not an AI) flying within `reach` m of a pod at under `maxRel` m/s relative
+ * scoops it up; it trails `back` m behind on a tow line and is delivered when the tug lands on the carrier's
+ * runway (BAY). `waveMult`: co-op waves are this much bigger. `launchAhead`: a relaunched fighter starts this
+ * far up the runway from the touchdown spot.
+ */
+export const SCOOP = { reach: 40, maxRel: 160, back: 34 };
+export const COOP = { waveMult: 1.5, launchAhead: 120 };
 /**
  * Hostile warships manoeuvre: close on their target to `range`, circle it (switching direction now and
  * then), swing the bow onto it while the beam charges and fires, and never stray more than `leash` from

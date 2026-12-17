@@ -1,6 +1,11 @@
 // Boot and the fixed-step loop. Wires devices -> command -> game -> renderer/audio.
 import './style.css';
-import { type Game, type Mode, missionDef, newGame, player, say, tickGame } from './game/campaign';
+import { dropPilot, type Game, joinPilot, type Mode, missionDef, newCoop, newGame, player, say, tickGame } from './game/campaign';
+import { coast, GuestNet, HostNet } from './net/session';
+import { cleanCode, type Hosting, joinHost, openHost } from './net/peer';
+import type { Link } from './net/protocol';
+import { qrSvg } from './ui/qr';
+import { canScan, scanQR } from './ui/scan';
 import { hostileTargets, isCapital, targetOf } from './sim/targets';
 import { aimSteered, buildCommand, inputMode, type Scheme } from './input/command';
 import { ASSIST, assist, newAssist } from './input/assist';
@@ -8,11 +13,11 @@ import { attachKeyboard, attachPointer, attachSticks, attachTouch, keys, pad, po
 import { cl, lead } from './sim/math';
 import { predictPath } from './sim/flight';
 import { gunSpec, STEP } from './sim/step';
-import type { Command, Ship, SimEvent } from './sim/types';
+import type { Command, Loadout, Ship, SimEvent } from './sim/types';
 import { Fx } from './render/fx';
 import { notePartHits } from './render/parts';
 import { drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
-import { clearScars, drawBays, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette, showLabels } from './render/scene';
+import { clearScars, drawBays, drawTows, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette, showLabels } from './render/scene';
 import { CAPITAL_FRAME, createView, toScreen, updateCamera } from './render/view';
 import { DEFAULT_LOADOUT, SHIPS, STRAFE_LOCK } from './sim/tuning';
 import { Sound } from './audio/sound';
@@ -57,7 +62,7 @@ let dodgeReq = false;
 let lastCmd: Command = {};
 let best = save.loadBest();
 
-const info = () => ({ mode: game.mode, wave: game.wave, score: game.score, best });
+const info = () => ({ mode: game.mode, wave: game.wave, score: game.score, best, end: game.endText });
 
 /** Which device the player is using, for control names in mission text. */
 const device = () => deviceOf(inputMode(scheme), view.touch);
@@ -77,13 +82,14 @@ function resume(): void {
 }
 
 function pause(): void {
-  running = false;
+  if (game.mode !== 'coop') running = false; // co-op never stops: the other pilot is still flying
   overlay.pause(info(), brief(), resume, menu);
 }
 
 function launch(mode: Mode, id = missionId): void {
   missionId = id;
   const train = mode === 'mission' && MISSIONS[id]?.training;
+  if (mode === 'coop') { startCoop(); return; }
   game = newGame(mode, (Date.now() % 2147483646) + 1, id, train ? DEFAULT_LOADOUT : save.loadout(), { choice: choices[id], known: save.storyKnown() });
   fx.reset();
   clearScars();
@@ -94,10 +100,122 @@ function launch(mode: Mode, id = missionId): void {
 }
 
 function menu(): void {
+  leaveNet();
   running = false;
   started = false;
   overPending = undefined;
-  overlay.start(MISSION_LIST.map((m) => ({ id: m.id, title: m.title, blurb: m.menu.blurb, group: m.menu.group })), save.doneSet(), openBriefing, openSkirmish, () => playIntro(0));
+  overlay.start(MISSION_LIST.map((m) => ({ id: m.id, title: m.title, blurb: m.menu.blurb, group: m.menu.group })), save.doneSet(), openBriefing, openSkirmish, () => playIntro(0), openCoop);
+}
+
+// ------------------------------------------------------------------ co-op (host runs the game; see src/net)
+let hosting: Hosting | undefined, hostNet: HostNet | undefined, guestNet: GuestNet | undefined;
+/** the guest's loadout, for relaunching a game together */
+let guestLoadout: Loadout | undefined;
+/** set while we close links on purpose (no "connection lost" card) */
+let leaving = false;
+const coopUrl = (code: string) => `${location.origin}${location.pathname}?join=${code}`;
+
+function leaveNet(): void {
+  leaving = true;
+  hosting?.close(); hostNet?.close(); guestNet?.close();
+  hosting = hostNet = guestNet = undefined;
+  guestLoadout = undefined;
+  leaving = false;
+}
+
+function openCoop(): void {
+  leaveNet();
+  running = false;
+  started = false;
+  overlay.coop(loadoutPick(openCoop), hostCoop, () => openJoin(''), menu);
+}
+
+function hostCoop(): void {
+  sound.start();
+  overlay.hosting(undefined, undefined, undefined, 'Opening a game…', openCoop);
+  openHost(guestArrived).then((h) => {
+    hosting = h;
+    if (started) return;
+    const url = coopUrl(h.code);
+    overlay.hosting(h.code, qrSvg(url), url, 'Waiting for your wingmate to join…', openCoop);
+  }).catch((e: Error) => overlay.hosting(undefined, undefined, undefined, e.message, openCoop));
+}
+
+/** Host: a guest connected. The first one starts the game; one who comes back rejoins it from the carrier. */
+function guestArrived(link: Link): void {
+  if (hostNet?.joined) { link.send({ t: 'refuse', why: 'This game is full.' }); link.close(); return; }
+  hostNet = new HostNet(link, __BUILD_ID__, {
+    join: (l) => {
+      guestLoadout = l;
+      if (started && game.mode === 'coop' && !game.over) return joinPilot(game, l);
+      startCoop([save.loadout(), l]);
+      return 1;
+    },
+    leave: () => { if (game.mode === 'coop') dropPilot(game, 1); },
+  });
+}
+
+function startCoop(loadouts = guestLoadout && hostNet?.joined ? [save.loadout(), guestLoadout] : [save.loadout()]): void {
+  game = newCoop((Date.now() % 2147483646) + 1, loadouts);
+  missionId = '';
+  fx.reset();
+  clearScars();
+  overShown = false;
+  overPending = undefined;
+  view.cam.init = false;
+  resume();
+  hostNet?.flush(game);
+}
+
+function openJoin(code: string, status = ''): void {
+  leaveNet();
+  running = false;
+  started = false;
+  overlay.joining(code, status, false, joinCoop, canScan() ? scanCoop : undefined, openCoop);
+}
+
+function joinCoop(typed: string): void {
+  const code = cleanCode(typed);
+  if (!code) { openJoin(typed, 'Codes are 5 letters and numbers.'); return; }
+  sound.start();
+  overlay.joining(code, 'Connecting…', true, () => {}, undefined, () => openJoin(code));
+  joinHost(code).then((link) => {
+    guestNet = new GuestNet(link, __BUILD_ID__, save.loadout(), {
+      welcome: () => overlay.joining(code, 'Joined. Launching…', true, () => {}, undefined, () => openJoin(code)),
+      refuse: (why) => openJoin(code, why),
+      closed: () => {
+        if (leaving) return;
+        guestNet = undefined;
+        running = false;
+        overlay.message('Connection lost', 'The host left, or the connection dropped.', 'Back', openCoop);
+      },
+    });
+  }).catch((e: Error) => openJoin(code, e.message));
+}
+
+function scanCoop(): void {
+  let scan: ReturnType<typeof scanQR> | undefined;
+  const video = overlay.scanning(() => { scan?.stop(); openJoin(''); });
+  scan = scanQR(video);
+  scan.result.then((text) => {
+    const code = cleanCode(text);
+    if (code) joinCoop(code);
+    else openJoin('', 'That QR code isn\'t a Driftline game.');
+  }).catch((e: Error) => { if (e.message !== 'stopped') openJoin('', 'Couldn\'t use the camera. Type the code instead.'); });
+}
+
+/** Guest: the first snapshot starts the game on this side. */
+function guestStart(): void {
+  if (!guestNet || started) return;
+  const s = guestNet.take();
+  if (!s) return;
+  game = s.game;
+  missionId = '';
+  fx.reset();
+  clearScars();
+  overShown = false;
+  view.cam.init = false;
+  resume();
 }
 
 /** The intro: narrated panels, shown once on a first visit (after a tap, so it can speak) and from the menu. */
@@ -157,7 +275,7 @@ function trainingReport(): TrainingReport | undefined {
 
 function action(code: string): void {
   if (code === 'KeyP' || code === 'Escape') {
-    if (started && !game.over) { if (running) pause(); else resume(); }
+    if (started && !game.over) { if (running && !overlay.open) pause(); else resume(); }
     return;
   }
   if (code === 'KeyM') { sound.muted = !sound.muted; say(game, 'System', sound.muted ? 'Sound off.' : 'Sound on.'); return; }
@@ -220,7 +338,7 @@ function buzz(ev: SimEvent[]): void {
   }
 }
 
-document.addEventListener('visibilitychange', () => { if (document.hidden && running) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && running && game.mode !== 'coop') pause(); });
 
 /** Phones: while Guns is held the nose stays on the target (or where it pointed), and the stick strafes. */
 let gunsHeading: number | undefined;
@@ -250,7 +368,20 @@ function tick(): void {
   pending = {};
   dodgeReq = false;
   lastCmd = { ...cmd, dodge: undefined };
-  const ev = tickGame(game, cmd, STEP);
+  let ev: SimEvent[];
+  if (guestNet) {
+    // guest: send the command; draw the host's newest snapshot, else coast the last one forward
+    guestNet.send(cmd);
+    const s = guestNet.take();
+    if (s) {
+      if (overShown && !s.game.over) { overShown = false; overPending = undefined; overlay.hide(); fx.reset(); clearScars(); } // host relaunched
+      game = s.game;
+      ev = s.ev;
+    } else { coast(game, cmd); ev = []; }
+  } else {
+    ev = tickGame(game, cmd, STEP, hostNet?.joined ? [hostNet.next()] : []);
+    hostNet?.after(game, ev);
+  }
   fx.fromEvents(ev, game.pid, view, game.world);
   notePartHits(ev, game.world);
   // shot down: cut whatever the radio was saying, so the call about it comes straight after
@@ -271,6 +402,11 @@ function tick(): void {
     const fresh = m?.status === 'won' && !wasDone ? save.unlockNames(m.id) : [];
     const debrief = m && b ? { ...b, won: m.status === 'won', text: m.endText + (fresh.length ? ` Unlocked for your loadout: ${fresh.join(', ')}.` : ''), report: trainingReport(), next: nextDef?.title } : undefined;
     const mode = game.mode, id = missionId;
+    if (guestNet) {
+      // the host decides whether to fly again; keep listening for its next game
+      overPending = { at: performance.now() + OVER.delay, show: () => overlay.message('Co-op over', `${game.endText ?? ''} Waiting for the host to relaunch…`, 'Leave', menu) };
+      return;
+    }
     // the end card waits a few seconds, and for the radio to finish (the last line is the wrap-up)
     overPending = { at: performance.now() + OVER.delay, show: () => { running = false; overlay.over(info(), debrief, () => launch(mode, id), menu, nextDef ? () => openBriefing(nextDef.id) : undefined); } };
   }
@@ -282,6 +418,7 @@ function frame(now: number): void {
   last = now;
   pollGamepad(action, { open: () => overlay.open, confirm: () => overlay.confirm() }, (on) =>
     say(game, 'System', on ? 'Controller connected. Left stick moves, right stick aims, R2 guns.' : 'Controller disconnected.'));
+  if (guestNet && !started) guestStart();
   if (running) {
     acc += dt;
     while (acc >= STEP) { tick(); acc -= STEP; }
@@ -304,11 +441,14 @@ function frame(now: number): void {
 }
 
 /** Voiced speakers' lines go out over the radio once each, when they appear on screen. */
-const heard = new WeakSet<object>();
+const heard = new Set<string>();
 function speakComms(): void {
   for (const m of game.comms) {
-    if (heard.has(m) || game.world.t < m.t) continue;
-    heard.add(m);
+    // keyed by content: a co-op guest gets fresh copies of the same lines in every snapshot
+    const key = `${m.t}|${m.who}|${m.text}`;
+    if (heard.has(key) || game.world.t < m.t) continue;
+    heard.add(key);
+    if (heard.size > 200) heard.delete(heard.values().next().value!);
     if (VOICED.has(m.who) && game.world.t - m.t < 2) sound.voice(m.who, prompt(m.text, device()));
   }
 }
@@ -345,6 +485,7 @@ function render(now: number, dt: number): void {
   for (const s of w.ships) if (isCapital(s)) drawShip(view, s, false);
   drawBays(view, w, game.pid);
   drawShots(view, w);
+  if (game.players) drawTows(view, w);
   for (const s of w.ships) if (!isCapital(s)) drawShip(view, s, s.id === game.pid);
   drawBeams(view, w);
   fx.draw(view, running ? dt : 0);
@@ -405,7 +546,11 @@ function boot(d: unknown): void {
   // only resume a save from this same build: an older save has older ships and rules baked into it
   const snap = d as { game?: Game; build?: string } | null;
   const saved = snap?.build === __BUILD_ID__ ? snap.game : undefined;
-  if (saved?.world && saved.mode) { game = saved; if (saved.mission) missionId = saved.mission.id; started = true; overlay.pause(info(), brief(), resume, menu); }
+  // a co-op join link (the host's QR code): straight to the Join card, code filled in
+  const joinCode = cleanCode(location.search);
+  if (joinCode) history.replaceState(null, '', location.pathname);
+  if (joinCode && !new URLSearchParams(location.search).has('shot')) { save.markIntro(); openJoin(joinCode); }
+  else if (saved?.world && saved.mode && saved.mode !== 'coop') { game = saved; if (saved.mission) missionId = saved.mission.id; started = true; overlay.pause(info(), brief(), resume, menu); }
   else if (!save.seenIntro() && !new URLSearchParams(location.search).has('shot')) overlay.title(() => playIntro(0), () => { save.markIntro(); menu(); });
   else menu();
   requestAnimationFrame(frame);

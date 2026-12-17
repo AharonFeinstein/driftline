@@ -2,7 +2,7 @@
 // (ev, evA, jit, tgt, mode, wp), so it serialises with the world.
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl, dist, lead, rnd, wrapA } from '../sim/math';
-import { hitR, isCapital, subAlive, targetOf, type Target } from '../sim/targets';
+import { hitR, isCapital, isPod, subAlive, targetOf, type Target } from '../sim/targets';
 import { ACE, AVOID, BEAM, DODGE, DODGERS, ENEMY_AI, FORM, GUN, GUNSHIP_AI, RAIDER_SCREEN, ROUTE, SHIPS, STANDOFF, WARSHIP, WING_AUTO, WING_CAPITAL } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { maxHull, nearestHostile } from '../sim/world';
@@ -49,7 +49,7 @@ function nearestCapital(w: World, s: Ship, includeHaulers: boolean): Ship | unde
 function nearestFighter(w: World, s: Ship, range: number): Ship | undefined {
   let best: Ship | undefined, bd = range;
   for (const o of w.ships) {
-    if (o.dead || o.team === s.team || isCapital(o)) continue;
+    if (o.dead || o.team === s.team || isCapital(o) || isPod(o)) continue;
     const d = dist(o, s);
     if (d < bd) { bd = d; best = o; }
   }
@@ -209,7 +209,7 @@ export function warship(w: World, s: Ship): Command {
   // what to fight: the nearest big hostile (haulers, carrier), else the nearest hostile at all
   let foe: Ship | undefined, fd = Infinity;
   for (const o of w.ships) {
-    if (o.dead || o.team === s.team) continue;
+    if (o.dead || o.team === s.team || isPod(o)) continue;
     const d = dist(o, s) - (isCapital(o) ? 0 : 1500);
     if (d < fd) { fd = d; foe = o; }
   }

@@ -26,7 +26,7 @@ export const byId = (w: World, id: number): Ship | undefined => w.ships.find((s)
 export function nearestHostile(w: World, s: Ship): Ship | undefined {
   let best: Ship | undefined, bd = Infinity;
   for (const o of w.ships) {
-    if (o.team === s.team || o.dead) continue;
+    if (o.team === s.team || o.dead || o.kind === 'pod') continue;
     const d = dist(o, s);
     if (d < bd) { bd = d; best = o; }
   }

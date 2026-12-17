@@ -30,6 +30,8 @@ const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowR
 export function attachKeyboard(onAction: ActionFn, onEnter: () => boolean): void {
   addEventListener('keydown', (e) => {
     if (e.code === 'Enter' && onEnter()) { e.preventDefault(); return; }
+    // typing in a card's text box (the co-op code): letters are text there, not game keys
+    if (e.target instanceof HTMLInputElement) return;
     if (GAME_KEYS.has(e.code)) e.preventDefault();
     keys[e.code] = true;
     if (!e.repeat) onAction(e.code);

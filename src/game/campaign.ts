@@ -3,8 +3,9 @@
 import { think, followRoute } from '../ai/pilot';
 import { rnd, TAU } from '../sim/math';
 import { step } from '../sim/step';
-import { maxMissiles } from '../sim/capital';
-import { DEFAULT_LOADOUT, MISSILES, SHIPS } from '../sim/tuning';
+import { bayPos, maxMissiles } from '../sim/capital';
+import { isPod } from '../sim/targets';
+import { COOP, DEFAULT_LOADOUT, MISSILES, SHIPS } from '../sim/tuning';
 import type { Command, Loadout, Ship, SimEvent, World } from '../sim/types';
 import { byId, createWorld, makeAce, nearestHostile, spawnShip } from '../sim/world';
 import { check, newMissionState, placeRocks, spawnGroup, type Act, type MissionState } from './mission';
@@ -18,7 +19,10 @@ export interface Msg {
   t: number;
 }
 
-export type Mode = 'mission' | 'skirmish';
+export type Mode = 'mission' | 'skirmish' | 'coop';
+
+/** A human pilot in co-op: their callsign, the ship they fly now (a fighter or their escape pod), loadout. */
+export interface Pilot { name: string; id: number; loadout: Loadout; downs: number }
 
 export interface Game {
   mode: Mode;
@@ -30,10 +34,17 @@ export interface Game {
   over: boolean;
   comms: Msg[];
   mission?: MissionState;
+  /** co-op: every human pilot, host first (`pid` follows the host's). Absent in single-player. */
+  players?: Pilot[];
+  /** co-op: why it ended */
+  endText?: string;
 }
 
 
 export const player = (g: Game): Ship | undefined => byId(g.world, g.pid);
+/** Human pilots' ships that are flying (not in a pod): the single player, or every co-op pilot. */
+export const flying = (g: Game): Ship[] =>
+  (g.players ? g.players.map((p) => byId(g.world, p.id)) : [player(g)]).filter((s): s is Ship => !!s && !isPod(s));
 export const missionDef = (g: Game) => (g.mission ? MISSIONS[g.mission.id] : undefined);
 
 export function say(g: Game, who: string, text: string, delay = 0): void {
@@ -42,9 +53,10 @@ export function say(g: Game, who: string, text: string, delay = 0): void {
 }
 
 export function spawnWave(g: Game, n: number, base?: number, d0 = 1600): void {
-  const w = g.world, p = player(g);
-  const cx = p ? p.x : 0, cy = p ? p.y : 0;
-  const raiders = Math.min(2 + n, 7), bombers = n >= 3 ? Math.floor((n - 1) / 2) : 0;
+  const w = g.world, ps = flying(g);
+  const cx = ps.length ? ps.reduce((a, s) => a + s.x, 0) / ps.length : 0, cy = ps.length ? ps.reduce((a, s) => a + s.y, 0) / ps.length : 0;
+  const k = g.players ? COOP.waveMult : 1;
+  const raiders = Math.min(Math.round((2 + n) * k), Math.round(7 * k)), bombers = n >= 3 ? Math.floor(((n - 1) / 2) * k) : 0;
   const b = base ?? rnd(w) * TAU;
   for (let i = 0; i < raiders + bombers; i++) {
     const a = b + (rnd(w) - 0.5) * 0.9, d = d0 + rnd(w) * 300;
@@ -111,13 +123,120 @@ export function newGame(mode: Mode = 'skirmish', seed?: number, missionId = 'ore
   return g;
 }
 
+/** Co-op callsigns, host first. */
+export const COOP_NAMES = ['Kestrel', 'Wren'];
+const COOP_CARRIER = 'Halcyon';
+
+/**
+ * Co-op endless dogfight: two players (plus Lark and Vane) launch from the carrier Halcyon into endless waves.
+ * A downed pilot ejects; their wingmate scoops the pod up and lands it on Halcyon's runway to relaunch them.
+ * Over when both pilots are in pods, or Halcyon is lost.
+ */
+export function newCoop(seed: number | undefined, loadouts: Loadout[]): Game {
+  const world = createWorld(seed);
+  const a = -0.35, ca = Math.cos(a), sa = Math.sin(a);
+  const cx = -2300, cy = 950;
+  spawnShip(world, 'carrier', 0, cx, cy, a, COOP_CARRIER);
+  // the pilots start just off the carrier's bow, side by side; the AI wing behind them
+  const at = (fwd: number, side: number): [number, number] => [cx + ca * fwd - sa * side, cy + sa * fwd + ca * side];
+  const players: Pilot[] = loadouts.slice(0, COOP_NAMES.length).map((l, i) => {
+    const [x, y] = at(1000, i ? 70 : -70);
+    const s = spawnShip(world, 'fighter', 0, x, y, a, COOP_NAMES[i]);
+    s.assist = false;
+    s.ai = false;
+    equip(s, l);
+    return { name: COOP_NAMES[i], id: s.id, loadout: l, downs: 0 };
+  });
+  const g: Game = { mode: 'coop', world, pid: players[0].id, wave: 1, waveT: 0, score: 0, over: false, comms: [], players };
+  spawnWingman(g, 'Lark', ...at(900, -160), a);
+  spawnWingman(g, 'Vane', ...at(900, 160), a);
+  spawnWave(g, 1, a, 900);
+  return g;
+}
+
+/** Co-op: pilots eject into pods; a delivered pod relaunches its pilot from the carrier; the end. */
+function coopRules(g: Game, ev: SimEvent[]): void {
+  const w = g.world, pls = g.players!;
+  for (const e of ev) {
+    const pl = 'id' in e ? pls.find((p) => p.id === e.id) : undefined;
+    if (e.t === 'boom' && pl) {
+      const pod = spawnShip(w, 'pod', 0, e.x, e.y, e.a, pl.name);
+      pod.ai = false;
+      pod.assist = false;
+      pod.minHull = pod.hull;
+      pod.vx = e.vx * 0.5;
+      pod.vy = e.vy * 0.5;
+      pl.id = pod.id;
+      pl.downs++;
+      const mate = pls.find((p) => p !== pl && !isPod(byId(w, p.id) ?? pod));
+      say(g, 'System', mate ? `${pl.name} ejected. ${mate.name}: scoop up the pod and land it on ${COOP_CARRIER}.` : `${pl.name} ejected.`);
+    } else if (e.t === 'boom' && e.kind === 'carrier' && e.team === 0) {
+      g.over = true;
+      g.endText = `${e.name} is lost. The raiders reached wave ${g.wave}.`;
+    } else if (e.t === 'scoop') {
+      const who = pls.find((p) => p.id === e.id), by = pls.find((p) => p.id === e.by);
+      if (who && by) say(g, 'System', `${by.name} has ${who.name}'s pod in tow. Land on ${COOP_CARRIER}'s runway.`);
+    } else if (e.t === 'rescue') {
+      const who = pls.find((p) => p.id === e.id), c = w.ships.find((s) => s.kind === 'carrier' && s.team === 0 && !s.dead);
+      if (!who || !c) continue;
+      who.id = launchPilot(g, who.name, who.loadout).id;
+      say(g, 'System', `${who.name} is back aboard ${COOP_CARRIER}. Relaunching in a fresh Heron.`);
+    }
+  }
+  g.pid = pls[0].id;
+  if (!g.over && pls.every((p) => { const s = byId(w, p.id); return !s || isPod(s); })) {
+    g.over = true;
+    g.endText = `Both pilots are in their pods. ${COOP_CARRIER} sends a recovery boat. The raiders reached wave ${g.wave}.`;
+  }
+}
+
+/** Relaunch a pilot's fighter from the carrier's runway (or beside the first pilot if the carrier is gone). */
+function launchPilot(g: Game, name: string, l: Loadout): Ship {
+  const w = g.world, c = w.ships.find((s) => s.kind === 'carrier' && s.team === 0 && !s.dead);
+  const near = flying(g)[0];
+  let x = near ? near.x - 120 : 0, y = near ? near.y : 0, a = near?.a ?? 0, vx = 0, vy = 0;
+  if (c) {
+    const [bx, by] = bayPos(c);
+    x = bx + Math.cos(c.a) * COOP.launchAhead; y = by + Math.sin(c.a) * COOP.launchAhead; a = c.a; vx = c.vx; vy = c.vy;
+  }
+  const s = spawnShip(w, 'fighter', 0, x, y, a, name);
+  s.assist = false;
+  s.ai = false;
+  s.vx = vx; s.vy = vy;
+  equip(s, l);
+  return s;
+}
+
+/** Co-op: a guest joins a game already under way; they launch from the carrier. Returns their slot. */
+export function joinPilot(g: Game, l: Loadout): number {
+  const slot = g.players!.length, name = COOP_NAMES[slot] ?? `Pilot ${slot + 1}`;
+  const s = launchPilot(g, name, l);
+  g.players!.push({ name, id: s.id, loadout: l, downs: 0 });
+  say(g, 'System', `${name} is launching from ${COOP_CARRIER}.`);
+  return slot;
+}
+
+/** Co-op: a pilot left the game. Their fighter flies on as an AI wingman; their pod is picked up off-screen. */
+export function dropPilot(g: Game, i: number): void {
+  const pl = g.players?.[i];
+  if (!pl || i === 0) return;
+  const s = byId(g.world, pl.id);
+  if (s && isPod(s)) s.dead = true;
+  else if (s) { s.ai = true; s.assist = true; s.mode = 'auto'; s.slot = 2; }
+  g.players!.splice(i, 1);
+  g.world.ships = g.world.ships.filter((o) => !o.dead);
+  say(g, 'System', `${pl.name} has left. ${s && !isPod(s) ? 'Their ship flies on with the wing.' : ''}`.trim());
+}
+
 function resupply(g: Game): void {
-  const p = player(g);
+  const ps = flying(g), p = ps[0];
   if (!p) return;
-  const k = SHIPS[p.kind];
-  p.mis = Math.min(maxMissiles(p), p.mis + Math.ceil(maxMissiles(p) / 2));
-  p.cms = Math.min(k.cms, p.cms + 3);
-  p.hull = Math.min(k.hull, p.hull + 30);
+  for (const s of ps) {
+    const k = SHIPS[s.kind];
+    s.mis = Math.min(maxMissiles(s), s.mis + Math.ceil(maxMissiles(s) / 2));
+    s.cms = Math.min(k.cms, s.cms + 3);
+    s.hull = Math.min(k.hull, s.hull + 30);
+  }
   const missing = WINGMEN.filter((n) => !g.world.ships.some((s) => s.name === n));
   missing.forEach((n, i) => {
     const s = spawnWingman(g, n, p.x - Math.cos(p.a) * 220, p.y - Math.sin(p.a) * 220 + (i ? 60 : -60), p.a);
@@ -160,8 +279,10 @@ function applyRules(g: Game, ev: SimEvent[]): void {
         if (e.name === ACE_NAME) { say(g, CONTROL, ACE_DOWN); if (m) m.story.vesk = 'dead'; }
         if (m) m.kills++;
         const killer = w.ships.find((s) => s.id === e.by);
-        if (e.by === g.pid) { if (chance(w, e.id, 0.45)) say(g, CONTROL, pick(w, e.id, KILL_LINES)); }
+        if (e.by === g.pid || g.players?.some((pl) => pl.id === e.by)) { if (chance(w, e.id, 0.45)) say(g, CONTROL, pick(w, e.id, KILL_LINES)); }
         else if (killer && killer.team === 0 && killer.ai && !killer.route && chance(w, e.id, 0.6)) say(g, killer.name, pick(w, e.id, WING_KILL_LINES));
+      } else if (g.players?.some((pl) => pl.id === e.id)) {
+        // co-op: the pilot ejects (coopRules)
       } else if (e.id === g.pid) {
         g.over = true;
         if (m && m.status === 'active') {
@@ -177,7 +298,7 @@ function applyRules(g: Game, ev: SimEvent[]): void {
       g.score += 250;
       say(g, 'System', `${e.ship}: ${e.name.toLowerCase()} destroyed.`);
     }
-    else if (e.t === 'mis' && e.tg === g.pid) say(g, 'Warning', MISSILE_WARNING);
+    else if (e.t === 'mis' && e.tg === g.pid && !g.players) say(g, 'Warning', MISSILE_WARNING);
     else if (e.t === 'beam' && e.phase === 'charge') {
       const tgt = w.ships.find((s) => s.subs?.some((x) => x.id === e.sub));
       if (tgt && tgt.team === 1) say(g, 'Warning', beamWarning(tgt.name));
@@ -223,19 +344,27 @@ function runMission(g: Game): void {
   if (m.status !== 'active') g.over = true;
 }
 
-/** One fixed step of the whole game. The player's command comes from input (or the network). */
-export function tickGame(g: Game, playerCmd: Command, dt: number): SimEvent[] {
+/**
+ * One fixed step of the whole game. The player's command comes from input; in co-op, `others[i]` is the
+ * command of `players[i + 1]` (from the network).
+ */
+export function tickGame(g: Game, playerCmd: Command, dt: number, others: Command[] = []): SimEvent[] {
   const w = g.world, p = player(g);
   const cmds: Record<number, Command> = {};
-  if (p) {
-    const cmd = { ...playerCmd };
-    if (cmd.tgt === undefined && !byId(w, p.tgt) && !w.ships.some((s) => s.subs?.some((x) => x.id === p.tgt && x.hp > 0))) {
-      const n = nearestHostile(w, p);
+  const give = (s: Ship | undefined, c: Command) => {
+    if (!s) return;
+    const cmd = { ...c };
+    if (cmd.tgt === undefined && !isPod(s) && !byId(w, s.tgt) && !w.ships.some((o) => o.subs?.some((x) => x.id === s.tgt && x.hp > 0))) {
+      const n = nearestHostile(w, s);
       if (n) cmd.tgt = n.id;
     }
-    cmds[p.id] = cmd;
-  }
-  for (const s of w.ships) if (s.ai) cmds[s.id] = think(w, s, p, dt);
+    cmds[s.id] = cmd;
+  };
+  give(p, playerCmd);
+  g.players?.slice(1).forEach((pl, i) => give(byId(w, pl.id), others[i] ?? {}));
+  // wingmen form on the first pilot who isn't in a pod
+  const lead = flying(g)[0] ?? p;
+  for (const s of w.ships) if (s.ai) cmds[s.id] = think(w, s, lead, dt);
   const ev = step(w, cmds, dt);
 
   // convoy ships that reach the end of their route jump out
@@ -248,6 +377,7 @@ export function tickGame(g: Game, playerCmd: Command, dt: number): SimEvent[] {
   w.ships = w.ships.filter((s) => !s.dead);
 
   applyRules(g, ev);
+  if (g.players) coopRules(g, ev);
   countActs(g, ev, playerCmd, dt);
   if (g.mode === 'mission') runMission(g);
   else if (!g.over && !w.ships.some((s) => s.team === 1)) {
