@@ -28,6 +28,10 @@ jobs:
       - run: npm ci
       - run: npm run verify
       - run: npm run build
+        env:
+          # co-op relay login (Metered TURN), kept out of the repo
+          DRIFTLINE_RELAY_USER: ${{ secrets.DRIFTLINE_RELAY_USER }}
+          DRIFTLINE_RELAY_PASS: ${{ secrets.DRIFTLINE_RELAY_PASS }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

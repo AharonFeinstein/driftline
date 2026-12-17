@@ -69,8 +69,7 @@ narrated intro played as live engine scenes. Published as an installable web app
 2. Ore Lane fun/winnable? Then campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using
    the `approach`/`alarm` story keys.
 3. Co-op: owner tries it on two devices (incl. phone + QR). Then: smaller snapshots (measure first), smoothing
-   of the guest's own-ship corrections, co-op HUD polish, more than 2 players, maybe a relay server (TURN) for
-   mobile networks.
+   of the guest's own-ship corrections, co-op HUD polish, more than 2 players, watch the relay's monthly usage.
 
 ## Engineering backlog (from the 2026-12-16 review)
 
@@ -83,7 +82,9 @@ narrated intro played as live engine scenes. Published as an installable web app
 
 - An off-screen target arrow can sit under the comms panel.
 - Real phone and real DualSense not tried yet. Audio never checked by ear.
-- Co-op: if the host's tab is hidden the game freezes for both (browsers stop its frames). Some mobile networks
-  can't connect peer to peer without a relay (none yet). Guest bolts appear after a round trip. Snapshots are
+- Co-op: if the host's tab is hidden the game freezes for both (browsers stop its frames). Networks that block a
+  direct link use the Metered TURN relay (owner's free account, 20 GB/month; login from repo secrets
+  DRIFTLINE_RELAY_USER/PASS at build time, `.env.local` locally; `?relay` forces it for tests).
+  Guest bolts appear after a round trip. Snapshots are
   the whole Game as JSON (not measured on a phone yet).
 - `?shot` WebKit screenshots don't run requestAnimationFrame; `__driftline.run()` steps the sim itself.

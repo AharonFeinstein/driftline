@@ -568,3 +568,13 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
     and two real WebKit windows joined through the public broker (code typed, both launched, guest flew and
     fought, ejections and radio synced on both). Found there: the host started the game before marking the guest
     joined, so the guest had no ship (fixed; regression test).
+- **Co-op joining on real devices** (owner: phone "stuck on connecting", then an error with the right code and
+  both online). Cause: no direct WebRTC link between the devices, and no relay. Free no-signup relays are gone
+  (Open Relay's shared `openrelayproject` login and freeturn.net didn't answer a raw TURN Allocate; Google STUN
+  did, so not our network). Added the owner's Metered Open Relay account (TURN on 80/443, UDP/TCP/TLS; `?relay`
+  forces relay-only) and checked a full two-window game through it. Also: the host now listens from the moment a
+  connection exists (a guest's hello could arrive before the host saw its side open and be lost), the Join card
+  shows each step, a failed ICE check says so within seconds, and a connected-but-silent host times out (12 s).
+  The relay login is not in the repo (owner asked): vite.config.ts reads DRIFTLINE_RELAY_USER/PASS from the
+  environment (GitHub repo secrets in pages.yml, set with `gh secret set`; `.env.local` locally, gitignored) into
+  `__RELAY__`; without them the build simply has no TURN server. It is still readable in the deployed page.

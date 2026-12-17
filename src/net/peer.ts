@@ -19,9 +19,13 @@ export function cleanCode(s: string): string | undefined {
 /** Link timing: a ping each `ping` ms keeps a quiet link alive; nothing heard for `dead` ms means it's gone. */
 const LINK = { ping: 1000, dead: 8000, chunk: 15000 };
 
-/** Wrap a data connection as a Link: JSON strings, split into chunks below the data channel's message limit. */
+/**
+ * Wrap a data connection as a Link: JSON strings, split into chunks below the data channel's message limit.
+ * Made as soon as the connection exists, so nothing the other side sends first is lost: messages wait in
+ * `early` until someone listens (the guest's hello can arrive before the host sees its side open).
+ */
 function linkOf(conn: DataConnection, peer?: PeerT): Link {
-  const subs: ((m: Msg) => void)[] = [], closers: (() => void)[] = [];
+  const subs: ((m: Msg) => void)[] = [], closers: (() => void)[] = [], early: Msg[] = [];
   let closed = false, heard = Date.now(), parts: string[] = [];
   const fin = () => {
     if (closed) return;
@@ -46,7 +50,8 @@ function linkOf(conn: DataConnection, peer?: PeerT): Link {
     else if (s[0] === 'm') json = s.slice(1);
     else return;
     const m = JSON.parse(json) as Msg;
-    subs.forEach((f) => f(m));
+    if (!subs.length) early.push(m);
+    else subs.forEach((f) => f(m));
   });
   conn.on('close', fin);
   conn.on('error', fin);
@@ -56,13 +61,31 @@ function linkOf(conn: DataConnection, peer?: PeerT): Link {
       if (s.length <= LINK.chunk) { raw('m' + s); return; }
       for (let i = 0; i < s.length; i += LINK.chunk) raw((i + LINK.chunk >= s.length ? 'e' : 'c') + s.slice(i, i + LINK.chunk));
     },
-    onMsg: (fn) => { subs.push(fn); },
+    onMsg: (fn) => {
+      subs.push(fn);
+      if (subs.length === 1 && early.length) queueMicrotask(() => early.splice(0).forEach((m) => subs.forEach((f) => f(m))));
+    },
     onClose: (fn) => { closers.push(fn); },
     close: fin,
   };
 }
 
-const OPTS = { debug: 0 as const };
+/**
+ * Where to find each other. STUN servers tell each device its public address (enough on most networks). When a
+ * direct link can't be made (mobile data, Wi-Fi that keeps devices apart), the TURN relay passes the traffic on:
+ * Metered's Open Relay, owner's free account (20 GB a month). Its login comes in at build time (`__RELAY__`,
+ * vite.config.ts: repo secrets DRIFTLINE_RELAY_USER/PASS in CI, .env.local here), so it's not in the repo.
+ * `?relay` in the page URL forces everything through the relay (for testing that path).
+ */
+const ICE_SERVERS: RTCIceServer[] = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun.relay.metered.ca:80'] },
+  ...(__RELAY__ ? [{
+    urls: ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'],
+    username: __RELAY__.user, credential: __RELAY__.pass,
+  }] : []),
+];
+const forceRelay = typeof location !== 'undefined' && new URLSearchParams(location.search).has('relay');
+const OPTS = { debug: 0 as const, config: { iceServers: ICE_SERVERS, ...(forceRelay ? { iceTransportPolicy: 'relay' as const } : {}) } };
 const friendly = (type: string): string =>
   type === 'peer-unavailable' ? 'No game with that code. Check it with the host.'
   : type === 'unavailable-id' ? 'That code is taken.'
@@ -82,7 +105,10 @@ export async function openHost(onGuest: (link: Link) => void): Promise<Hosting> 
         p.on('open', () => res(p));
         p.on('error', (e) => { p.destroy(); rej(e); });
       });
-      peer.on('connection', (conn) => conn.on('open', () => onGuest(linkOf(conn))));
+      peer.on('connection', (conn) => {
+        const link = linkOf(conn); // listening from the start; handed over once the channel is open
+        conn.on('open', () => onGuest(link));
+      });
       // lost the broker (not the game): reconnect so a later guest can still find us
       peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect(); });
       return { code, close: () => peer.destroy() };
@@ -93,17 +119,34 @@ export async function openHost(onGuest: (link: Link) => void): Promise<Hosting> 
   }
 }
 
-/** Connect to a host by code. Rejects with a readable message. */
-export async function joinHost(code: string): Promise<Link> {
+/**
+ * Connect to a host by code. Rejects with a readable message. `stage` reports progress for the Join card, so a
+ * player can tell where it stopped: reaching the matchmaking server, finding the host, opening the channel.
+ */
+export async function joinHost(code: string, stage: (what: string) => void = () => {}): Promise<Link> {
   return new Promise<Link>((res, rej) => {
+    stage('Reaching the matchmaking server…');
     const peer = new Peer(OPTS);
-    let done = false;
-    const fail = (why: string) => { if (done) return; done = true; peer.destroy(); rej(new Error(why)); };
-    const timer = setTimeout(() => fail('No answer from the host. Check the code, and that you are both online.'), 20000);
-    peer.on('error', (e) => { clearTimeout(timer); fail(friendly(e.type)); });
+    let done = false, conn: DataConnection | undefined;
+    const fail = (why: string) => { if (done) return; done = true; clearTimeout(timer); clearInterval(watch); peer.destroy(); rej(new Error(why)); };
+    const timer = setTimeout(() => fail(conn
+      ? 'Found the host but couldn\'t open a direct connection. Try both devices on the same Wi-Fi.'
+      : 'Couldn\'t reach the matchmaking server. Check the connection and try again.'), 25000);
+    // a direct link that can't be made (some mobile networks block it) fails here rather than hanging
+    const watch = setInterval(() => {
+      const ice = (conn as unknown as { peerConnection?: RTCPeerConnection } | undefined)?.peerConnection?.iceConnectionState;
+      if (ice === 'failed') fail('Couldn\'t open a direct connection between your devices (the network blocks it). Try both on the same Wi-Fi.');
+    }, 500);
+    peer.on('error', (e) => fail(friendly(e.type)));
     peer.on('open', () => {
-      const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'raw' });
-      conn.on('open', () => { if (done) return; done = true; clearTimeout(timer); res(linkOf(conn, peer)); });
+      stage('Finding the host…');
+      conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'raw' });
+      const link = linkOf(conn, peer);
+      conn.on('open', () => {
+        if (done) return;
+        done = true; clearTimeout(timer); clearInterval(watch);
+        res(link);
+      });
     });
   });
 }

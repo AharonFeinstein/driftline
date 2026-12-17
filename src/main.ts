@@ -178,12 +178,17 @@ function joinCoop(typed: string): void {
   const code = cleanCode(typed);
   if (!code) { openJoin(typed, 'Codes are 5 letters and numbers.'); return; }
   sound.start();
-  overlay.joining(code, 'Connecting…', true, () => {}, undefined, () => openJoin(code));
-  joinHost(code).then((link) => {
+  const show = (what: string) => overlay.joining(code, what, true, () => {}, undefined, () => openJoin(code));
+  show('Connecting…');
+  joinHost(code, show).then((link) => {
+    show('Connected. Waiting for the host to answer…');
+    // the host answers a hello at once; silence means it's stuck (or on another build without co-op)
+    const quiet = window.setTimeout(() => { leaveNet(); openJoin(code, `Connected, but the host didn't answer. Check you're both on build ${__VERSION__} (shown on the menu), reload both and try again.`); }, 12000);
     guestNet = new GuestNet(link, __BUILD_ID__, save.loadout(), {
-      welcome: () => overlay.joining(code, 'Joined. Launching…', true, () => {}, undefined, () => openJoin(code)),
-      refuse: (why) => openJoin(code, why),
+      welcome: () => { clearTimeout(quiet); show('Joined. Launching…'); },
+      refuse: (why) => { clearTimeout(quiet); openJoin(code, why); },
       closed: () => {
+        clearTimeout(quiet);
         if (leaving) return;
         guestNet = undefined;
         running = false;
