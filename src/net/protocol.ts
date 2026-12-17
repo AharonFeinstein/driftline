@@ -1,7 +1,7 @@
 // Co-op messages between the host (runs the game) and a guest (sends its commands, draws snapshots).
 // Everything is plain JSON. A message link is anything that can carry these: WebRTC (peer.ts) or, in tests,
-// an in-memory loopback.
-import type { Game } from '../game/campaign';
+// an in-memory loopback. Two lanes: `send` is reliable and ordered (joining, events); `sendFast` may drop or
+// reorder (commands, snapshots, pings), so nothing ever waits behind a lost packet.
 import type { Command, Loadout, SimEvent } from '../sim/types';
 
 export type Msg =
@@ -11,25 +11,39 @@ export type Msg =
   | { t: 'welcome'; slot: number }
   /** host -> guest: can't join (different build, game full) */
   | { t: 'refuse'; why: string }
-  /** guest -> host: the command for one step, numbered */
-  | { t: 'cmd'; s: number; c: Command }
-  /** host -> guest: `d` = pack({ g, ev }): the whole game, slimmed, and the events since the last snapshot;
-   *  `ack`: the last guest command applied */
-  | { t: 'snap'; d: string; ack: number };
+  /**
+   * guest -> host (fast): its newest commands, `c[i]` numbered `s - (c.length - 1) + i` (the last few again, so a
+   * lost packet loses nothing); `ack`: newest snapshot it has decoded (the host's next diff starts from it)
+   */
+  | { t: 'cmd'; s: number; c: Command[]; ack: number }
+  /**
+   * host -> guest (fast): snapshot `n` of the game. `d` = diff from snapshot `b` (0: `d` is the whole thing),
+   * see `diff`/`patch`, over `slim(game)`. `ack`: the last guest command applied.
+   */
+  | { t: 'snap'; n: number; b: number; d: string; ack: number }
+  /** host -> guest (reliable): the events of the steps up to world time `at` */
+  | { t: 'ev'; at: number; ev: string }
+  /** round trip timing (fast): guest sends ping, host echoes pong */
+  | { t: 'ping' | 'pong'; at: number };
 
 export interface Link {
   send(m: Msg): void;
+  /** may drop or reorder; falls back to `send` where there's no such lane */
+  sendFast?(m: Msg): void;
   onMsg(fn: (m: Msg) => void): void;
   onClose(fn: () => void): void;
   close(): void;
   /** still sending earlier messages (the host skips a snapshot rather than queue it behind an old one) */
   busy?(): boolean;
+  /** 'direct' or 'relay' once known (which network path the link took) */
+  route?(): string | undefined;
 }
+export const sendFast = (l: Link, m: Msg): void => (l.sendFast ? l.sendFast(m) : l.send(m));
 
 /** Fields only the host's AI uses: left out of snapshots. */
 const DROP = new Set(['ev', 'evA', 'jit', 'orbit', 'orbitT', 'home', 'route', 'wp', 'routeSpeed', 'trail', 'trailDist', 'dside']);
 /** Numbers that need more than 0.1 precision: angles, times, thruster levels (-1..1). */
-const FINE = new Set(['a', 'va', 't', 'tf', 'ts', 'evA']);
+const FINE = new Set(['a', 'va', 't', 'tf', 'ts', 'at', 'lag']);
 /**
  * Field names sent as short codes (half a snapshot was names). Codes start with a capital letter, which no game
  * field does, so a name missing from this list just goes through as it is. Append only: the order is the code.
@@ -39,16 +53,19 @@ const KEYS = ['x', 'y', 'vx', 'vy', 'a', 'va', 'id', 'kind', 'team', 'name', 'hu
   'slot', 'gun', 'msl', 'minHull', 'subs', 'ox', 'oy', 'r', 'hp', 'max', 'cd', 'st', 'stT', 'k', 'o', 'tg', 'dmg', 'life',
   'wp', 'pen', 'deck', 'deckV', 'inBay', 'tow', 'ace', 'hm', 'fleeing', 'group', 'dead', 'by', 't', 'beam', 'phase', 'sub',
   'ship', 'who', 'text', 'seed', 'nid', 'ships', 'shots', 'planet', 'gm', 'players', 'loadout', 'downs', 'pid', 'wave',
-  'waveT', 'score', 'over', 'comms', 'world', 'mode', 'endText', 'rocks', 'rockFields', 'f'];
+  'waveT', 'score', 'over', 'comms', 'world', 'mode', 'endText', 'rocks', 'rockFields', 'f', 'lag'];
 const code = (i: number) => String.fromCharCode(65 + (i % 26)) + (i >= 26 ? String(Math.floor(i / 26)) : '');
 const SHORT = new Map<string, string>(), LONG = new Map<string, string>();
 KEYS.forEach((k, i) => { if (!SHORT.has(k)) { SHORT.set(k, code(i)); LONG.set(code(i), k); } });
+const ID = SHORT.get('id')!;
 
 /** Cooldowns run on below zero for ever; once done (<= 0) they're all the same to a guest: sent as 0. */
 const CLOCKS = new Set(['cd', 'mcd', 'cmcd', 'dcd']);
-const round = (k: string, v: number) => CLOCKS.has(k) && v <= 0 ? 0 : (Number.isInteger(v) ? v : FINE.has(k) ? Math.round(v * 1000) / 1000 : Math.round(v * 10) / 10);
-/** Slim one value: objects get short names (AI fields dropped, numbers rounded by field), arrays recurse. */
-function slim(v: unknown, k = ''): unknown {
+const round = (k: string, v: number) => (CLOCKS.has(k) && v <= 0 ? 0 : k === 'hitT' ? Math.min(10, Math.round(v * 10) / 10)
+  : Number.isInteger(v) ? v : FINE.has(k) ? Math.round(v * 1000) / 1000 : Math.round(v * 10) / 10) || 0; // || 0: no -0
+
+/** Slim a value for the wire: short names, AI fields dropped, numbers rounded by field, `false` left out. */
+export function slim(v: unknown, k = ''): unknown {
   if (typeof v === 'number') return round(k, v);
   if (Array.isArray(v)) return v.map((x) => slim(x, k));
   if (!v || typeof v !== 'object') return v;
@@ -60,7 +77,8 @@ function slim(v: unknown, k = ''): unknown {
   }
   return o;
 }
-function grow(v: unknown): unknown {
+/** Back from the wire: long names. */
+export function grow(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(grow);
   if (!v || typeof v !== 'object') return v;
   const o: Record<string, unknown> = {};
@@ -68,31 +86,82 @@ function grow(v: unknown): unknown {
   return o;
 }
 
-/** A snapshot as compact JSON: short field names, positions to 0.1, angles and times to 0.001, no AI memory. */
-export function pack(x: { g: Game; ev: SimEvent[] }): string {
-  // events go under `e`: `ev` is a dropped ship field
-  return JSON.stringify({ g: slim(x.g), e: slim(x.ev) });
+/** Events for the wire (slimmed JSON), and back. */
+export const packEvents = (ev: SimEvent[]): string => JSON.stringify(slim(ev));
+export const unpackEvents = (s: string): SimEvent[] => grow(JSON.parse(s)) as SimEvent[];
+
+// ------------------------------------------------------------------ changes only
+// A diff turns `a` into `b`. A plain value (or array) replaces. An object patch is { "~": {key: diff}, "-": [gone] }.
+// Arrays of objects with an id (ships, subsystems, pilots) patch by id: { "#": [ids in order], "~": {id: diff} },
+// where an id new to the array carries the whole object.
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const SAME = Symbol('same');
+const keyed = (v: unknown): v is Record<string, unknown>[] => Array.isArray(v) && v.length > 0 && v.every((x) => isObj(x) && typeof x[ID] === 'number');
+
+function d(a: unknown, b: unknown): unknown {
+  if (a === b) return SAME;
+  if (isObj(a) && isObj(b)) {
+    const ch: Record<string, unknown> = {}, gone: string[] = [];
+    let any = false;
+    for (const k of Object.keys(b)) { const x = d(a[k], b[k]); if (x !== SAME) { ch[k] = x; any = true; } }
+    for (const k of Object.keys(a)) if (!(k in b)) { gone.push(k); any = true; }
+    if (!any) return SAME;
+    const p: Record<string, unknown> = { '~': ch };
+    if (gone.length) p['-'] = gone;
+    return p;
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (keyed(b) && keyed(a)) {
+      const old = new Map(a.map((x) => [x[ID] as number, x]));
+      const ids = b.map((x) => x[ID] as number), ch: Record<string, unknown> = {};
+      let any = ids.length !== a.length || ids.some((id, i) => a[i][ID] !== id);
+      for (const x of b) {
+        const o = old.get(x[ID] as number), y = o ? d(o, x) : x;
+        if (y !== SAME) { ch[String(x[ID])] = y; any = true; }
+      }
+      return any ? { '#': ids, '~': ch } : SAME;
+    }
+    if (a.length === b.length && a.every((x, i) => d(x, b[i]) === SAME)) return SAME;
+    return b;
+  }
+  return b;
 }
-export function unpack(d: string): { g: Game; ev: SimEvent[] } {
-  const x = JSON.parse(d) as { g: unknown; e: unknown };
-  return { g: grow(x.g) as Game, ev: grow(x.e) as SimEvent[] };
+/** The changes that turn `a` into `b` (both slimmed trees), as a value for `patch`. */
+export const diff = (a: unknown, b: unknown): unknown => { const x = d(a, b); return x === SAME ? { '~': {} } : x; };
+
+/** Apply a diff to `a` (not changed) and return the result. */
+export function patch(a: unknown, p: unknown): unknown {
+  if (!isObj(p)) return p; // plain value or array: replaces
+  if ('#' in p && Array.isArray(p['#'])) {
+    const old = new Map((Array.isArray(a) ? a : []).filter(isObj).map((x) => [x[ID] as number, x]));
+    const ch = p['~'] as Record<string, unknown>;
+    return (p['#'] as number[]).map((id) => (String(id) in ch ? patch(old.get(id), ch[String(id)]) : old.get(id)));
+  }
+  if (!('~' in p)) return p; // a whole object (only inside keyed arrays and as replacements)
+  const out: Record<string, unknown> = isObj(a) ? { ...a } : {};
+  for (const [k, v] of Object.entries(p['~'] as Record<string, unknown>)) out[k] = patch(out[k], v);
+  for (const k of (p['-'] as string[] | undefined) ?? []) delete out[k];
+  return out;
 }
 
-/** Two linked ends in memory (tests). Messages go through JSON, and arrive when `flush()` is called. */
-export function loopback(): { a: Link; b: Link; flush: () => void; jam: (on: boolean) => void } {
-  let jammed = false;
+/** Two linked ends in memory (tests). Messages go through JSON and arrive on `flush()`; `lossy` drops fast ones. */
+export function loopback(): { a: Link; b: Link; flush: () => void; jam: (on: boolean) => void; lossy: (every: number) => void } {
+  let jammed = false, dropEvery = 0, n = 0;
   const queue: [number, string][] = [];
   const subs: ((m: Msg) => void)[][] = [[], []], closers: (() => void)[][] = [[], []];
   let open = true;
   const end = (me: number): Link => ({
     send: (m) => { if (open) queue.push([1 - me, JSON.stringify(m)]); },
+    sendFast: (m) => { if (open && !(dropEvery && ++n % dropEvery === 0)) queue.push([1 - me, JSON.stringify(m)]); },
     onMsg: (fn) => { subs[me].push(fn); },
     onClose: (fn) => { closers[me].push(fn); },
     close: () => { if (!open) return; open = false; closers.flat().forEach((f) => f()); },
     busy: () => jammed,
+    route: () => 'direct',
   });
   return {
-    a: end(0), b: end(1), jam: (on) => { jammed = on; },
+    a: end(0), b: end(1), jam: (on) => { jammed = on; }, lossy: (every) => { dropEvery = every; },
     flush: () => { while (queue.length) { const [to, s] = queue.shift()!; subs[to].forEach((f) => f(JSON.parse(s) as Msg)); } },
   };
 }
+

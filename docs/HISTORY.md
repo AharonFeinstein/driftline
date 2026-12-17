@@ -589,3 +589,31 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
     left out, field names as 1-2 char codes (`KEYS`, append only). 9.3 -> 5.0 KB average (98 KB/s).
   - Guest: its own bolts move with its predicted ship; ships start each snapshot halfway back to where they were
     drawn (`NET.blend`, jump past 150 m), so corrections glide; ping shown top centre (command sent -> seen).
+- **Co-op netcode, step 1** (owner after build 32: "better, but not great ... host and joiner had same level of
+  issue, ping seemed to vary from <100 to >400 ... what would be BEST solution ... eventually more than 2
+  players"; chose "do step 1", and asked DigitalOcean vs Cloudflare for a later server). The standard fast-game
+  methods, still peer to peer:
+  - Two lanes (`Link.send` reliable/ordered for joining and events; `Link.sendFast` on a second, negotiated data
+    channel `{ordered: false, maxRetransmits: 0}`, id 100, for commands, snapshots and pings), so nothing waits
+    behind a lost packet. Command packets repeat the last 6 commands (`NET.redundancy`); every other packet
+    dropped in a test still gives >90% of the clean run's speed.
+  - Snapshots numbered and sent as changes (`diff`/`patch`, ships patched by id) from the newest snapshot the
+    guest confirmed (its `ack` in command packets); a whole one when none is confirmed. 2-minute fight: 4.6 KB
+    whole -> 2.0 KB average change (peak 3.7 KB) = ~40 KB/s (was ~100). Events go separately, reliably, stamped
+    with world time.
+  - Guest draws others `NET.interp` 0.1 s + 2x measured jitter (max 0.35 s) behind the newest snapshot, between
+    two real snapshots: no extrapolation, so uneven delivery doesn't show. Its own ship stays predicted, its own
+    bolts are spawned locally the moment it fires (the host's copies and fire sounds hidden), and events about
+    itself play at once; the rest play at their time on the drawn clock.
+  - Lag compensation: `Command.lag` (s the guest sees others behind, incl. the round trip) -> `Ship.lag` ->
+    `Shot.lag`; a bolt hits a fighter where it was that long ago (rewound along its velocity, cap `LAG_COMP.max`
+    0.3 s; capitals unchanged, they're big and slow). Test in coop.test.ts.
+  - Ping now a real round trip on the fast lane (ping/pong every 0.5 s), shown with the route: "direct" or
+    "relay" (from the WebRTC selected candidate pair's types).
+  - Two-window check through the real broker, direct and forced relay: joined, played, "ping 170 ms · relay",
+    bolts from the guns. (The direct run ended early: idle host + guest flying straight into wave 1 at x1.5 can both
+    be down inside 15 s; same with and without lag compensation on the same seeds.)
+  - Server comparison for 3+ players (step 2): DigitalOcean droplet ($4-6/month, one region, full Node) can run
+    the sim with server-side WebRTC (`node-datachannel`), i.e. keep this lossy lane; Cloudflare Durable Objects
+    are near players and free to start but WebSocket only (TCP: a lost packet holds up the rest) and bill wall
+    time while a game ticks (free tier ~28 game-hours a day). Recommendation: DigitalOcean.

@@ -4,7 +4,7 @@ import { runPods } from './pods';
 import { cl, lead, rnd, wrapA } from './math';
 import { hullValue, isCapital, isPod, subAlive, targetOf } from './targets';
 import { maxHull } from './world';
-import { ACE, DODGE, FLARE, GIMBAL, GUN, GUN_PORTS, GUNS, HULL_PEN, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
+import { ACE, DODGE, FLARE, GIMBAL, GUN, GUN_PORTS, GUNS, HULL_PEN, LAG_COMP, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
 import type { Command, Ship, SimEvent, World } from './types';
 
 /** The gun a ship fires: its loadout gun (player), else its class gun as a pulse bolt. */
@@ -55,6 +55,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     // an escape pod only steers (towed, it just follows its tug: runPods)
     if (isPod(s)) c = s.tow !== undefined ? {} : { turn: c.turn, thrust: c.thrust, strafe: c.strafe };
     if (c.tgt !== undefined) s.tgt = c.tgt;
+    if (c.lag !== undefined) s.lag = cl(c.lag, 0, LAG_COMP.max);
     if (c.ets !== undefined) shiftEts(s, c.ets);
     if (c.dodge !== undefined && (s.dcd ?? 0) <= 0 && s.ab >= DODGE.cost) {
       const a = dodgeAngle(s, c.dodge, k.cruise);
@@ -104,7 +105,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
       }
       for (let i = 0; i < G.n; i++) {
         const a = ba + (G.n > 1 ? (i / (G.n - 1) - 0.5) * G.spread * 2 + (rnd(w) - 0.5) * G.spread * 0.3 : 0);
-        w.shots.push({ k: 'b', x, y, vx: s.vx + Math.cos(a) * G.speed, vy: s.vy + Math.sin(a) * G.speed, team: s.team, o: s.id, dmg: G.dmg, life: G.life, tg: aimed, ...(s.gun && s.gun !== 'pulse' ? { wp: s.gun } : {}) });
+        w.shots.push({ k: 'b', x, y, vx: s.vx + Math.cos(a) * G.speed, vy: s.vy + Math.sin(a) * G.speed, team: s.team, o: s.id, dmg: G.dmg, life: G.life, tg: aimed, ...(s.gun && s.gun !== 'pulse' ? { wp: s.gun } : {}), ...(s.lag ? { lag: s.lag } : {}) });
       }
       s.wep -= G.cost;
       s.cd = G.cd;
@@ -202,8 +203,9 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
           }
           break;
         } else {
-          const rr = k.r + pad;
-          if ((s.x - m.x) ** 2 + (s.y - m.y) ** 2 < rr * rr) {
+          // a lag-compensated bolt meets the fighter where its shooter saw it (rewound along its velocity)
+          const rr = k.r + pad, sx = m.lag ? s.x - s.vx * m.lag : s.x, sy = m.lag ? s.y - s.vy * m.lag : s.y;
+          if ((sx - m.x) ** 2 + (sy - m.y) ** 2 < rr * rr) {
             hurt(s, m.dmg, m.o, ev, undefined, m.wp);
             m.life = 0;
             break;

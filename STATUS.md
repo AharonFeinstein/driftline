@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-17 (co-op endless dogfight POC: host/join by code or QR, eject pods, rescue to carrier)_
+_Last updated: 2026-12-17 (co-op netcode: lossy lane, changes-only snapshots, interpolation, lag compensation)_
 
 ## Where the game is
 
@@ -38,8 +38,10 @@ narrated intro played as live engine scenes. Published as an installable web app
   its two wing-root barrels (`GUN_PORTS`). Asteroids and Thessaly (storm giant; rings drawn in perspective, passing behind and in front) are generated too.
 - **Co-op (POC)**: Host gets a 5-char code + QR of a `?join=CODE` link; Join types it (or scans: Android Chrome
   only; iPhone uses the camera app on the link). PeerJS public broker + WebRTC peer to peer (`src/net/`); host
-  runs the game, guest sends commands and draws 20 Hz snapshots (slimmed, ~5 KB; skipped while the link is
-  busy so they never queue) with its own ship and bolts predicted, other ships gliding; guest sees its ping. Kestrel + Wren +
+  runs the game. Commands/snapshots/pings go on a lossy data channel (no waiting on lost packets; commands
+  repeated), snapshots as changes from one the guest confirmed (~2 KB, ~40 KB/s), events reliably. Guest draws
+  others ~0.1 s in the past between real snapshots, its own ship and bolts at once; its bolts hit where it saw
+  the target (lag compensation, `LAG_COMP`). Guest sees "ping N ms · direct/relay". Kestrel + Wren +
   Lark/Vane off the carrier Halcyon, waves x1.5; a downed pilot ejects in a pod, the other scoops it (fly slowly
   over it) and lands on Halcyon's runway to relaunch them; over when both are in pods or Halcyon falls.
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
@@ -69,8 +71,9 @@ narrated intro played as live engine scenes. Published as an installable web app
 1. Owner feel notes on flight (turn rate, braking, cruise, camera) -> `tuning.ts` / `CAMERA`.
 2. Ore Lane fun/winnable? Then campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using
    the `approach`/`alarm` story keys.
-3. Co-op: owner tries it on two devices (incl. phone + QR). Then: smaller snapshots (measure first), smoothing
-   of the guest's own-ship corrections, co-op HUD polish, more than 2 players, watch the relay's monthly usage.
+3. Co-op: owner tries the new netcode on two devices and reports ping + direct/relay + feel. For 3+ players:
+   a server on the owner's DigitalOcean (Node running src/sim + server-side WebRTC, `node-datachannel`; needs
+   owner OK for the dependency and a droplet), see HISTORY. Co-op HUD polish; watch the relay's monthly usage.
 
 ## Engineering backlog (from the 2026-12-16 review)
 
@@ -86,6 +89,5 @@ narrated intro played as live engine scenes. Published as an installable web app
 - Co-op: if the host's tab is hidden the game freezes for both (browsers stop its frames). Networks that block a
   direct link use the Metered TURN relay (owner's free account, 20 GB/month; login from repo secrets
   DRIFTLINE_RELAY_USER/PASS at build time, `.env.local` locally; `?relay` forces it for tests).
-  Guest bolts appear after a round trip. Snapshots ~100 KB/s in a busy fight
-  (~350 MB/hour if relayed); next step would be sending only changes.
+  Guest missiles still appear after a round trip (bolts are local). ~40 KB/s in a fight (~140 MB/hour if relayed).
 - `?shot` WebKit screenshots don't run requestAnimationFrame; `__driftline.run()` steps the sim itself.

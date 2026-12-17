@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { newCoop, newGame, tickGame, type Game } from '../src/game/campaign';
 import { bayPos } from '../src/sim/capital';
 import { STEP } from '../src/sim/step';
-import { DEFAULT_LOADOUT } from '../src/sim/tuning';
+import { DEFAULT_LOADOUT, LAG_COMP } from '../src/sim/tuning';
+import { step } from '../src/sim/step';
+import { createWorld } from '../src/sim/world';
 import type { Command, Ship } from '../src/sim/types';
 import { byId, nearestHostile, spawnShip } from '../src/sim/world';
 
@@ -117,5 +119,25 @@ describe('co-op', () => {
     const copy = JSON.parse(JSON.stringify(a)) as Game;
     tickGame(a, {}, STEP, [{}]); tickGame(copy, {}, STEP, [{}]);
     expect(JSON.stringify(copy)).toBe(JSON.stringify(a));
+  });
+
+  it('lag compensation: a network pilot\'s bolts hit fighters where that pilot saw them', () => {
+    const shoot = (lag: number | undefined) => {
+      const w = createWorld(1);
+      w.planet.gm = 0; w.planet.x = 1e6;
+      const r = spawnShip(w, 'raider', 1, 0, 0, 0, 'Raider');
+      r.vx = 300; r.ai = false; r.assist = false;
+      // a still bolt where the raider was 0.2 s ago (60 m behind it), as a lagging pilot saw it
+      w.shots.push({ k: 'b', x: -60, y: 0, vx: 0, vy: 0, team: 0, o: -1, dmg: 5, life: 1, tg: -1, ...(lag ? { lag } : {}) });
+      return step(w, {}, STEP).some((e) => (e.t === 'hit' || e.t === 'shd') && e.id === r.id);
+    };
+    expect(shoot(undefined)).toBe(false);
+    expect(shoot(0.2)).toBe(true);
+    // Command.lag reaches the pilot's bolts, capped
+    const w = createWorld(2);
+    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'Wren');
+    p.ai = false;
+    step(w, { [p.id]: { fire: true, lag: 5 } }, STEP);
+    expect(w.shots.find((m) => m.o === p.id)?.lag).toBe(LAG_COMP.max);
   });
 });

@@ -17,8 +17,11 @@ export function cleanCode(s: string): string | undefined {
 }
 
 /** Link timing: a ping each `ping` ms keeps a quiet link alive; nothing heard for `dead` ms means it's gone. */
-/** `busy`: bytes still waiting to go out (browser + PeerJS buffers) above which the link counts as busy. */
-const LINK = { ping: 1000, dead: 8000, chunk: 15000, busy: 12000 };
+/**
+ * `busy`: bytes still waiting to go out (browser + PeerJS buffers) above which the link counts as busy.
+ * `fastId`: the lossy lane's data channel id (both sides open it by number, no extra signalling).
+ */
+const LINK = { ping: 1000, dead: 8000, chunk: 15000, busy: 12000, fastId: 100 };
 
 /**
  * Wrap a data connection as a Link: JSON strings, split into chunks below the data channel's message limit.
@@ -37,13 +40,34 @@ function linkOf(conn: DataConnection, peer?: PeerT): Link {
     closers.forEach((f) => f());
   };
   const raw = (s: string) => { if (!closed && conn.open) try { conn.send(s); } catch { fin(); } };
+  let route: string | undefined, fast: RTCDataChannel | undefined;
+  const pc = () => (conn as unknown as { peerConnection?: RTCPeerConnection }).peerConnection;
   const timer = setInterval(() => {
     if (Date.now() - heard > LINK.dead) fin();
     else raw('p');
+    if (!route) findRoute();
   }, LINK.ping);
-  conn.on('data', (d) => {
-    heard = Date.now();
-    const s = String(d);
+  // which path the connection took: through the relay, or straight between the devices
+  const findRoute = () => {
+    pc()?.getStats().then((st) => {
+      const all = [...st.values()] as Record<string, unknown>[];
+      const pair = all.find((r) => r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded');
+      if (!pair) return;
+      const ends = all.filter((r) => r.id === pair.localCandidateId || r.id === pair.remoteCandidateId);
+      route = ends.some((r) => r.candidateType === 'relay') ? 'relay' : 'direct';
+    }).catch(() => {});
+  };
+  // the lossy lane: a second data channel on the same connection, unordered with no resends
+  const openFast = () => {
+    const p = pc();
+    if (fast || !p) return;
+    try {
+      fast = p.createDataChannel('fast', { negotiated: true, id: LINK.fastId, ordered: false, maxRetransmits: 0 });
+      fast.onmessage = (e) => { heard = Date.now(); got(String(e.data)); };
+    } catch { fast = undefined; }
+  };
+  if (conn.open) openFast(); else conn.on('open', openFast);
+  const got = (s: string) => {
     // 'p' ping, 'm<json>' whole message, 'c<json part>' / 'e<last part>' chunks
     if (s[0] === 'c') { parts.push(s.slice(1)); return; }
     let json: string;
@@ -53,15 +77,24 @@ function linkOf(conn: DataConnection, peer?: PeerT): Link {
     const m = JSON.parse(json) as Msg;
     if (!subs.length) early.push(m);
     else subs.forEach((f) => f(m));
-  });
+  };
+  conn.on('data', (d) => { heard = Date.now(); got(String(d)); });
   conn.on('close', fin);
   conn.on('error', fin);
+  const send = (m: Msg) => {
+    const s = JSON.stringify(m);
+    if (s.length <= LINK.chunk) { raw('m' + s); return; }
+    for (let i = 0; i < s.length; i += LINK.chunk) raw((i + LINK.chunk >= s.length ? 'e' : 'c') + s.slice(i, i + LINK.chunk));
+  };
   return {
-    send: (m) => {
-      const s = JSON.stringify(m);
-      if (s.length <= LINK.chunk) { raw('m' + s); return; }
-      for (let i = 0; i < s.length; i += LINK.chunk) raw((i + LINK.chunk >= s.length ? 'e' : 'c') + s.slice(i, i + LINK.chunk));
+    send,
+    // small enough for the lossy lane: it goes there; otherwise (or before that lane opens) the reliable one
+    sendFast: (m) => {
+      const s = 'm' + JSON.stringify(m);
+      if (fast?.readyState === 'open' && s.length <= LINK.chunk) { try { fast.send(s); } catch { /* dropped: fine on this lane */ } }
+      else send(m);
     },
+    route: () => route,
     onMsg: (fn) => {
       subs.push(fn);
       if (subs.length === 1 && early.length) queueMicrotask(() => early.splice(0).forEach((m) => subs.forEach((f) => f(m))));
@@ -70,7 +103,7 @@ function linkOf(conn: DataConnection, peer?: PeerT): Link {
     close: fin,
     busy: () => {
       const c = conn as unknown as { dataChannel?: RTCDataChannel; bufferSize?: number };
-      return (c.dataChannel?.bufferedAmount ?? 0) + (c.bufferSize ?? 0) > LINK.busy;
+      return (c.dataChannel?.bufferedAmount ?? 0) + (c.bufferSize ?? 0) + (fast?.bufferedAmount ?? 0) > LINK.busy;
     },
   };
 }

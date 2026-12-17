@@ -1,7 +1,7 @@
 // Boot and the fixed-step loop. Wires devices -> command -> game -> renderer/audio.
 import './style.css';
 import { dropPilot, type Game, joinPilot, type Mode, missionDef, newCoop, newGame, player, say, tickGame } from './game/campaign';
-import { coast, GuestNet, HostNet } from './net/session';
+import { GuestNet, HostNet } from './net/session';
 import { cleanCode, type Hosting, joinHost, openHost } from './net/peer';
 import type { Link } from './net/protocol';
 import { qrSvg } from './ui/qr';
@@ -212,7 +212,7 @@ function scanCoop(): void {
 /** Guest: the first snapshot starts the game on this side. */
 function guestStart(): void {
   if (!guestNet || started) return;
-  const s = guestNet.take();
+  const s = guestNet.frame({});
   if (!s) return;
   game = s.game;
   missionId = '';
@@ -375,14 +375,14 @@ function tick(): void {
   lastCmd = { ...cmd, dodge: undefined };
   let ev: SimEvent[];
   if (guestNet) {
-    // guest: send the command; draw the host's newest snapshot, else coast the last one forward
+    // guest: send the command; draw the picture built from the host's snapshots (see net/session.ts)
     guestNet.send(cmd);
-    const s = guestNet.take(game);
+    const s = guestNet.frame(cmd);
     if (s) {
       if (overShown && !s.game.over) { overShown = false; overPending = undefined; overlay.hide(); fx.reset(); clearScars(); } // host relaunched
       game = s.game;
       ev = s.ev;
-    } else { coast(game, cmd); ev = []; }
+    } else ev = [];
   } else {
     ev = tickGame(game, cmd, STEP, hostNet?.joined ? [hostNet.next()] : []);
     hostNet?.after(game, ev);
@@ -507,7 +507,8 @@ function render(now: number, dt: number): void {
     ctx.font = '600 12px "Chakra Petch", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = ms > 250 ? '#ff7a6a' : ms > 120 ? '#ffc27a' : 'rgba(216,230,240,.6)';
-    ctx.fillText(`ping ${ms} ms`, view.W / 2, view.touch ? 46 : 22);
+    const route = guestNet.route();
+    ctx.fillText(`ping ${ms} ms${route ? ` · ${route}` : ''}`, view.W / 2, view.touch ? 46 : 22);
   }
   const aimOn = running && scheme === 'simple' && ptr.on && !pad.active;
   view.cv.classList.toggle('aim', aimOn);

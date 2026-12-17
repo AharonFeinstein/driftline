@@ -204,6 +204,8 @@ export const BAY = {
  * runway (BAY). `waveMult`: co-op waves are this much bigger. `launchAhead`: a relaunched fighter starts this
  * far up the runway from the touchdown spot.
  */
+/** Lag compensation: the most a network pilot's bolts may rewind their targets (s). Fighters only. */
+export const LAG_COMP = { max: 0.3 };
 export const SCOOP = { reach: 40, maxRel: 160, back: 34 };
 export const COOP = { waveMult: 1.5, launchAhead: 120 };
 /**

@@ -120,6 +120,8 @@ export interface Ship extends Body {
   trailDist?: number;
   /** escape pod: id of the friendly ship towing it (scooped up, to be carried onto a carrier's runway) */
   tow?: number;
+  /** co-op: how far behind (s) this pilot sees other ships (from Command.lag); copied onto its bolts */
+  lag?: number;
   /** landed on a friendly carrier's runway this step (repairing) */
   inBay?: boolean;
   /** over this friendly carrier's runway, and its velocity (retro braking matches it) */
@@ -141,6 +143,11 @@ export interface Shot extends Body {
   wp?: GunId | MslId;
   /** missile target id, -1 for none; on a gun bolt, the capital part it was aimed at (it crosses the deck to it) */
   tg: number;
+  /**
+   * Lag compensation (co-op): seconds the shooter's view of other ships was behind. This bolt hits fighters where
+   * they were that long ago (rewound along their velocity), i.e. where the shooter saw them.
+   */
+  lag?: number;
 }
 
 export interface Planet extends Vec {
@@ -206,6 +213,8 @@ export interface Command {
   order?: WingOrder;
   /** dodge: world-space direction (radians) of a quick velocity burst */
   dodge?: number;
+  /** network pilots: how far behind (s) they see other ships, for lag-compensated hits (capped: LAG_COMP) */
+  lag?: number;
 }
 
 export type SimEvent =
