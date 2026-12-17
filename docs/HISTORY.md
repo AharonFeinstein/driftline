@@ -578,3 +578,14 @@ Published as a private claude.ai artifact: slug `a418fb71-ad09-4734-9cd0-17778ce
   The relay login is not in the repo (owner asked): vite.config.ts reads DRIFTLINE_RELAY_USER/PASS from the
   environment (GitHub repo secrets in pages.yml, set with `gh secret set`; `.env.local` locally, gitignored) into
   `__RELAY__`; without them the build simply has no TURN server. It is still readable in the deployed page.
+- **Guest lag** (owner on real devices: host fine; guest "very lagged, at first it seems they cant shoot at all,
+  then ... the weapons are coming out of empty space where the ship used to be"). Measured: whole-Game JSON
+  snapshots averaged 9.3 KB (max 15 KB) at 20 Hz = 182 KB/s; on a reliable, ordered channel a slow link queued
+  them, so the guest fell further and further behind. Own bolts came from the host's (old) position of the ship
+  while the ship itself was drawn predicted ahead. Fixes:
+  - The host holds a snapshot back while the link still has >12 KB waiting (`Link.busy`, data channel
+    `bufferedAmount` + PeerJS buffer), then sends the newest with all events since; never a queue.
+  - `pack()`: AI-only fields dropped, numbers to 0.1 (angles/times/thrust 0.001), spent cooldowns 0, `false`
+    left out, field names as 1-2 char codes (`KEYS`, append only). 9.3 -> 5.0 KB average (98 KB/s).
+  - Guest: its own bolts move with its predicted ship; ships start each snapshot halfway back to where they were
+    drawn (`NET.blend`, jump past 150 m), so corrections glide; ping shown top centre (command sent -> seen).

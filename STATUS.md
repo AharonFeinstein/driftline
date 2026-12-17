@@ -38,7 +38,8 @@ narrated intro played as live engine scenes. Published as an installable web app
   its two wing-root barrels (`GUN_PORTS`). Asteroids and Thessaly (storm giant; rings drawn in perspective, passing behind and in front) are generated too.
 - **Co-op (POC)**: Host gets a 5-char code + QR of a `?join=CODE` link; Join types it (or scans: Android Chrome
   only; iPhone uses the camera app on the link). PeerJS public broker + WebRTC peer to peer (`src/net/`); host
-  runs the game, guest sends commands and draws 20 Hz snapshots with its own ship predicted. Kestrel + Wren +
+  runs the game, guest sends commands and draws 20 Hz snapshots (slimmed, ~5 KB; skipped while the link is
+  busy so they never queue) with its own ship and bolts predicted, other ships gliding; guest sees its ping. Kestrel + Wren +
   Lark/Vane off the carrier Halcyon, waves x1.5; a downed pilot ejects in a pod, the other scoops it (fly slowly
   over it) and lands on Halcyon's runway to relaunch them; over when both are in pods or Halcyon falls.
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
@@ -85,6 +86,6 @@ narrated intro played as live engine scenes. Published as an installable web app
 - Co-op: if the host's tab is hidden the game freezes for both (browsers stop its frames). Networks that block a
   direct link use the Metered TURN relay (owner's free account, 20 GB/month; login from repo secrets
   DRIFTLINE_RELAY_USER/PASS at build time, `.env.local` locally; `?relay` forces it for tests).
-  Guest bolts appear after a round trip. Snapshots are
-  the whole Game as JSON (not measured on a phone yet).
+  Guest bolts appear after a round trip. Snapshots ~100 KB/s in a busy fight
+  (~350 MB/hour if relayed); next step would be sending only changes.
 - `?shot` WebKit screenshots don't run requestAnimationFrame; `__driftline.run()` steps the sim itself.

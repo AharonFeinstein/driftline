@@ -17,7 +17,8 @@ export function cleanCode(s: string): string | undefined {
 }
 
 /** Link timing: a ping each `ping` ms keeps a quiet link alive; nothing heard for `dead` ms means it's gone. */
-const LINK = { ping: 1000, dead: 8000, chunk: 15000 };
+/** `busy`: bytes still waiting to go out (browser + PeerJS buffers) above which the link counts as busy. */
+const LINK = { ping: 1000, dead: 8000, chunk: 15000, busy: 12000 };
 
 /**
  * Wrap a data connection as a Link: JSON strings, split into chunks below the data channel's message limit.
@@ -67,6 +68,10 @@ function linkOf(conn: DataConnection, peer?: PeerT): Link {
     },
     onClose: (fn) => { closers.push(fn); },
     close: fin,
+    busy: () => {
+      const c = conn as unknown as { dataChannel?: RTCDataChannel; bufferSize?: number };
+      return (c.dataChannel?.bufferedAmount ?? 0) + (c.bufferSize ?? 0) > LINK.busy;
+    },
   };
 }
 

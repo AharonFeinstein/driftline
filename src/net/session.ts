@@ -6,9 +6,10 @@
 import type { Game } from '../game/campaign';
 import { fly } from '../sim/flight';
 import { STEP } from '../sim/step';
+import { wrapA } from '../sim/math';
 import type { Command, Loadout, SimEvent } from '../sim/types';
 import { byId } from '../sim/world';
-import type { Link, Msg } from './protocol';
+import { type Link, type Msg, pack, unpack } from './protocol';
 
 export const NET = {
   /** host steps per snapshot (60 Hz / 3 = 20 snapshots a second) */
@@ -17,6 +18,14 @@ export const NET = {
   maxQueue: 4,
   /** unacknowledged commands a guest keeps for prediction */
   keep: 240,
+  /** events kept for a snapshot that can't go yet (the link is busy) */
+  maxEvents: 600,
+  /**
+   * Guest smoothing: on a new snapshot each ship starts this share of the way back toward where it was drawn,
+   * so corrections glide (halving every snapshot) instead of jumping. Further than `snapDist` m: just jump.
+   */
+  blend: 0.5,
+  snapDist: 150,
 };
 
 /** Command fields that happen once (a press), not held: never dropped or repeated. */
@@ -39,7 +48,10 @@ export class HostNet {
   private ack = 0;
   private ev: SimEvent[] = [];
   private n = 0;
+  private due = false;
   joined = false;
+  /** snapshots held back because the link was still busy (debug) */
+  skipped = 0;
 
   constructor(private link: Link, build: string, hooks: HostHooks) {
     link.onMsg((m: Msg) => {
@@ -68,17 +80,23 @@ export class HostNet {
     return m.c;
   }
 
-  /** After each host step: keep its events, and every few steps send the guest a snapshot. */
+  /**
+   * After each host step: keep its events, and every few steps send the guest a snapshot. While the link is still
+   * sending the last one, wait: queued snapshots would only arrive later and later (that was the guest's lag).
+   */
   after(g: Game, ev: SimEvent[]): void {
     if (!this.joined) return;
     this.ev.push(...ev);
-    if (++this.n % NET.snapEvery === 0) this.flush(g);
+    if (this.ev.length > NET.maxEvents) this.ev.splice(0, this.ev.length - NET.maxEvents);
+    if (++this.n % NET.snapEvery === 0) { if (this.due) this.skipped++; this.due = true; }
+    if (this.due && !this.link.busy?.()) this.flush(g);
   }
 
   flush(g: Game): void {
     if (!this.joined) return;
-    this.link.send({ t: 'snap', g, ev: this.ev, ack: this.ack });
+    this.link.send({ t: 'snap', d: pack({ g, ev: this.ev }), ack: this.ack });
     this.ev = [];
+    this.due = false;
   }
 
   close(): void { this.link.close(); }
@@ -93,19 +111,22 @@ export interface GuestHooks {
 export class GuestNet {
   slot = -1;
   private seq = 0;
-  private pending: { s: number; c: Command }[] = [];
+  private pending: { s: number; c: Command; at: number }[] = [];
   private snap?: { g: Game; ev: SimEvent[]; ack: number };
-  /** bytes of the last snapshot (JSON), for the debug readout */
+  /** size of the last snapshot (characters of JSON), and round trip in ms (command sent -> applied -> seen) */
   lastBytes = 0;
+  ping = 0;
 
   constructor(private link: Link, build: string, loadout: Loadout, hooks: GuestHooks) {
     link.onMsg((m: Msg) => {
       if (m.t === 'welcome') { this.slot = m.slot; hooks.welcome(m.slot); }
       else if (m.t === 'refuse') hooks.refuse(m.why);
       else if (m.t === 'snap') {
+        const x = unpack(m.d);
+        this.lastBytes = m.d.length;
         // events from a snapshot that never got drawn still play (sounds, explosions)
-        const ev = this.snap ? [...this.snap.ev, ...m.ev] : m.ev;
-        this.snap = { g: m.g, ev, ack: m.ack };
+        const ev = this.snap ? [...this.snap.ev, ...x.ev] : x.ev;
+        this.snap = { g: x.g, ev, ack: m.ack };
       }
     });
     link.onClose(() => hooks.closed());
@@ -115,27 +136,52 @@ export class GuestNet {
   /** Send this step's command. */
   send(c: Command): void {
     const s = ++this.seq;
-    this.pending.push({ s, c });
+    this.pending.push({ s, c, at: Date.now() });
     if (this.pending.length > NET.keep) this.pending.shift();
     this.link.send({ t: 'cmd', s, c });
   }
 
-  /** The newest snapshot since the last call (or undefined), as this guest sees it: `pid` is its own ship, flown ahead. */
-  take(): { game: Game; ev: SimEvent[] } | undefined {
+  /**
+   * The newest snapshot since the last call (or undefined), as this guest sees it: `pid` is its own ship, flown
+   * ahead through the commands the host hasn't applied yet, with its own shots moved along with it (so they
+   * leave its guns, not the spot the host last saw it). `prev`, the picture drawn until now: ships glide from
+   * it to the new positions.
+   */
+  take(prev?: Game): { game: Game; ev: SimEvent[] } | undefined {
     const sn = this.snap;
     if (!sn || this.slot < 0) return undefined;
     this.snap = undefined;
     const g = sn.g, me = g.players?.[this.slot];
+    const acked = this.pending.find((p) => p.s === sn.ack);
+    if (acked) this.ping = this.ping ? this.ping * 0.8 + (Date.now() - acked.at) * 0.2 : Date.now() - acked.at;
     this.pending = this.pending.filter((p) => p.s > sn.ack);
     if (me) {
       g.pid = me.id;
       const s = byId(g.world, me.id);
-      if (s && s.tow === undefined) for (const p of this.pending) fly(s, p.c, g.world.planet, STEP);
+      if (s && s.tow === undefined) {
+        const x0 = s.x, y0 = s.y;
+        for (const p of this.pending) fly(s, p.c, g.world.planet, STEP);
+        const dx = s.x - x0, dy = s.y - y0;
+        for (const m of g.world.shots) if (m.o === s.id && m.k === 'b') { m.x += dx; m.y += dy; }
+      }
     }
+    if (prev) smooth(prev, g);
     return { game: g, ev: sn.ev };
   }
 
   close(): void { this.link.close(); }
+}
+
+/** Start each ship part of the way back toward where it was drawn (NET.blend), unless it moved too far. */
+function smooth(prev: Game, g: Game): void {
+  const old = new Map(prev.world.ships.map((s) => [s.id, s]));
+  for (const s of g.world.ships) {
+    const p = old.get(s.id);
+    if (!p || p.kind !== s.kind || s.tow !== undefined || Math.hypot(p.x - s.x, p.y - s.y) > NET.snapDist) continue;
+    s.x += (p.x - s.x) * NET.blend;
+    s.y += (p.y - s.y) * NET.blend;
+    s.a += wrapA(p.a - s.a) * NET.blend;
+  }
 }
 
 /**

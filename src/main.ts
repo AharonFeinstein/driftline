@@ -377,7 +377,7 @@ function tick(): void {
   if (guestNet) {
     // guest: send the command; draw the host's newest snapshot, else coast the last one forward
     guestNet.send(cmd);
-    const s = guestNet.take();
+    const s = guestNet.take(game);
     if (s) {
       if (overShown && !s.game.over) { overShown = false; overPending = undefined; overlay.hide(); fx.reset(); clearScars(); } // host relaunched
       game = s.game;
@@ -500,6 +500,14 @@ function render(now: number, dt: number): void {
   if (view.touch) {
     if (started && !game.over) drawSticks(view, hint);
     contextButtons(game, hint, helper.armed > 0);
+  }
+  // co-op guest: round trip to the host (command sent -> applied -> seen), to tell the network from the game
+  if (guestNet && started) {
+    const ms = Math.round(guestNet.ping), ctx = view.ctx;
+    ctx.font = '600 12px "Chakra Petch", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ms > 250 ? '#ff7a6a' : ms > 120 ? '#ffc27a' : 'rgba(216,230,240,.6)';
+    ctx.fillText(`ping ${ms} ms`, view.W / 2, view.touch ? 46 : 22);
   }
   const aimOn = running && scheme === 'simple' && ptr.on && !pad.active;
   view.cv.classList.toggle('aim', aimOn);
