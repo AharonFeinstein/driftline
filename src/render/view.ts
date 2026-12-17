@@ -7,6 +7,8 @@ export interface Camera {
   z: number;
   /** screenshots only (?shot --zoom): hold the zoom here */
   fixZ?: number;
+  /** the pilot's own zoom on top of the automatic one (pinch / mouse wheel; 1 = as designed) */
+  user: number;
   /** smoothed speed used for zoom, so zoom never pumps */
   sp: number;
   shake: number;
@@ -42,12 +44,13 @@ export const CAPITAL_FRAME = { range: 1300, lean: 0.2, margin: 1.15, maxPullback
 /** touchDiv/touchMin: phone base zoom (a landscape phone is ~390 px tall, which at the desktop divisor sat
  *  on the 0.55 floor and showed as much space as a monitor on a tiny screen). */
 /** portraitZoom: a tall phone only sees ~390 px across, so it zooms out further to show the sides. */
-export const CAMERA = { portraitZoom: 0.72, touchDiv: 400, touchMin: 0.95, lookAhead: 0.18, follow: 3, zoomFollow: 0.6, speedFollow: 1.2, baseDiv: 720, minZoom: 0.72, zoomPerSpeed: 1 / 2200, shakeDecay: 6 };
+/** userMin/userMax: how far the pilot may zoom out / in by pinch or wheel, times the automatic zoom. */
+export const CAMERA = { userMin: 0.5, userMax: 2, portraitZoom: 0.72, touchDiv: 400, touchMin: 0.95, lookAhead: 0.18, follow: 3, zoomFollow: 0.6, speedFollow: 1.2, baseDiv: 720, minZoom: 0.72, zoomPerSpeed: 1 / 2200, shakeDecay: 6 };
 
 export function createView(cv: HTMLCanvasElement): View {
   const ctx = cv.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D is not available');
-  const v: View = { cv, ctx, W: 0, H: 0, touch: matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch'), cam: { x: 0, y: 0, z: 1, sp: 0, shake: 0, ox: 0, oy: 0, init: false }, dpr: 1, res: 1, resize: () => {} };
+  const v: View = { cv, ctx, W: 0, H: 0, touch: matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch'), cam: { x: 0, y: 0, z: 1, user: 1, sp: 0, shake: 0, ox: 0, oy: 0, init: false }, dpr: 1, res: 1, resize: () => {} };
   v.resize = () => {
     // never below 1 canvas pixel per CSS pixel: under that it turns blurry
     const full = Math.min(2, devicePixelRatio || 1), dpr = Math.max(Math.min(1, full), full * v.res);
@@ -59,6 +62,13 @@ export function createView(cv: HTMLCanvasElement): View {
   addEventListener('resize', v.resize);
   v.resize();
   return v;
+}
+
+/** The pilot zooms (pinch, wheel): times `k`, within CAMERA.userMin..userMax; it takes effect at once. */
+export function zoomBy(v: View, k: number): void {
+  const c = v.cam, z = cl(c.user * k, CAMERA.userMin, CAMERA.userMax);
+  c.z *= z / c.user;
+  c.user = z;
 }
 
 export const toScreen = (v: View, x: number, y: number): [number, number] => [
@@ -89,6 +99,7 @@ export function updateCamera(v: View, p: Ship | undefined, dt: number, focus?: {
     const need = Math.max(Math.hypot(focus.x - tx, focus.y - ty) + focus.r, Math.hypot(p.x - tx, p.y - ty) + 60);
     zt = Math.min(zt, Math.max(zt * (v.touch ? F.touchPullback : F.maxPullback), half / need));
   }
+  zt *= c.user;
   if (c.fixZ) zt = c.fixZ;
   if (!c.init) { c.x = tx; c.y = ty; c.z = zt; c.init = true; }
   const f = Math.min(1, dt * CAMERA.follow);

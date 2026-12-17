@@ -124,6 +124,10 @@ export interface Ship extends Body {
   lag?: number;
   /** landed on a friendly carrier's runway this step (repairing) */
   inBay?: boolean;
+  /** co-op: the callsign of the pilot this AI fighter flies with and takes orders from (unset: the whole team's) */
+  wingOf?: string;
+  /** single player: the id of the player's pod this AI wingman is bringing home (pods.ts lets it scoop) */
+  rescue?: number;
   /** over this friendly carrier's runway, and its velocity (retro braking matches it) */
   deck?: number;
   deckV?: [number, number];

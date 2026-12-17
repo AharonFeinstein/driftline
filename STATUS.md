@@ -13,7 +13,7 @@ narrated intro played as live engine scenes. Published as an installable web app
 
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
   (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
-- **Controls**: simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
+- **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
   phones: floating Move stick + Guns/Missile, hold Guns to strafe-lock (nose turns to the target at 0.55x
   rate, `STRAFE_LOCK`), gimbal 18 deg, phone assists (`src/input/assist.ts`).
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
@@ -21,6 +21,8 @@ narrated intro played as live engine scenes. Published as an installable web app
   Shields are graded (`SHIELD_LEAK`): the fuller the shield the more of a hit it stops; hits light the shell up
   (fx `shieldHit`), and blasts on the hull take over as it drains.
 - **Wing**: Lark and Vane, Auto by default (`WING_AUTO`); orders attack / form / disable / turrets / auto.
+  Single player: shot down, you eject and a wingman brings your pod to Halcyon, twice a game (`RESCUE`; not
+  training). Co-op: the AI wing splits evenly between pilots (`wingOf`), each part takes its own pilot's orders.
 - **Capitals**: destroyer, carrier (fly onto its runway to repair: `BAY`), haulers, station; targetable subsystems, beam, turrets,
   fighters fly over hulls (no bumps); shield generator feeds a real shield that collapses when it dies (`SHIELDGEN`); shots cross the deck (`HULL_PEN`); breakable-ship visuals; camera pulls back near capitals.
   Subsystem hits also hurt the hull (`SUB_BLEED`). Bolts hit the plating where they land unless fired at a

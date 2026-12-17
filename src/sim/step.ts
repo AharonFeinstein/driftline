@@ -165,6 +165,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     if (c.order) {
       for (const o of w.ships) {
         if (o.team !== s.team || !o.ai || o.dead || isCapital(o) || o.route || o.escort) continue;
+        if (o.wingOf !== undefined && o.wingOf !== s.name) continue; // co-op: only your own wing
         o.mode = c.order;
         if (c.order === 'attack') o.tgt = t && t.team !== s.team ? t.id : -1;
         if (c.order === 'auto') o.tgt = -1;

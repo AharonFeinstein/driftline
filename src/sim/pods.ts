@@ -1,5 +1,5 @@
-// Co-op escape pods. A downed player ejects in a pod (game rules spawn it); a wingmate who is a player flies
-// slowly over it to scoop it up, tows it, and lands on a friendly carrier's runway to deliver it (`rescue`):
+// Escape pods. A downed player ejects in a pod (game rules spawn it); a wingmate who is a player (single player:
+// the AI wingman sent for it) flies slowly over it to scoop it up, tows it, and lands on a friendly carrier's runway to deliver it (`rescue`):
 // the game then relaunches that player in a new ship.
 import { isCapital, isPod } from './targets';
 import { SCOOP, SHIPS } from './tuning';
@@ -33,9 +33,12 @@ export function runPods(w: World, ev: SimEvent[], dt: number): void {
   }
 }
 
-/** A player's ship (not AI, not a pod or capital), not already towing, slow and close enough to the pod. */
+/**
+ * A player's ship (or the AI wingman sent for this pod: `rescue`; not a pod or capital), not already towing,
+ * slow and close enough to the pod.
+ */
 function canScoop(w: World, s: Ship, pod: Ship): boolean {
-  if (s.dead || s.ai || s.team !== pod.team || isPod(s) || isCapital(s)) return false;
+  if (s.dead || (s.ai && s.rescue !== pod.id) || s.team !== pod.team || isPod(s) || isCapital(s)) return false;
   if (w.ships.some((o) => o.tow === s.id)) return false;
   const reach = SCOOP.reach + SHIPS[s.kind].r;
   return (s.x - pod.x) ** 2 + (s.y - pod.y) ** 2 < reach * reach && Math.hypot(s.vx - pod.vx, s.vy - pod.vy) < SCOOP.maxRel;

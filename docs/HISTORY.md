@@ -735,3 +735,24 @@ plan". The plan, as agreed in outline:
   smooth, and hold if that dropped again within 15 s. Measured here: Breakwater server step ~0.23 ms, a player's
   per-frame network work ~0.2 ms, so drawing is the suspect on budget phones. Not done yet (owner to send ?perf
   numbers from the Galaxy first): lower particle cap on phones, background drawn once, cull tiny/off-screen detail.
+
+## 2026-12-17: rescues in single player, split co-op wings, co-op aiming, pinch zoom
+
+Owner: "allow wingmen to bring players eject pod back twice in single player", "all wingmen should have unique
+names", "in co-op, the ai wings should split and form up on each player", "transports should be closer together",
+"is the auto-aim feature somehow affected by co-op? ship is turning in unexpected ways", "pinch/spread to zoom".
+- Single player (missions except training, and skirmish): shot down with rescues left (`RESCUE.count` 2), you eject;
+  the nearest free wingman (`Ship.rescue`) scoops the pod (pods.ts lets that AI scoop) and lands it on Halcyon's
+  runway (pilot.ts `rescueThink`); you relaunch from the deck. Another wingman is sent if the first dies; none left
+  = over. Skirmish now has Halcyon 1.5 km behind the start. Timed: 9-25 s from eject to relaunch per mission.
+- Breakwater: Rook flight = Rook, Jackdaw, Raven, Magpie, Crow; Talon flight = Tern, Petrel, Gannet, Skua, Fulmar,
+  Auk (were numbered). V slots 300 m back / 250 m out per row (were 420/380).
+- Co-op: the free AI wing (not escorts/convoy) is shared evenly between pilots (`Ship.wingOf`, `splitWing`, kept
+  stable; a joiner takes some from the biggest wing), forms on its own pilot (falls back to the first flying one
+  while theirs is in a pod) and takes only that pilot's orders; only their own wingmen answer.
+- Co-op aiming: on a choppy link (30% of steps delivered late) the own ship's heading snapped up to ~20 deg when the
+  server's correction arrived (positions were eased, headings weren't). Headings now ease in too (`offA`,
+  `NET.snapTurn`); test: worst per-frame jump < 5 deg. Own target changes count at once locally (prediction applies
+  pending `tgt`), and phone auto-target doesn't switch while Guns is locked on a target (it swung the nose).
+- Pinch (two fingers down together) or mouse wheel zooms, `CAMERA.userMin/userMax` 0.5-2x on top of the automatic
+  zoom, saved (`driftline-zoom`).

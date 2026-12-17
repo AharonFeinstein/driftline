@@ -4,9 +4,9 @@ import { convoyLead, think, followRoute } from '../ai/pilot';
 import { rnd, TAU } from '../sim/math';
 import { step } from '../sim/step';
 import { bayPos, maxMissiles } from '../sim/capital';
-import { isHauler, isPod } from '../sim/targets';
+import { isCapital, isHauler, isPod } from '../sim/targets';
 import { jumpOut } from '../sim/jump';
-import { COOP, DEFAULT_LOADOUT, MISSILES, OPENING, SHIPS } from '../sim/tuning';
+import { COOP, DEFAULT_LOADOUT, MISSILES, OPENING, RESCUE, SHIPS } from '../sim/tuning';
 import type { Command, Loadout, Ship, SimEvent, World } from '../sim/types';
 import { byId, createWorld, makeAce, nearestHostile, spawnShip } from '../sim/world';
 import { check, newMissionState, placeRocks, spawnGroup, type Act, type MissionDef, type MissionState } from './mission';
@@ -39,6 +39,12 @@ export interface Game {
   mission?: MissionState;
   /** co-op: every human pilot, host first (`pid` follows the host's). Absent in single-player. */
   players?: Pilot[];
+  /** co-op: who was in the wing when it was last shared out between the pilots (splitWing) */
+  wingKey?: string;
+  /** single player: pod rescues left (RESCUE.count; a wingman brings the downed player home) */
+  rescues?: number;
+  /** single player: the loadout, for a relaunch after a rescue */
+  loadout?: Loadout;
   /** co-op: why it ended */
   endText?: string;
 }
@@ -131,13 +137,16 @@ export function newGame(mode: Mode = 'skirmish', seed?: number, missionId = 'ore
     if (ms.choice && def.groups['start_' + ms.choice]) g.pid = spawnGroup(world, def.groups['start_' + ms.choice]) ?? g.pid;
     const p = player(g);
     if (p) equip(p, loadout);
+    if (!def.training) { g.rescues = RESCUE.count; g.loadout = loadout; }
     return g;
   }
   const a = -0.35;
   const p = spawnShip(world, 'fighter', 0, -950, 450, a, 'Kestrel');
   p.assist = false; // the player's one flight mode: softened Newtonian (AI pilots keep assist)
   equip(p, loadout);
-  const g: Game = { mode, world, pid: p.id, wave: 0, waveT: OPENING.secs, open: { a, d: OPENING.soloD }, score: 0, over: false, comms: [] };
+  const g: Game = { mode, world, pid: p.id, wave: 0, waveT: OPENING.secs, open: { a, d: OPENING.soloD }, score: 0, over: false, comms: [], rescues: RESCUE.count, loadout };
+  // Halcyon behind the start: repairs, and where a wingman brings your pod if you're shot down
+  spawnShip(world, 'carrier', 0, -950 - Math.cos(a) * 1500, 450 - Math.sin(a) * 1500, a, COOP_CARRIER);
   spawnWingman(g, 'Lark', -1030, 380, a);
   spawnWingman(g, 'Vane', -1010, 540, a);
   say(g, CONTROL, named(OPENING_LINE, 'Kestrel'));
@@ -242,6 +251,86 @@ function coopRules(g: Game, ev: SimEvent[]): void {
   }
 }
 
+/**
+ * Single player shot down with rescues left, a carrier and a wingman to send: eject in a pod (it can't be hurt) and
+ * send the nearest wingman for it. Returns false when that can't happen (the game ends as before).
+ */
+function ejectSolo(g: Game, e: Extract<SimEvent, { t: 'boom' }>): boolean {
+  const w = g.world;
+  if (!g.rescues || !w.ships.some((s) => s.kind === 'carrier' && s.team === 0 && !s.dead)) return false;
+  const tug = rescuer(g, e.x, e.y);
+  if (!tug) return false;
+  const pod = spawnShip(w, 'pod', 0, e.x, e.y, e.a, e.name);
+  pod.ai = false; pod.assist = false; pod.minHull = pod.hull;
+  pod.vx = e.vx * 0.5; pod.vy = e.vy * 0.5;
+  g.pid = pod.id;
+  g.rescues--;
+  tug.rescue = pod.id;
+  say(g, 'System', `${e.name} ejected. ${tug.name} is coming for your pod: hold tight.`);
+  return true;
+}
+
+/** The nearest wingman free to fetch a pod (no escorts, no ships on a route). */
+function rescuer(g: Game, x: number, y: number): Ship | undefined {
+  let best: Ship | undefined, bd = Infinity;
+  for (const s of g.world.ships) {
+    if (s.team !== 0 || !s.ai || s.dead || s.kind !== 'wing' || s.escort || s.route) continue;
+    const d = Math.hypot(s.x - x, s.y - y);
+    if (d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
+
+/** Single player in a pod: keep a wingman on the way (another if one is lost), and relaunch when it lands. */
+function rescueRules(g: Game, ev: SimEvent[]): void {
+  const w = g.world, pod = byId(w, g.pid);
+  for (const e of ev) {
+    if (e.t === 'scoop' && e.id === g.pid) {
+      const by = byId(w, e.by);
+      say(g, 'System', `${by?.name ?? 'Your wingman'} has your pod in tow. Heading for ${COOP_CARRIER}.`);
+    } else if (e.t === 'rescue' && e.id === g.pid) {
+      for (const s of w.ships) if (s.rescue === e.id) s.rescue = undefined;
+      const s = launchPilot(g, pod?.name ?? 'Kestrel', g.loadout ?? DEFAULT_LOADOUT);
+      g.pid = s.id;
+      const left = g.rescues ?? 0;
+      say(g, 'System', `Back aboard ${COOP_CARRIER}. Relaunching in a fresh Heron. ${left ? `${left === 1 ? 'One more rescue' : `${left} more rescues`} left.` : 'That was the last rescue: if you go down again, it is over.'}`);
+      return;
+    }
+  }
+  if (g.over || !pod || !isPod(pod) || pod.tow !== undefined || w.ships.some((s) => s.rescue === pod.id && !s.dead)) return;
+  const tug = rescuer(g, pod.x, pod.y);
+  if (tug) { tug.rescue = pod.id; say(g, 'System', `${tug.name} is coming for your pod.`); return; }
+  // nobody left to send
+  g.over = true;
+  const m = g.mission;
+  if (m && m.status === 'active') { m.status = 'lost'; m.endText = `No one was left to bring you home. ${missionDef(g)!.losePlayerText}`; }
+  else g.endText = 'No one was left to bring you home.';
+}
+
+/** AI fighters that fly with the pilots (not escorts, convoys or capitals): co-op splits these between pilots. */
+const freeWing = (s: Ship): boolean => s.team === 0 && s.ai && !s.dead && !s.escort && !s.route && !s.vee && !isCapital(s) && !isPod(s);
+
+/**
+ * Co-op: share the AI wing out between the pilots, evenly, keeping who flies with whom where it can (a new pilot
+ * takes some from the biggest wing; a pilot who leaves hands theirs on). Each pilot's wing gets its own formation
+ * slots (-1, 1, -2, 2...), and takes only that pilot's orders (step.ts).
+ */
+function splitWing(g: Game): void {
+  const w = g.world, names = g.players!.map((p) => p.name), wing = w.ships.filter(freeWing);
+  const key = `${names.join(',')}|${wing.map((s) => s.id).join(',')}`;
+  if (key === g.wingKey) return;
+  g.wingKey = key;
+  const of = new Map(names.map((n) => [n, wing.filter((s) => s.wingOf === n)]));
+  const smallest = () => names.reduce((a, b) => (of.get(b)!.length < of.get(a)!.length ? b : a));
+  const largest = () => names.reduce((a, b) => (of.get(b)!.length > of.get(a)!.length ? b : a));
+  for (const s of wing) if (!s.wingOf || !of.has(s.wingOf)) { const n = smallest(); s.wingOf = n; of.get(n)!.push(s); }
+  while (of.get(largest())!.length - of.get(smallest())!.length > 1) {
+    const from = of.get(largest())!, s = from.sort((a, b) => a.id - b.id).pop()!, n = smallest();
+    s.wingOf = n; of.get(n)!.push(s);
+  }
+  for (const list of of.values()) list.sort((a, b) => a.id - b.id).forEach((s, k) => { s.slot = (k % 2 ? 1 : -1) * (1 + Math.floor(k / 2)); });
+}
+
 /** Relaunch a pilot's fighter from the carrier's runway (or beside the first pilot if the carrier is gone). */
 function launchPilot(g: Game, name: string, l: Loadout): Ship {
   const w = g.world, c = w.ships.find((s) => s.kind === 'carrier' && s.team === 0 && !s.dead);
@@ -337,6 +426,8 @@ function applyRules(g: Game, ev: SimEvent[]): void {
         else if (killer && killer.team === 0 && killer.ai && (WINGMEN as readonly string[]).includes(killer.name) && chance(w, e.id, 0.6)) say(g, killer.name, named(pick(w, e.id, WING_KILL_LINES), you));
       } else if (g.players?.some((pl) => pl.id === e.id)) {
         // co-op: the pilot ejects (coopRules)
+      } else if (e.id === g.pid && ejectSolo(g, e)) {
+        // single player: ejected; a wingman is on the way (rescueRules)
       } else if (e.id === g.pid) {
         g.over = true;
         if (m && m.status === 'active') {
@@ -362,7 +453,8 @@ function applyRules(g: Game, ev: SimEvent[]): void {
       g.score += 500;
     } else if (e.t === 'order' && (e.id === g.pid || g.players?.some((pl) => pl.id === e.id))) {
       const you = callsign(g, e.id);
-      w.ships.filter((s) => s.team === 0 && s.ai && !s.route && s.kind === 'wing' && (WINGMEN as readonly string[]).includes(s.name)).forEach((s, i) =>
+      const by = w.ships.find((s) => s.id === e.id)?.name;
+      w.ships.filter((s) => s.team === 0 && s.ai && !s.route && s.kind === 'wing' && (WINGMEN as readonly string[]).includes(s.name) && (s.wingOf === undefined || s.wingOf === by)).forEach((s, i) =>
         say(g, s.name, named(pick(w, s.id, ORDER_REPLIES[e.o]), you), 0.3 + i * 0.7));
     }
   }
@@ -436,9 +528,11 @@ export function tickGame(g: Game, playerCmd: Command, dt: number, others: Comman
   };
   give(p, playerCmd);
   g.players?.slice(1).forEach((pl, i) => give(byId(w, pl.id), others[i] ?? {}));
-  // wingmen form on the first pilot who isn't in a pod
-  const lead = flying(g)[0] ?? p;
-  for (const s of w.ships) if (s.ai) cmds[s.id] = think(w, s, s.escort ? convoyLead(w, s.escort) ?? lead : lead, dt);
+  // wingmen form on their own pilot (co-op: the wing is split between the pilots), or the first who isn't in a pod
+  const up = flying(g), lead = up[0] ?? p;
+  if (g.players) splitWing(g);
+  const pilotNamed = (n?: string) => (n === undefined ? undefined : up.find((s) => s.name === n));
+  for (const s of w.ships) if (s.ai) cmds[s.id] = think(w, s, s.escort ? convoyLead(w, s.escort) ?? lead : pilotNamed(s.wingOf) ?? lead, dt);
   const ev = step(w, cmds, dt);
 
   // convoy ships that reach the end of their route jump out
@@ -452,6 +546,7 @@ export function tickGame(g: Game, playerCmd: Command, dt: number, others: Comman
 
   applyRules(g, ev);
   if (g.players) coopRules(g, ev);
+  else if (g.rescues !== undefined) rescueRules(g, ev);
   countActs(g, ev, playerCmd, dt);
   if (g.mission) runMission(g, ev);
   else if (!g.over && !w.ships.some((s) => s.team === 1)) {

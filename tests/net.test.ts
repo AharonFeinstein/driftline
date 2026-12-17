@@ -6,7 +6,8 @@ import { GuestNet, NET } from '../src/net/session';
 import { STEP } from '../src/sim/step';
 import { COOP, DEFAULT_LOADOUT } from '../src/sim/tuning';
 import type { Command, Loadout } from '../src/sim/types';
-import { byId } from '../src/sim/world';
+import { byId, maxHull } from '../src/sim/world';
+import { wrapA } from '../src/sim/math';
 
 const ION: Loadout = { gun: 'ion', msl: 'swarm' };
 const NV = 'net1';
@@ -274,5 +275,32 @@ describe('co-op game server', () => {
     links[1].jam(false);
     lobby.step(); flush();
     expect(b.net.frame({})!.game.world.t).toBeGreaterThan(t0 + 0.2);
+  });
+});
+
+describe('own ship on a choppy link', () => {
+  it('a correction turns the nose smoothly instead of snapping it', () => {
+    const s = server();
+    const a = s.player(), b = s.player(a.st.code);
+    a.net.launch();
+    s.flush();
+    let r = 7, prev: number | undefined, prevD = 0, worst = 0;
+    const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+    for (let i = 0; i < 60 * 30; i++) {
+      for (const pl of s.game().players!) { const sh = byId(s.game().world, pl.id); if (sh) sh.minHull = maxHull(sh); }
+      const cb: Command = { thrust: 1, turn: Math.sin(i / 50) };
+      a.net.send({}); b.net.send(cb);
+      if (rnd() >= 0.3) s.flush(); // 30% of the time messages bunch up and arrive late
+      s.lobby.step();
+      if (rnd() >= 0.3) s.flush();
+      s.clock.ms += STEP * 1000;
+      a.net.frame({});
+      const f = b.net.frame(cb);
+      if (!f) continue;
+      const me = byId(f.game.world, f.game.pid)!, d = prev === undefined ? 0 : wrapA(me.a - prev);
+      if (i > 300) worst = Math.max(worst, Math.abs(d - prevD));
+      prevD = d; prev = me.a;
+    }
+    expect(worst * 180 / Math.PI).toBeLessThan(5); // was up to ~20 deg in one frame
   });
 });

@@ -3,10 +3,11 @@
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl, dist, lead, rnd, wrapA } from '../sim/math';
 import { hitR, isCapital, isHauler, isPod, jumping, subAlive, targetOf, type Target } from '../sim/targets';
-import { ACE, AVOID, BEAM, CONVOY, DODGE, ESCORT, DODGERS, ENEMY_AI, FORM, GUN, GUNSHIP_AI, RAIDER_SCREEN, ROUTE, SHIPS, STANDOFF, WARSHIP, WING_AUTO, WING_CAPITAL } from '../sim/tuning';
+import { ACE, AVOID, BEAM, CONVOY, DODGE, ESCORT, DODGERS, ENEMY_AI, FORM, GUN, GUNSHIP_AI, RAIDER_SCREEN, RESCUE, ROUTE, SHIPS, STANDOFF, WARSHIP, WING_AUTO, WING_CAPITAL } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { maxHull, nearestHostile } from '../sim/world';
 import { lockTime } from '../sim/step';
+import { bayPos } from '../sim/capital';
 
 /** Hold a slot behind and beside the leader, matching its velocity. */
 export function formUp(s: Ship, leader: Ship): Command {
@@ -279,6 +280,7 @@ export function warship(w: World, s: Ship): Command {
 }
 
 export function think(w: World, s: Ship, leader: Ship | undefined, dt: number): Command {
+  if (s.rescue !== undefined) { const c = rescueThink(w, s); if (c) return c; }
   if (s.vee && s.group) return convoyThink(w, s);
   if (s.route) return followRoute(s).cmd;
   if (s.trail) return followTrail(w, s);
@@ -286,6 +288,25 @@ export function think(w: World, s: Ship, leader: Ship | undefined, dt: number): 
   if (isCapital(s)) return s.subs?.some((x) => x.kind === 'beam' || x.kind === 'turret') && s.team !== leader?.team ? warship(w, s) : {};
   if (s.fleeing) return flee(w, s);
   return avoidHulls(w, s, fighterThink(w, s, leader, dt));
+}
+
+/**
+ * Single player: fetching the downed player's pod (scooped by flying slowly over it, pods.ts), then landing it on
+ * the carrier's runway. Closes fast from afar and slowly near, matching the pod's (then the carrier's) velocity.
+ */
+function rescueThink(w: World, s: Ship): Command | undefined {
+  const pod = w.ships.find((o) => o.id === s.rescue && !o.dead);
+  if (!pod) { s.rescue = undefined; return undefined; }
+  let tx = pod.x, ty = pod.y, bvx = pod.vx, bvy = pod.vy, face: number | undefined;
+  if (pod.tow === s.id) {
+    const c = w.ships.find((o) => o.kind === 'carrier' && o.team === s.team && !o.dead);
+    if (!c) return undefined;
+    [tx, ty] = bayPos(c); bvx = c.vx; bvy = c.vy; face = c.a;
+  }
+  const ex = tx - s.x, ey = ty - s.y, e = Math.hypot(ex, ey) || 1;
+  const sp = Math.min(SHIPS[s.kind].cruise, RESCUE.minSpeed + e * RESCUE.approach);
+  const vx = bvx + (ex / e) * sp, vy = bvy + (ey / e) * sp;
+  return { turn: turnToward(s, e < 150 && face !== undefined ? face : Math.atan2(ey, ex)), ...commandForVelocity(s, vx, vy), ab: e > 1500 };
 }
 
 /** An ace breaking off: full burn away from the fight; step.ts drops it once it's far enough. */

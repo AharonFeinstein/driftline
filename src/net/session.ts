@@ -38,6 +38,8 @@ export const NET = {
    */
   settle: 0.82,
   snapDist: 150,
+  /** the same for its heading (rad): a correction larger than this turns at once */
+  snapTurn: 0.8,
   /** decoded snapshots a guest keeps to draw from */
   buffer: 24,
 };
@@ -77,6 +79,8 @@ export class GuestNet {
   /** own ship: drawn this far (m) from its predicted spot while a correction settles */
   private offX = 0;
   private offY = 0;
+  /** and this far (rad) from its predicted heading (a choppy link made the nose snap up to ~20 deg) */
+  private offA = 0;
   private local: Shot[] = [];
   private lcd = 0;
 
@@ -138,6 +142,8 @@ export class GuestNet {
     const me: Ship = structuredClone(s);
     // the same rules as the server's step (a pod only steers): what we draw is what it will do
     if (me.tow === undefined) for (const p of this.pending) fly(me, shipCmd(me, p.c), g.world.planet, STEP);
+    // a target we picked counts at once (the server has it a round trip later; aim assists follow it meanwhile)
+    for (const p of this.pending) if (p.c.tgt !== undefined) me.tgt = p.c.tgt;
     const was = this.me;
     // towed: we follow the tug as it's drawn (in the past), not the server's newer spot, or it would tug back and forth
     if (me.tow !== undefined && was && was.id === me.id && was.tow === me.tow) { me.x = was.x; me.y = was.y; me.a = was.a; }
@@ -145,7 +151,9 @@ export class GuestNet {
       // keep drawing it where it was; the gap closes over the next frames (frame())
       const ox = was.x + this.offX - me.x, oy = was.y + this.offY - me.y;
       if (Math.hypot(ox, oy) < NET.snapDist) { this.offX = ox; this.offY = oy; } else this.offX = this.offY = 0;
-    } else this.offX = this.offY = 0;
+      const oa = wrapA(was.a + this.offA - me.a);
+      this.offA = Math.abs(oa) < NET.snapTurn ? oa : 0;
+    } else this.offX = this.offY = this.offA = 0;
     this.me = me;
   }
 
@@ -199,6 +207,7 @@ export class GuestNet {
     }
     const ev: SimEvent[] = [];
     if (this.me) {
+      if (cmd.tgt !== undefined) this.me.tgt = cmd.tgt;
       if (this.me.tow === undefined) fly(this.me, shipCmd(this.me, cmd), w.planet, dt);
       else {
         // towed: follow the tug as drawn, the way the sim reels it onto the line (pods.ts)
@@ -210,8 +219,8 @@ export class GuestNet {
         }
       }
       this.fire(cmd, ships, ev, dt);
-      this.offX *= NET.settle; this.offY *= NET.settle;
-      ships.push({ ...structuredClone(this.me), x: this.me.x + this.offX, y: this.me.y + this.offY });
+      this.offX *= NET.settle; this.offY *= NET.settle; this.offA *= NET.settle;
+      ships.push({ ...structuredClone(this.me), x: this.me.x + this.offX, y: this.me.y + this.offY, a: wrapA(this.me.a + this.offA) });
     }
     w.ships = ships;
     const age = rt - A.t;

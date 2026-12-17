@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newCoop, newGame, tickGame, type Game } from '../src/game/campaign';
+import { joinPilot, newCoop, newGame, tickGame, type Game } from '../src/game/campaign';
 import { bayPos } from '../src/sim/capital';
 import { STEP } from '../src/sim/step';
 import { DEFAULT_LOADOUT, LAG_COMP, OPENING } from '../src/sim/tuning';
@@ -40,8 +40,12 @@ describe('co-op', () => {
     const g = quiet();
     run(g, STEP, {}, { order: 'form' });
     run(g, 2);
+    // only Wren's own wingman (co-op splits the wing) answers, and only it took the order
     const replies = g.comms.filter((c) => c.who === 'Lark' || c.who === 'Vane');
-    expect(replies.length).toBe(2);
+    expect(replies.length).toBe(1);
+    const mine = g.world.ships.find((s) => s.name === replies[0].who)!, other = g.world.ships.find((s) => (s.name === 'Lark' || s.name === 'Vane') && s !== mine)!;
+    expect(mine.wingOf).toBe('Wren');
+    expect(other.wingOf).toBe('Kestrel');
     for (const c of replies) expect(c.text).not.toMatch(/Kestrel|\{you\}/);
     // kills: whoever scores is the one Control congratulates
     const k = quiet();
@@ -53,6 +57,25 @@ describe('co-op', () => {
     const said = k.comms.filter((c) => /kill|Splash/.test(c.text)).map((c) => c.text);
     expect(said.some((t) => t.includes('Wren'))).toBe(true);
     expect(said.some((t) => t.includes('Kestrel'))).toBe(false);
+  });
+
+  it('the AI wing splits between the pilots and each part forms up on its own pilot', () => {
+    const g = newCoop(3, [DEFAULT_LOADOUT, DEFAULT_LOADOUT], 'breakwater');
+    run(g, 6);
+    const wing = g.world.ships.filter((s) => s.team === 0 && s.ai && s.kind === 'wing' && !s.escort);
+    const kes = wing.filter((s) => s.wingOf === 'Kestrel'), wren = wing.filter((s) => s.wingOf === 'Wren');
+    expect(kes.length + wren.length).toBe(wing.length);
+    expect(Math.abs(kes.length - wren.length)).toBeLessThanOrEqual(1);
+    // each part sits nearer its own pilot (the pilots idle 140 m apart; give the wing time to settle)
+    const ps = (n: string) => g.world.ships.find((s) => s.name === n && !s.ai)!;
+    pilotShip(g, 1).x += 2500; // Wren drifts off on their own
+    run(g, 20);
+    const near = (s: { x: number; y: number }, p: { x: number; y: number }) => Math.hypot(s.x - p.x, s.y - p.y);
+    for (const s of wren) if (!s.dead) expect(near(s, ps('Wren'))).toBeLessThan(near(s, ps('Kestrel')));
+    // a third pilot joins: they get a share too
+    joinPilot(g, DEFAULT_LOADOUT);
+    run(g, STEP);
+    expect(g.world.ships.filter((s) => s.wingOf === 'Merlin').length).toBeGreaterThanOrEqual(2);
   });
 
   it('starts calm: wave 1 jumps in after the opening seconds, ahead of the launch', () => {

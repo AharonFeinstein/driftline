@@ -20,7 +20,7 @@ import { Fx } from './render/fx';
 import { notePartHits } from './render/parts';
 import { drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
 import { clearScars, drawBays, drawTows, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette, showLabels } from './render/scene';
-import { CAPITAL_FRAME, createView, toScreen, updateCamera } from './render/view';
+import { CAPITAL_FRAME, createView, toScreen, updateCamera, zoomBy } from './render/view';
 import { DEFAULT_LOADOUT, SHIPS, STRAFE_LOCK } from './sim/tuning';
 import { Sound } from './audio/sound';
 import { VOICED } from './audio/voiceKey';
@@ -340,6 +340,10 @@ attachKeyboard(action, () => { if (overlay.open) { overlay.confirm(); return tru
 attachPointer(view.cv, action);
 attachTouch(el('pad'), action);
 // touch: a quick tap on the right half targets the enemy (or capital part) nearest the tap
+// the pilot's zoom: pinch (phones) or the mouse wheel, kept between visits
+zoomBy(view, save.loadZoom());
+const zoomed = (k: number, done: boolean) => { zoomBy(view, k); if (done) save.saveZoom(view.cam.user); };
+view.cv.addEventListener('wheel', (e) => { e.preventDefault(); zoomed(Math.exp(-e.deltaY * 0.0015), true); }, { passive: false });
 attachSticks(view.cv, (x, y) => {
   const p = player(game);
   if (!running || !p) return;
@@ -351,7 +355,7 @@ attachSticks(view.cv, (x, y) => {
     if (d < bd) { bd = d; best = id; }
   }
   if (best !== undefined) pending.tgt = best;
-});
+}, zoomed);
 
 /** Phone vibration on hits and kills (Android; iOS ignores it). */
 let lastBuzz = 0;
@@ -392,7 +396,7 @@ function tick(): void {
   if (pending.tgt !== undefined) helper.manual = pending.tgt; // tapped or the Target button: keep it
   if (p && touch.active && !pad.active) {
     const heading = Math.hypot(touch.mx, touch.my) > 0.35 ? Math.atan2(touch.my, touch.mx) : p.a;
-    assist(helper, game.world, p, cmd, heading, STEP);
+    assist(helper, game.world, p, cmd, heading, STEP, gunsLocked);
   }
   pending = {};
   dodgeReq = false;

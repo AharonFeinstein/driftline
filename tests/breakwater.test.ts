@@ -90,9 +90,9 @@ describe('Breakwater', () => {
     const next = convoyLead(w, 'convoy')!;
     const wp = next.wp;
     tick(g, 5);
-    expect(crip.vee![0]).toBe(-420);
+    expect(crip.vee![0]).toBe(-300);
     expect(next).not.toBe(crip);
-    expect(next.vee![0]).toBe(-420);
+    expect(next.vee![0]).toBe(-300);
     expect(next.wp).toBeGreaterThanOrEqual(wp!);
     expect(Math.hypot(next.vx, next.vy)).toBeGreaterThan(30); // still flying the route
   });

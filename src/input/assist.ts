@@ -54,15 +54,16 @@ export function pickTarget(w: World, p: Ship, heading: number): number | undefin
 
 /**
  * Fill in the assisted parts of a phone pilot's command. `heading`: the way the pilot is steering
- * (stick direction, or the nose). Call once per sim step.
+ * (stick direction, or the nose). `hold`: Guns is held with the nose locked on the target: keep that target
+ * (switching mid-run swung the nose to another ship). Call once per sim step.
  */
-export function assist(st: AssistState, w: World, p: Ship, c: Command, heading: number, dt: number): void {
+export function assist(st: AssistState, w: World, p: Ship, c: Command, heading: number, dt: number, hold = false): void {
   c.gimbal = true;
   // target: keep a hand-picked one while it lives; otherwise pick the best and re-check now and then
   if (st.manual !== undefined && !targetOf(w, st.manual)) st.manual = undefined;
   st.next -= dt;
   const cur = targetOf(w, p.tgt);
-  if (st.manual === undefined && (!cur || st.next <= 0)) {
+  if (st.manual === undefined && (!cur || (st.next <= 0 && !hold))) {
     st.next = ASSIST.every;
     const best = pickTarget(w, p, heading);
     if (best !== undefined && best !== p.tgt) {

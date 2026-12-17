@@ -35,8 +35,13 @@ function lane(from: number, to: number, r: number): [number, number, number][] {
 }
 
 const TRANSPORTS = ['Transport Ilsa', 'Transport Corran', 'Transport Mirel', 'Transport Tavi', 'Transport Senna'];
-// V: the lead, then two each side, each row 420 m further back
-const VEE: [number, number][] = [[0, 0], [-420, -380], [-420, 380], [-840, -760], [-840, 760]];
+/** Rook flight (flies with the players) and Talon flight (guards the transports): one callsign each. */
+const ROOK = ['Rook', 'Jackdaw', 'Raven', 'Magpie', 'Crow'];
+const TALON = ['Tern', 'Petrel', 'Gannet', 'Skua', 'Fulmar', 'Auk'];
+
+// V: the lead, then two each side, each row 300 m further back (owner: closer together; ~390 m between
+// neighbours, a transport is 368 m long)
+const VEE: [number, number][] = [[0, 0], [-300, -250], [-300, 250], [-600, -500], [-600, 500]];
 
 /** allied fighters here are veterans: sturdier than Kite wingmen elsewhere (balance runs: they died out by wave 5) */
 const ALLY_HULL = 1.7;
@@ -96,8 +101,9 @@ export const BREAKWATER: MissionDef = {
       { kind: 'fighter', team: 0, name: 'Kestrel', x: START[0] + 700, y: START[1], a: 0, player: true },
       ally('wing', 'Lark', 620, -90, { slot: -1 }),
       ally('wing', 'Vane', 620, 90, { slot: 1 }),
-      ...[1, 2, 3, 4, 5].map((i) => ally('wing', `Rook ${i}`, 520 - i * 40, (i % 2 ? -1 : 1) * (160 + i * 40), { slot: (i % 2 ? -1 : 1) * (1 + Math.ceil(i / 2)) })),
-      ...[1, 2, 3, 4, 5, 6].map((i) => ally('wing', `Talon ${i}`, -300 - i * 60, (i % 2 ? -1 : 1) * 560, { escort: 'convoy', slot: (i % 2 ? -1 : 1) * Math.ceil(i / 2) })),
+      // every pilot has their own callsign (owner); the flights are still Rook (with your wing) and Talon (on the transports)
+      ...ROOK.map((n, j) => { const i = j + 1; return ally('wing', n, 520 - i * 40, (i % 2 ? -1 : 1) * (160 + i * 40), { slot: (i % 2 ? -1 : 1) * (1 + Math.ceil(i / 2)) }); }),
+      ...TALON.map((n, j) => { const i = j + 1; return ally('wing', n, -300 - i * 60, (i % 2 ? -1 : 1) * 560, { escort: 'convoy', slot: (i % 2 ? -1 : 1) * Math.ceil(i / 2) }); }),
     ],
     // open space: three waves, each bigger
     w1: wave('w1', 3200, -1300, { raider: 4 }, [2, 1, 1]),

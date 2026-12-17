@@ -54,6 +54,20 @@ describe('phone assists', () => {
     expect(pickTarget(w, p, 0)).toBe(ahead.id);
   });
 
+  it('while Guns is locked on a target it keeps it, even when a better one comes along', () => {
+    const w = arena();
+    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me');
+    const far = spawnShip(w, 'raider', 1, 1500, 0, 0, 'far');
+    p.tgt = far.id;
+    spawnShip(w, 'raider', 1, 300, 0, 0, 'near'); // much better: close, dead ahead
+    const st = newAssist();
+    for (let i = 0; i < 120; i++) { const c: Command = {}; assist(st, w, p, c, 0, STEP, true); expect(c.tgt).toBeUndefined(); }
+    const c: Command = {};
+    for (let i = 0; i < 120 && c.tgt === undefined; i++) assist(st, w, p, c, 0, STEP, false);
+    expect(c.tgt).not.toBe(far.id); // let go: it switches
+    expect(c.tgt).toBeDefined();
+  });
+
   it('keeps a hand-picked target, auto-fires only when switched on, and drops flares for a close missile', () => {
     const w = arena();
     const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me');

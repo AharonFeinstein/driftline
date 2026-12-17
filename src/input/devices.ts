@@ -144,7 +144,20 @@ export function pollGamepad(onAction: ActionFn, menu: { open: () => boolean; con
 }
 
 /** Floating twin sticks on the canvas. `onTap(x, y)`: a quick tap without dragging (used to pick a target). */
-export function attachSticks(cv: HTMLCanvasElement, onTap: (x: number, y: number) => void): void {
+/** Two fingers put down together (this close in time, neither yet moved this far) pinch to zoom instead of steering. */
+const PINCH = { together: 300, still: 20 };
+
+/**
+ * Touch: the floating move stick (left half), taps to target (right half), and a two-finger pinch to zoom
+ * (`onZoom(times, done)`: the change since the last call; `done` when the fingers lift).
+ */
+export function attachSticks(cv: HTMLCanvasElement, onTap: (x: number, y: number) => void, onZoom: (k: number, done: boolean) => void = () => {}): void {
+  // every finger on the canvas, and the pinch (if two came down together)
+  const down = new Map<number, Stick>();
+  let pinch: { a: number; b: number; d: number } | undefined;
+  /** fingers of a pinch that ended: ignored until lifted (the one left on the glass mustn't start steering) */
+  const spent = new Set<number>();
+  const gap = (a: Stick, b: Stick) => Math.hypot(a.x - b.x, a.y - b.y);
   const update = () => {
     const m = touch.mv;
     touch.mx = touch.my = 0;
@@ -158,19 +171,46 @@ export function attachSticks(cv: HTMLCanvasElement, onTap: (x: number, y: number
     e.preventDefault();
     touch.active = true;
     const st: Stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now() };
+    try { cv.setPointerCapture(e.pointerId); } catch { /* ok */ }
+    const other = [...down.values()].find((o) => !spent.has(o.id));
+    down.set(e.pointerId, st);
+    if (!pinch && other && st.t0 - other.t0 < PINCH.together && gap(other, { ...other, x: other.ox, y: other.oy }) < PINCH.still) {
+      // a pinch: whatever the first finger started (stick, tap) is cancelled
+      pinch = { a: other.id, b: st.id, d: Math.max(1, gap(other, st)) };
+      if (touch.mv?.id === other.id) touch.mv = undefined;
+      if (touch.am?.id === other.id) touch.am = undefined;
+      update();
+      return;
+    }
+    if (pinch) return;
     // move stick: left half (landscape) or lower half (portrait, stick sits in the middle); elsewhere taps only
     // (target), tracked as `am` until lifted
     const moveZone = innerHeight > innerWidth ? e.clientY > innerHeight * 0.5 : e.clientX < innerWidth / 2;
     if (moveZone) { if (!touch.mv) touch.mv = st; }
     else if (!touch.am) touch.am = st;
-    try { cv.setPointerCapture(e.pointerId); } catch { /* ok */ }
     update();
   });
   cv.addEventListener('pointermove', (e) => {
+    const f = down.get(e.pointerId);
+    if (f) { f.x = e.clientX; f.y = e.clientY; }
+    if (pinch && (e.pointerId === pinch.a || e.pointerId === pinch.b)) {
+      const a = down.get(pinch.a), b = down.get(pinch.b);
+      if (a && b) { const d = Math.max(1, gap(a, b)); onZoom(d / pinch.d, false); pinch.d = d; }
+      return;
+    }
     for (const st of [touch.mv, touch.am]) if (st && st.id === e.pointerId) { st.x = e.clientX; st.y = e.clientY; }
     update();
   });
   const end = (e: PointerEvent) => {
+    down.delete(e.pointerId);
+    spent.delete(e.pointerId);
+    if (pinch && (e.pointerId === pinch.a || e.pointerId === pinch.b)) {
+      const rest = e.pointerId === pinch.a ? pinch.b : pinch.a;
+      if (down.has(rest)) spent.add(rest);
+      pinch = undefined;
+      onZoom(1, true);
+      return;
+    }
     const a = touch.am;
     if (a && a.id === e.pointerId) {
       if (performance.now() - a.t0 < 250 && Math.hypot(a.x - a.ox, a.y - a.oy) < 14) onTap(a.ox, a.oy);

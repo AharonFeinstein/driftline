@@ -256,6 +256,12 @@ export const LAG_COMP = { max: 0.3 };
  */
 export const SCOOP = { reach: 40, maxRel: 160, back: 34, reel: 8 };
 /**
+ * Single player: a downed player ejects and a wingman brings the pod home to the carrier, `count` times a game
+ * (owner: twice; not in training). The rescuer closes at `minSpeed` + `approach` x distance (m/s) relative to
+ * the pod, then the runway, so it arrives slowly enough to scoop and to land.
+ */
+export const RESCUE = { count: 2, approach: 0.8, minSpeed: 25 };
+/**
  * Co-op: `perPilot`: each pilot after the first makes the waves this much bigger (2 pilots x1.5, 4 x2.5).
  * `maxPilots`: players in one game. `launchAhead`: a relaunched fighter starts this far up the runway from the
  * touchdown spot. `spacing`: m between pilots side by side at the start.

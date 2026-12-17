@@ -10,6 +10,7 @@ const KEY = {
   intro: 'driftline-intro',
   story: 'driftline-story',
   loadout: 'driftline-loadout',
+  zoom: 'driftline-zoom',
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -21,6 +22,10 @@ function read<T>(key: string, fallback: T): T {
 function write(key: string, value: unknown): void {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage blocked */ }
 }
+
+/** The pilot's own camera zoom (pinch / wheel), 1 = as designed. */
+export const loadZoom = (): number => Number(read<unknown>(KEY.zoom, 1)) || 1;
+export const saveZoom = (z: number): void => write(KEY.zoom, Math.round(z * 1000) / 1000);
 
 /** Best skirmish score. */
 export const loadBest = (): number => Number(read<unknown>(KEY.best, 0)) || 0;
