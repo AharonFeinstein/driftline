@@ -148,7 +148,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     if (c.missile && t && s.mcd <= 0 && s.mis > 0 && s.lock >= lockT) {
       for (let i = 0; i < M.n; i++) {
         const a = s.a + (M.n > 1 ? (i / (M.n - 1) - 0.5) * 1.2 : 0); // a swarm fans out, then curls in
-        w.shots.push({ k: 'm', x: s.x + fx * k.r, y: s.y + fy * k.r, vx: s.vx + Math.cos(a) * M.launch, vy: s.vy + Math.sin(a) * M.launch, team: s.team, o: s.id, tg: t.id, dmg: M.dmg, life: M.life, ...(s.msl && s.msl !== 'seeker' ? { wp: s.msl } : {}) });
+        w.shots.push({ k: 'm', id: w.nid++, x: s.x + fx * k.r, y: s.y + fy * k.r, vx: s.vx + Math.cos(a) * M.launch, vy: s.vy + Math.sin(a) * M.launch, team: s.team, o: s.id, tg: t.id, dmg: M.dmg, life: M.life, ...(s.msl && s.msl !== 'seeker' ? { wp: s.msl } : {}) });
       }
       s.mis--;
       s.mcd = M.cd;

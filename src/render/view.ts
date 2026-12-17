@@ -22,6 +22,12 @@ export interface View {
   H: number;
   touch: boolean;
   cam: Camera;
+  /** canvas pixels per CSS pixel now (the screen's density, capped at 2, times the phone's render scale) */
+  dpr: number;
+  /** phones: render scale 0..1 (app/perf.ts lowers it when frames run slow); apply with setRes */
+  res: number;
+  /** re-size the canvas (after `res` changes) */
+  resize(): void;
 }
 
 /**
@@ -41,15 +47,17 @@ export const CAMERA = { portraitZoom: 0.72, touchDiv: 400, touchMin: 0.95, lookA
 export function createView(cv: HTMLCanvasElement): View {
   const ctx = cv.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D is not available');
-  const v: View = { cv, ctx, W: 0, H: 0, touch: matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch'), cam: { x: 0, y: 0, z: 1, sp: 0, shake: 0, ox: 0, oy: 0, init: false } };
-  const resize = () => {
-    const dpr = Math.min(2, devicePixelRatio || 1);
+  const v: View = { cv, ctx, W: 0, H: 0, touch: matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch'), cam: { x: 0, y: 0, z: 1, sp: 0, shake: 0, ox: 0, oy: 0, init: false }, dpr: 1, res: 1, resize: () => {} };
+  v.resize = () => {
+    // never below 1 canvas pixel per CSS pixel: under that it turns blurry
+    const full = Math.min(2, devicePixelRatio || 1), dpr = Math.max(Math.min(1, full), full * v.res);
+    v.dpr = dpr;
     v.W = innerWidth; v.H = innerHeight;
-    cv.width = v.W * dpr; cv.height = v.H * dpr;
+    cv.width = Math.round(v.W * dpr); cv.height = Math.round(v.H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
-  addEventListener('resize', resize);
-  resize();
+  addEventListener('resize', v.resize);
+  v.resize();
   return v;
 }
 

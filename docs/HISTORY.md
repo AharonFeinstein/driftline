@@ -716,3 +716,22 @@ plan". The plan, as agreed in outline:
 - Fix public/sw.js first: its activate step deletes every other cache on the origin, so stable and dev would wipe each
   other's offline cache; delete only its own old versions (shared prefix per build).
 - Update CLAUDE.md: push to `dev` by default.
+
+## 2026-12-17: phone audio (owner: Pixel 9 sound stopped once then came back; Galaxy A17 often garbled)
+
+- Boost held past empty flickered on/off ~12 times a second (fuel crossing 1 each frame); each one replayed the
+  1.2 s ignition sound and pulsed the thrust. Now `afterburner.relight` 15: once dry it waits until refilled.
+- Co-op: missile voices were keyed by Shot object, and a guest's shots are new objects every frame, so every
+  missile's voice was rebuilt each frame (dozens of overlapping voices). Missiles now carry `id` (world.nid).
+- Busiest second of Breakwater near the player: ~57 shots, 33 impacts, 16 explosions. Phones (`Sound.lite`) now
+  use `latencyHint: 'playback'` (bigger buffers), a shorter reverb and a budget (`BUDGET` in sound.ts: 10 gun
+  voices, 14 short effects, 2 other engines, 3 missiles); own hits and big/close booms always play.
+  Owner: "realistically can't hear it all anyway": past half the budget a sound must be louder (closer) to get in
+  (`room()`), so faint far-off sounds drop first; own guns/hits and capital booms always play.
+- Audio stopping: the context is resumed on its statechange, on page visible, and on the next tap/key.
+- Performance (owner asked for more, beyond audio): `?perf` meter (app/perf.ts: fps, ms per frame, game vs draw
+  time, canvas pixels, ships, particles, live sounds). Phones lower the render scale automatically (`LEVELS`
+  1/0.8/0.65/0.5 of the capped 2x density, never under 1x) after ~2 s under ~48 fps, try one step up after 20 s
+  smooth, and hold if that dropped again within 15 s. Measured here: Breakwater server step ~0.23 ms, a player's
+  per-frame network work ~0.2 ms, so drawing is the suspect on budget phones. Not done yet (owner to send ?perf
+  numbers from the Galaxy first): lower particle cap on phones, background drawn once, cull tiny/off-screen detail.

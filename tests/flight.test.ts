@@ -198,3 +198,19 @@ describe('assist off is a softened Newtonian', () => {
     expect(angle(false)).toBeGreaterThan(angle(true) + 0.3);
   });
 });
+
+describe('boost', () => {
+  it('held past empty, it stays off until it has refilled enough to relight (no on-off flicker)', () => {
+    const s = ship(false);
+    let edges = 0, was = false;
+    for (let i = 0; i < 600; i++) {
+      fly(s, { thrust: 1, ab: true }, NO_GRAVITY, DT);
+      if (s.abOn && !was) edges++;
+      was = s.abOn;
+    }
+    // one long burn, then a relight every time it has refilled to `relight` (a few seconds apart), not 12 a second
+    const AB = FLIGHT.afterburner, cycle = (AB.relight - 1) / AB.regen + (AB.relight - 1) / AB.burn;
+    expect(edges).toBeLessThanOrEqual(1 + Math.ceil(10 / cycle));
+    expect(edges).toBeGreaterThan(1);
+  });
+});

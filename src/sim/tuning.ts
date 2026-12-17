@@ -166,7 +166,9 @@ export const FLIGHT = {
   assistStrafe: 0.9,
   /** Newtonian top speed as a multiple of cruise (structural limit) */
   structural: 1.8,
-  afterburner: { speed: 1.7, accel: 2.0, burn: 28, regen: 7 },
+  // relight: once boost runs dry it needs this much back before it lights again (held at empty it flickered
+  // on and off ~12 times a second, and each one replayed the ignition sound)
+  afterburner: { speed: 1.7, accel: 2.0, burn: 28, regen: 7, relight: 15 },
   /**
    * Assist off is a softened Newtonian (owner: liked assist off, but pure Newtonian was too hard to control).
    * Thrust is raw, but when you aren't strafing, sideways sliding dies away at `slip` (1/s), so after a turn

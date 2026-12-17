@@ -148,6 +148,8 @@ export interface Shot extends Body {
   team: Team;
   /** owner id */
   o: number;
+  /** missiles only: a stable id (from world.nid), so a missile is the same one from snapshot to snapshot (its sound) */
+  id?: number;
   dmg: number;
   life: number;
   /** weapon that fired it (damage multipliers, missile flight); unset = plain pulse bolt / seeker */

@@ -96,7 +96,8 @@ narrated intro played as live engine scenes. Published as an installable web app
 ## Known issues
 
 - An off-screen target arrow can sit under the comms panel.
-- Real phone and real DualSense not tried yet. Audio never checked by ear.
+- Real DualSense not tried yet. Phone audio: budget/latency/auto-resume added for a garbling Galaxy A17;
+  owner to recheck by ear.
 - Co-op wave 1 may still be harsh once it arrives (5 s calm opening now, `OPENING`); owner to judge.
 - Co-op: missiles appear after a round trip (bolts are local). A dropped connection can't rejoin its ship.
   The Metered relay account is unused (owner may close it).

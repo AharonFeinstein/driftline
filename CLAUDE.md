@@ -49,7 +49,8 @@ Everything must stay original: names, ships, factions, story, art, sound.
   server by hand ahead of a push unless you push right after (live co-op refuses to join in between).
   `npm run server` runs one locally (ws://localhost:8787, what dev builds use); `?server=URL` points a page at one.
   Page options for tests: `?mute` (silent; the owner finds test windows' sound annoying), `?netdebug`
-  (`window.__net.stats()`: per-frame jerks of each drawn ship, ping, lane).
+  (`window.__net.stats()`: per-frame jerks of each drawn ship, ping, lane). `?perf`: fps / game / draw ms, render scale, live
+  sounds on screen (app/perf.ts; phones also lower the render scale on their own when slow).
   Rebuilding the droplet: `server/deploy/setup.sh`, then a new CI key and host key (see its header).
 
 ## Layout

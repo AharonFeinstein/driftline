@@ -7,6 +7,15 @@ import { Radio } from './radio';
 
 const HEAR = 1000;
 
+/**
+ * How much sound may run at once. Phones (`lite`) get far less: on a budget phone the audio thread can't keep up
+ * with a big battle and the sound breaks up (owner: a Galaxy A17 garbled where a Pixel 9 was fine).
+ */
+const BUDGET = {
+  full: { guns: 28, fx: 40, engines: 4, missiles: 6, verb: 0.9 },
+  lite: { guns: 10, fx: 14, engines: 2, missiles: 3, verb: 0.45 },
+};
+
 export class Sound {
   ac: AudioContext | null = null;
   out: GainNode | null = null;
@@ -19,12 +28,30 @@ export class Sound {
   private voices = 0;
   /** radio voice-overs (the instructor) */
   private radio: Radio | null = null;
+  /** phones: bigger audio buffers and a smaller sound budget (set before the first start()) */
+  lite = false;
+  private get budget() { return this.lite ? BUDGET.lite : BUDGET.full; }
+  /** live short effects (impacts, explosions), capped like the guns */
+  private fxLive = 0;
+  /** what the game wants: once started, keep the context running (phones suspend it on interruptions) */
+  private wanted = false;
+
+  /** live voices (the ?perf meter) */
+  stats(): { guns: number; fx: number; engines: number; missiles: number } {
+    return { guns: this.voices, fx: this.fxLive, engines: this.engines.size, missiles: this.missiles.size };
+  }
 
   /** Must be called from a user gesture. */
   start(): void {
     try {
       if (!this.ac) {
-        this.ac = new AudioContext();
+        // 'playback': bigger buffers, a little more latency, no crackle on slow phones
+        this.ac = new AudioContext({ latencyHint: this.lite ? 'playback' : 'interactive' });
+        // a phone call, a notification or the app going to the background can stop the context; start it again
+        this.ac.onstatechange = () => this.revive();
+        const wake = () => this.revive();
+        for (const ev of ['pointerdown', 'touchend', 'keydown']) addEventListener(ev, wake, { passive: true });
+        document.addEventListener('visibilitychange', wake);
         this.out = this.ac.createGain();
         this.out.gain.value = 0.8;
         const comp = this.ac.createDynamicsCompressor();
@@ -34,7 +61,7 @@ export class Sound {
         const d = this.noiseBuf.getChannelData(0);
         for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
         // reverb: a decaying stereo noise impulse (~0.9 s), mixed in quietly
-        const len = Math.floor(n * 0.9), ir = this.ac.createBuffer(2, len, n);
+        const len = Math.floor(n * this.budget.verb), ir = this.ac.createBuffer(2, len, n);
         for (let c = 0; c < 2; c++) {
           const ch = ir.getChannelData(c);
           for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
@@ -51,8 +78,16 @@ export class Sound {
         this.shaper.curve = curve;
         this.radio = new Radio(this.ac, this.out, this.noiseBuf);
       }
+      this.wanted = true;
       void this.ac.resume();
     } catch { /* no audio available */ }
+  }
+
+  /** The context stopped (or might have): resume it if the game wants sound and the page is visible. */
+  private revive(): void {
+    const ac = this.ac;
+    if (!ac || !this.wanted || document.hidden || ac.state === 'running' || ac.state === 'closed') return;
+    ac.resume().catch(() => { /* needs a tap: the listeners try again on the next one */ });
   }
 
   private ok(): boolean {
@@ -92,7 +127,7 @@ export class Sound {
    * a low thump for weight, and a filtered tail into the reverb. `heavy` is a capital turret.
    */
   gun(kind: 'player' | 'friend' | 'enemy' | 'heavy' | 'flak' | 'rail' | 'ion', vol: number, pan: number): void {
-    if (!this.ok() || !this.noiseBuf || this.voices > 28) return;
+    if (!this.ok() || !this.noiseBuf || !this.room(this.voices, this.budget.guns, vol, vol >= 0.55)) return; // 0.55: your own guns
     const ac = this.ac!, t = ac.currentTime, out = this.out!;
     const v = 1 + (Math.random() - 0.5) * 0.08; // small pitch variation so rapid fire doesn't drone
     const P = {
@@ -179,12 +214,13 @@ export class Sound {
   /** A short-lived output with pan and a reverb send; disconnects itself after `life` seconds. */
   private bus(vol: number, pan: number, wet: number, life: number): GainNode {
     const ac = this.ac!, g = ac.createGain(), pn = ac.createStereoPanner(), send = ac.createGain();
+    this.fxLive++;
     g.gain.value = vol;
     pn.pan.value = Math.max(-0.9, Math.min(0.9, pan));
     send.gain.value = wet;
     g.connect(pn).connect(this.out!);
     g.connect(send).connect(this.verb!);
-    setTimeout(() => { g.disconnect(); send.disconnect(); }, life * 1000 + 80);
+    setTimeout(() => { this.fxLive--; g.disconnect(); send.disconnect(); }, life * 1000 + 80);
     return g;
   }
 
@@ -216,7 +252,19 @@ export class Sound {
   }
 
   /** Gun bolt on a hull: a crunch, a dull thud, and a short metallic ring (inharmonic partials). */
+  /**
+   * Room for another sound? The busier it gets, the louder (closer) a sound must be to get in: in a big battle
+   * the far-off, faint ones you'd never pick out are dropped first. Your own (and must-hear) sounds always play.
+   */
+  private room(live: number, cap: number, vol: number, mine = false): boolean {
+    if (mine) return true;
+    if (live >= cap) return false;
+    const busy = live / cap; // 0 empty .. 1 full
+    return busy < 0.5 || vol > (busy - 0.5) * 1.2; // at 3/4 full it needs vol > 0.3, near full > 0.6
+  }
+
   impactHull(vol: number, pan: number, mine: boolean): void {
+    if (!this.room(this.fxLive, this.budget.fx, vol, mine)) return;
     const b = this.bus(vol, pan, 0.35, 0.6), r = 0.92 + Math.random() * 0.16;
     this.burst(b, 'bandpass', 2400 * r, 500, 1.4, 0.5, 0.09);
     this.drop(b, 'sine', 160 * r, 55, 0.7, 0.16);
@@ -231,6 +279,7 @@ export class Sound {
 
   /** Gun bolt on a shield: an electric sizzle with a rising zing. */
   impactShield(vol: number, pan: number, mine: boolean): void {
+    if (!this.room(this.fxLive, this.budget.fx, vol, mine)) return;
     const b = this.bus(vol, pan, 0.4, 0.5), r = 0.94 + Math.random() * 0.12;
     this.burst(b, 'highpass', 5200 * r, 2600, 0.8, 0.32, 0.12);
     this.drop(b, 'triangle', 700 * r, 1500 * r, 0.12, 0.1);
@@ -239,6 +288,7 @@ export class Sound {
 
   /** Missile (or other) explosion: crack, deep boom, rumbling tail into the reverb. `size` 1 = missile. */
   explosion(size: number, vol: number, pan: number): void {
+    if (!this.room(this.fxLive, this.budget.fx, vol, size >= 3)) return; // capital-sized booms always play
     const d = 0.5 + size * 0.5, b = this.bus(vol, pan, 0.8, d * 2.2);
     this.burst(b, 'highpass', 3000, 1200, 0.7, 0.45, 0.05);
     this.burst(b, 'lowpass', 1600, 60, 0.9, 0.9, d * 1.3);
@@ -255,7 +305,8 @@ export class Sound {
   }
 
   // ----- missiles in flight: one looping rocket voice per nearby missile -----
-  private missiles = new Map<Shot, { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode; pn: StereoPannerNode; rumble: OscillatorNode }>();
+  // keyed by missile id: in co-op every frame's shots are fresh objects (keying by object restarted every voice)
+  private missiles = new Map<number | Shot, { src: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode; pn: StereoPannerNode; rumble: OscillatorNode }>();
 
   /** Call every frame. Missiles near the player get a rocket hiss that pans, fades with distance, and rises in pitch as they close. */
   /**
@@ -311,7 +362,7 @@ export class Sound {
     const ac = this.ac!, t = ac.currentTime, p = byId(w, pid);
     const live = new Set<number>();
     const ships = p ? [p, ...w.ships.filter((s) => s.id !== pid && !s.dead && !SHIPS[s.kind].len && Math.hypot(s.x - p.x, s.y - p.y) < 1400)
-      .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 4)] : [];
+      .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, this.budget.engines)] : [];
     for (const s of ships) {
       if (s.dead) continue;
       live.add(s.id);
@@ -337,7 +388,7 @@ export class Sound {
       v.jg.gain.setTargetAtTime(0.07 * side + 0.06 * retro, t, 0.04);
       v.pn.pan.setTargetAtTime(me ? 0 : Math.max(-0.9, Math.min(0.9, (s.x - p!.x) / 800)), t, 0.05);
       // boost ignition: a soft sub drop and a rising shimmer as the drive kicks
-      if (me && s.abOn && !this.abWas) {
+      if (me && s.abOn && !this.abWas && this.impact('boost', 400)) {
         const b = this.bus(0.55, 0, 0.45, 1.2);
         this.drop(b, 'sine', 80, 34, 0.5, 0.4);
         this.drop(b, 'sine', 300, 1100, 0.18, 0.5);
@@ -385,13 +436,14 @@ export class Sound {
     this.engineMix(w, pid);
     const ac = this.ac!, t = ac.currentTime, p = byId(w, pid);
     const RANGE = 1600;
-    const live = new Set<Shot>();
+    const live = new Set<number | Shot>();
     if (p) {
       const near = w.shots.filter((m) => m.k === 'm' && Math.hypot(m.x - p.x, m.y - p.y) < RANGE)
-        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 6);
+        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, this.budget.missiles);
       for (const m of near) {
-        live.add(m);
-        let v = this.missiles.get(m);
+        const key = m.id ?? m;
+        live.add(key);
+        let v = this.missiles.get(key);
         if (!v) {
           const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), pn = ac.createStereoPanner();
           src.buffer = this.noiseBuf!; src.loop = true;
@@ -405,7 +457,7 @@ export class Sound {
           g.connect(pn).connect(this.out!);
           src.start(t, Math.random()); rumble.start(t);
           v = { src, f, g, pn, rumble };
-          this.missiles.set(m, v);
+          this.missiles.set(key, v);
         }
         const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 1;
         const closing = -(dx * (m.vx - p.vx) + dy * (m.vy - p.vy)) / d; // + when approaching
@@ -421,7 +473,7 @@ export class Sound {
     for (const [m, v] of this.missiles) if (!live.has(m)) this.endMissile(m, v);
   }
 
-  private endMissile(m: Shot, v: { src: AudioBufferSourceNode; g: GainNode; rumble: OscillatorNode }): void {
+  private endMissile(m: number | Shot, v: { src: AudioBufferSourceNode; g: GainNode; rumble: OscillatorNode }): void {
     const t = this.ac!.currentTime;
     v.g.gain.setTargetAtTime(0, t, 0.03);
     v.src.stop(t + 0.2); v.rumble.stop(t + 0.2);

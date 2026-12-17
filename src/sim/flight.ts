@@ -45,7 +45,7 @@ export function fly(s: Ship, c: Command, P: Planet, dt: number): void {
   let fwd = k.fwd * eng, rev = k.rev * eng, side = k.side * eng, cruise = k.cruise * (0.8 + 0.2 * fe);
   const AB = FLIGHT.afterburner;
   // afterburner boosts whichever way the pilot is pushing
-  const ab = !!c.ab && s.ab > 1 && (th !== 0 || st !== 0);
+  const ab = !!c.ab && s.ab > (s.abOn ? 1 : AB.relight) && (th !== 0 || st !== 0);
   if (ab) { fwd *= AB.accel; rev *= AB.accel; side *= AB.accel; cruise *= AB.speed; s.ab -= AB.burn * dt; }
   else s.ab = Math.min(100, s.ab + AB.regen * dt);
 

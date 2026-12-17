@@ -2,6 +2,7 @@
 import './style.css';
 import { type Game, type Mode, missionDef, newGame, player, say, tickGame } from './game/campaign';
 import { netDebug } from './app/netDebug';
+import { Perf } from './app/perf';
 import { connect } from './net/client';
 import { cleanCode } from './net/protocol';
 import { GuestNet } from './net/session';
@@ -48,6 +49,9 @@ const view = createView(el<HTMLCanvasElement>('c'));
 const overlay = new Overlay(el('ov'), el('ovb'));
 const fx = new Fx();
 const sound = new Sound();
+sound.lite = view.touch; // phones: bigger audio buffers, fewer sounds at once
+/** frame timing: `?perf` meter; phones lower the render scale when frames run slow */
+const perf = new Perf(view);
 // `?mute`: start silent (automated test windows; M toggles it as usual)
 if (new URLSearchParams(location.search).has('mute')) sound.muted = true;
 
@@ -443,17 +447,23 @@ function frame(now: number): void {
   pollGamepad(action, { open: () => overlay.open, confirm: () => overlay.confirm() }, (on) =>
     say(game, 'System', on ? 'Controller connected. Left stick moves, right stick aims, R2 guns.' : 'Controller disconnected.'));
   if (guestNet && !started) guestStart();
+  perf.frame(dt, running && !overlay.open);
   if (running) {
+    const t0 = performance.now();
     acc += dt;
     while (acc >= STEP) { tick(); acc -= STEP; }
     fx.emit(game.world, game.pid);
+    perf.sim(performance.now() - t0);
   }
+  const t1 = performance.now();
   if (cine) {
     const ev = stepScene(cine, dt);
     fx.fromEvents(ev, -1, view, cine.w);
     fx.emit(cine.w, -1);
     renderCine(cine, now, dt);
   } else render(now, dt);
+  perf.draw(performance.now() - t1);
+  if (perf.show) { const a = sound.stats(); perf.paint({ ships: game.world.ships.length, particles: fx.list.length, sounds: `${a.guns}g ${a.fx}fx ${a.engines}e ${a.missiles}m` }); }
   if (running) speakComms();
   if (overPending && running && now >= overPending.at && (!sound.talking() || now > overPending.at + OVER.maxWait)) {
     const show = overPending.show;
