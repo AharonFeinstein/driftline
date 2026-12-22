@@ -12,7 +12,7 @@ narrated intro played as live engine scenes. Published as an installable web app
 (slug `a418fb71-...`) is no longer updated (owner, 2026-12-16); the post-push republish hook is removed.
 
 - **Intro** (`ui/intro.ts`, ~94 s, 6 scenes): real sim and renderer, ships on rails, beats timed to the narration, a scripted
-  camera; scenery in `render/cine.ts` (Gemini gate and driftstone, painted sky and currents); first time with sound effects and music (`audio/score.ts`); ends on the title.
+  camera; scenery in `render/cine.ts` (Gemini gate and driftstone, painted sky and currents); sound effects and its own music track; ends on the title.
 - **Story**: you fly for the Caldan Republic ("the Republic"; its people are Caldonians, owner's word), two hundred star systems. The Ashen Reach is the rival
   nation it stopped selling driftstone to after a border war. The Republic's new battle carriers hold the front; you hoped for one and got the Halcyon, an old
   carrier in the quietest posting there is, Thessaly's asteroid belt. People built the gates; the thing in the ring is a giant driftstone crystal sending a signal,
@@ -73,6 +73,8 @@ narrated intro played as live engine scenes. Published as an installable web app
   ping. Radio lines say `{you}` (chatter.ts `named()`): the pilot who did it, or every pilot for wave calls;
   voiced per callsign.
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
+- **Music** (`audio/music.ts`, `mood.ts`): the owner's four Suno tracks: intro (cut to its scenes), calm, battle (enemy fighters near), boss (capital ship or ace
+  near); they change on the beat, dip under voices, volume 0-5 on the pause card. 3.2 MB, never part of the page load: fetched one at a time after the first tap.
 - **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler; same with guns converging or not);
   Lifeline 5/12.
 
@@ -96,7 +98,7 @@ narrated intro played as live engine scenes. Published as an installable web app
 
 ## Next
 
-0. Owner watches the new intro with sound (new story lines and "Your posting" scene; music level, phone smoothness). Missions still use the old circle gate (`drawGate`); the
+0. Owner watches the new intro with sound (new story lines, "Your posting" scene, new music; phone smoothness). Then judge the in-game music: levels, when battle/boss start, loop joins by ear. Missions still use the old circle gate (`drawGate`); the
    intro's Gemini gate (`sprites/gate.webp`) could replace it.
 0. Working through the training missions with the owner. Flight school legs ~2x longer (4 / 5 / 7 / 6.7 / 4 km, 2026-12-22): owner to
    fly it. Then Live fire and Capital ships; read the debrief times/accuracy and tune.

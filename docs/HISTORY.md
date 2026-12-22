@@ -914,3 +914,16 @@ bar over the action, and no sound at all (scene events never reached sound.ts). 
   Breakwater's Bastion carriers are those new ships. 7 lines re-recorded (5 narrator, 2 Resolute).
 - Intro scene 4 is "Your posting", 19 s in two shots: three Bastions with fighters, then on "Instead, you got the Halcyon" (`POSTED` 7.2 s) her deck with
   two launches (was six) and the haulers. Music for it rises, then falls. Checked in screenshots, desktop and phone; not heard by ear.
+
+## Music (2026-12-22)
+
+- Owner made four tracks in Suno (prompts in one key and at 70/140 BPM so they mix) and asked: "how can we make it slow down the games loading and deploy
+  process as little as possible?" Replaces the synth pads (`score.ts`, removed); the game itself had no music before.
+- Size: originals 14 MB (kept in `music-src/`, not in git) -> 3.2 MB AAC 80 kb/s (`scripts/music.py`): intro 94 s, calm 82 s, battle 55 s, boss 89 s.
+- Loading: separate files, never in the script or `dist-single/` (so that build has no music); nothing before the page has loaded; the intro's track while the
+  title card waits, the rest after the first tap, one at a time, low priority; cached by the service worker under hashed names. Data-saver browsers and `?mute`
+  get none. Decoded at 32 kHz (24 on phones) to save memory. Not in the net version, so a music change never restarts the co-op server.
+- Intro cut: the song from 4.2 s fits as it is up to Kestrel (its hush falls on the Halcyon, drums return with Kestrel), then its later hush, then the last
+  chord on the title (88 s). Next/Skip jump the music along.
+- Checked in headless Chromium: load order (also at 4 Mbit/s), scene sync within 0.1 s, calm -> battle -> boss -> calm, volume, pause. Loop joins measured (no
+  more abrupt than the beats around them). Not heard by ear, not run on a phone.

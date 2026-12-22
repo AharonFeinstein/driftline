@@ -73,7 +73,7 @@ export class Perf {
     ctx.textAlign = 'left';
     const y0 = v.H * 0.42;
     ctx.fillStyle = 'rgba(0,0,0,.55)';
-    ctx.fillRect(8, y0 - 14, 330, lines.length * 16 + 8);
+    ctx.fillRect(8, y0 - 14, 560, lines.length * 16 + 8);
     ctx.fillStyle = this.frameMs > AUTO.slow ? '#ff9a7a' : '#9fe8c0';
     lines.forEach((l, i) => ctx.fillText(l, 14, y0 + i * 16));
     ctx.restore();

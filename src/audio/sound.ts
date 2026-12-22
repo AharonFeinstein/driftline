@@ -4,7 +4,8 @@ import type { Shot, SimEvent, World } from '../sim/types';
 import { SHIPS } from '../sim/tuning';
 import { byId } from '../sim/world';
 import { Radio } from './radio';
-import { Score } from './score';
+import { type MoodState, nextMood } from './mood';
+import { Music } from './music';
 
 const HEAR = 1000;
 
@@ -29,8 +30,10 @@ export class Sound {
   private voices = 0;
   /** radio voice-overs (the instructor) */
   private radio: Radio | null = null;
-  /** the intro's music */
-  private music: Score | null = null;
+  private music: Music | null = null;
+  private mood: MoodState = { mood: 'calm', until: 0 };
+  /** music volume step 0-5 (pause card) */
+  musicLevel = 3;
   /** phones: bigger audio buffers and a smaller sound budget (set before the first start()) */
   lite = false;
   private get budget() { return this.lite ? BUDGET.lite : BUDGET.full; }
@@ -80,7 +83,7 @@ export class Sound {
         for (let i = 0; i < 1024; i++) { const x = (i / 1023) * 2 - 1; curve[i] = Math.tanh(x * 2.4); }
         this.shaper.curve = curve;
         this.radio = new Radio(this.ac, this.out, this.noiseBuf);
-        this.music = new Score(this.ac, this.out, this.verb, this.lite);
+        this.music = new Music(this.ac, this.out, this.lite);
       }
       this.wanted = true;
       void this.ac.resume();
@@ -420,11 +423,22 @@ export class Sound {
     this.radio?.stop();
   }
 
-  /** Music for intro scene `i`, `secs` long; no scene = fade it out. */
-  score(i?: number, secs = 0): void {
-    if (i === undefined) this.music?.stop();
-    else if (this.ok()) this.music?.play(i, secs);
+  /** The intro's music, from second `at` of the intro; nothing = the intro is over. */
+  introMusic(at?: number): void {
+    this.music?.intro(at);
   }
+
+  /** Every frame: the music follows the fight. `playing`: in a game that isn't over; `aside`: a card is up. */
+  musicFor(w: World, pid: number, playing: boolean, aside: boolean): void {
+    if (!this.music || !this.ac) return;
+    if (!playing) this.mood = { mood: 'calm', until: 0 };
+    else if (!aside) this.mood = nextMood(this.mood, w, pid, this.ac.currentTime);
+    this.music.volume = this.musicLevel;
+    this.music.update(this.mood.mood, { off: this.muted || document.hidden, speaking: this.talking(), aside });
+  }
+
+  /** What music is playing (the ?perf meter). */
+  musicStats(): string { return this.music?.stats() ?? '-'; }
 
   /** The radio is still talking (or has a line queued). */
   talking(): boolean {
@@ -439,7 +453,6 @@ export class Sound {
   update(w: World, pid: number, active: boolean, keepVoice = false): void {
     if (!this.ok() || !active) {
       if (!keepVoice) this.radio?.stop();
-      if (this.muted) this.music?.stop(0.1);
       this.stopMissiles();
       if (this.ac) for (const [id, v] of this.engines) this.endEngine(id, v);
       return;

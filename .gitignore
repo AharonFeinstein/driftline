@@ -6,3 +6,4 @@ scripts/.bin/
 shots/
 .env*.local
 dist-server/
+music-src/

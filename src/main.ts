@@ -28,7 +28,8 @@ import { type Brief, type LoadoutPick, Overlay, type TrainingReport } from './ui
 import { MISSION_LIST, MISSIONS } from './game/missions';
 import { INTRO, NARRATOR } from './game/story';
 import { together } from './game/chatter';
-import { type Cine, hear, makeScene, renderCine, stepScene } from './ui/intro';
+import { prefetchIntro } from './audio/music';
+import { type Cine, hear, makeScene, renderCine, SCENE_SECS, stepScene } from './ui/intro';
 import { deviceOf, prompt } from './ui/prompts';
 import { drawHint, tutorialHint } from './ui/tutorialHint';
 import { contextButtons, drawSticks } from './ui/touchPad';
@@ -98,9 +99,12 @@ function resume(): void {
 const aimLevels = save.loadAim();
 const aimPick = () => touch.active && !pad.active ? { levels: aimLevels, onChange: save.saveAim } : undefined;
 
+sound.musicLevel = save.loadMusic();
+const musicPick = () => ({ level: sound.musicLevel, onChange: (v: number) => { sound.musicLevel = v; save.saveMusic(v); } });
+
 function pause(): void {
   if (game.mode !== 'coop') running = false; // co-op never stops: the other pilot is still flying
-  overlay.pause(info(), brief(), resume, menu, aimPick());
+  overlay.pause(info(), brief(), resume, menu, musicPick(), aimPick());
 }
 
 function launch(mode: Mode, id = missionId): void {
@@ -265,7 +269,7 @@ let introOn = false, cine: Cine | undefined;
 function playIntro(i: number): void {
   sound.start();
   sound.hush();
-  if (i >= INTRO.length) { sound.score(); introOn = false; cine = undefined; document.body.classList.remove('cine'); fx.reset(); clearScars(); view.cam.init = false; save.markIntro(); menu(); return; }
+  if (i >= INTRO.length) { sound.introMusic(); introOn = false; cine = undefined; document.body.classList.remove('cine'); fx.reset(); clearScars(); view.cam.init = false; save.markIntro(); menu(); return; }
   introOn = true;
   cine = makeScene(i);
   document.body.classList.add('cine');
@@ -273,7 +277,7 @@ function playIntro(i: number): void {
   clearScars();
   const p = INTRO[i];
   overlay.story(p.title, p.text, i, INTRO.length, () => playIntro(i + 1), () => playIntro(INTRO.length));
-  sound.score(i, cine.dur);
+  sound.introMusic(SCENE_SECS.slice(0, i).reduce((a, b) => a + b, 0));
   sound.voice(NARRATOR, p.text);
 }
 
@@ -468,7 +472,7 @@ function frame(now: number): void {
     if (cine.t >= cine.dur) playIntro(cine.scene + 1); // the picture leads: each scene moves on when it's done
   } else smooth.during(game.world, acc, () => render(now, dt));
   perf.draw(performance.now() - t1);
-  if (perf.show) { const a = sound.stats(); perf.paint({ ships: game.world.ships.length, particles: fx.list.length, sounds: `${a.guns}g ${a.fx}fx ${a.engines}e ${a.missiles}m` }); }
+  if (perf.show) { const a = sound.stats(); perf.paint({ ships: game.world.ships.length, particles: fx.list.length, sounds: `${a.guns}g ${a.fx}fx ${a.engines}e ${a.missiles}m, music ${sound.musicStats()}` }); }
   if (running) speakComms();
   if (overPending && running && now >= overPending.at && (!sound.talking() || now > overPending.at + OVER.maxWait)) {
     const show = overPending.show;
@@ -476,6 +480,7 @@ function frame(now: number): void {
     show();
   }
   sound.update(game.world, game.pid, running, introOn);
+  sound.musicFor(game.world, game.pid, started && !game.over, !running || overlay.open);
   requestAnimationFrame(frame);
 }
 
@@ -582,8 +587,8 @@ function boot(d: unknown): void {
   const joinCode = cleanCode(location.search);
   if (joinCode) history.replaceState(null, '', location.pathname);
   if (joinCode && !new URLSearchParams(location.search).has('shot')) { save.markIntro(); openJoin(joinCode); }
-  else if (saved?.world && saved.mode && saved.mode !== 'coop') { game = saved; if (saved.mission) missionId = saved.mission.id; started = true; overlay.pause(info(), brief(), resume, menu, aimPick()); }
-  else if (!save.seenIntro() && !new URLSearchParams(location.search).has('shot')) overlay.title(() => playIntro(0), () => { save.markIntro(); menu(); });
+  else if (saved?.world && saved.mode && saved.mode !== 'coop') { game = saved; if (saved.mission) missionId = saved.mission.id; started = true; overlay.pause(info(), brief(), resume, menu, musicPick(), aimPick()); }
+  else if (!save.seenIntro() && !new URLSearchParams(location.search).has('shot')) { if (!sound.muted) prefetchIntro(); overlay.title(() => playIntro(0), () => { save.markIntro(); menu(); }); }
   else menu();
   requestAnimationFrame(frame);
 }

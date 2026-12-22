@@ -53,6 +53,12 @@ const aimHTML = (l: AimPick['levels']) => `<h2 class="sub">Aim help</h2><div cla
 <span>Friction<small>small thumb moves slow down on target</small></span><button class="alt" data-aim="friction" data-d="-1">−</button><b id="aim-friction">${l.friction}</b><button class="alt" data-aim="friction" data-d="1">+</button>
 </div><p class="note">0 is off, 5 is strongest.</p>`;
 
+/** Music volume on the pause card (0 = off, 5 = loudest). */
+export interface MusicPick { level: number; onChange: (level: number) => void }
+const musicHTML = (level: number) => `<h2 class="sub">Music</h2><div class="aimrow">
+<span>Volume<small>0 is off</small></span><button class="alt" data-music="-1" aria-label="Music quieter">−</button><b id="music">${level}</b><button class="alt" data-music="1" aria-label="Music louder">+</button>
+</div>`;
+
 /** Training debrief numbers (for tuning the controls). */
 export interface TrainingReport {
   device: string;
@@ -155,10 +161,15 @@ ${pick ? loadoutHTML(pick) : ''}
     }
   }
 
-  pause(info: Info, brief: Brief | undefined, onGo: () => void, onQuit: () => void, aim?: AimPick): void {
+  pause(info: Info, brief: Brief | undefined, onGo: () => void, onQuit: () => void, music: MusicPick, aim?: AimPick): void {
     this.render(`<h1>Paused</h1>${brief ? `<h2 class="sub">${esc(brief.title)}</h2>${objectivesHTML(brief)}` : `<p>${info.wave ? `Wave ${info.wave}, score ${info.score}` : 'Wave 1 is on its way'}.</p>`}
-${FLIGHT_NOTE}${controlsHTML()}${aim ? aimHTML(aim.levels) : ''}
+${musicHTML(music.level)}${FLIGHT_NOTE}${controlsHTML()}${aim ? aimHTML(aim.levels) : ''}
 <div class="row"><button class="go" id="go">Resume</button><button class="alt" id="alt">Main menu</button><span class="note">Enter also resumes. <span class="ver">${esc(__VERSION__)}</span></span></div>`, { go: onGo, alt: onQuit });
+    for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-music]')) b.onclick = () => {
+      music.level = Math.max(0, Math.min(5, music.level + Number(b.dataset.music)));
+      this.body.querySelector('#music')!.textContent = String(music.level);
+      music.onChange(music.level);
+    };
     if (!aim) return;
     for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-aim]')) b.onclick = () => {
       const key = b.dataset.aim as keyof AimPick['levels'];

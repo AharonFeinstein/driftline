@@ -88,7 +88,7 @@ src/render/       view.ts (canvas, camera, CAMERA), scene.ts (space, planet, shi
                   (break-up), fx.ts (particles from SimEvents), cine.ts (intro scenery: gate, currents, sky, crystals), hud.ts (panels, radar, markers, phone HUD)
                   smooth.ts (ships/shots drawn between 60 Hz steps, for 120 Hz screens), edge.ts (arrows clear of HUD cards),
                   roll.ts (dodge barrel roll)
-src/audio/        sound.ts (synth from SimEvents), score.ts (intro music), radio.ts (voice chain), voiceKey.ts (VOICES per speaker)
+src/audio/        sound.ts (synth from SimEvents), music.ts (background tracks: loading, loops, fades), mood.ts (calm / battle / boss), music/ (cut tracks), radio.ts (voice chain), voiceKey.ts (VOICES per speaker)
 src/ui/           overlay.ts (menu/briefing/pause/debrief/co-op cards), qr.ts (QR encoder), scan.ts (camera QR), intro.ts (live intro scenes),
                   prompts.ts ({dodge}-style control names per device), tutorialHint.ts, touchPad.ts (phone buttons)
 src/app/          save.ts (ALL localStorage), shotHook.ts (?shot window.__driftline for screenshots)
@@ -96,7 +96,7 @@ src/main.ts       boot, menu flow, fixed 60 Hz loop: input -> tickGame -> fx/sou
 public/voice/     recorded lines (<hash>.m4a, scripts/voice.py with local Kokoro)
 tests/            *.test.ts run by verify; balance.run.ts by `npm run balance`
 docs/HISTORY.md   full design log (what was tried, owner quotes, balance numbers over time)
-scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (screenshots), voice.py
+scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (screenshots), voice.py, music.py (cuts the owner's Suno tracks from music-src/, not in git)
 ```
 
 ## Recipes (where each kind of change goes)
@@ -116,6 +116,8 @@ scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (scree
 - **Voice lines**: changing any voiced text (mission `say`, chatter.ts, story.ts) makes
   `tests/voice.test.ts` fail until re-recorded: `VOICE_LIST=1 npx vitest run tests/voice.test.ts` then
   `~/kokoro-tts/.venv/bin/python scripts/voice.py` (owner's machine). New speaker -> `VOICES` in voiceKey.ts.
+- **Music**: put the original in `music-src/`, set its cut in `scripts/music.py`, run it with `~/kokoro-tts/.venv/bin/python`; levels and fades
+  are at the top of `audio/music.ts`, when each plays in `audio/mood.ts`. The intro's track is cut to `SCENE_SECS` (ui/intro.ts).
 - **Saved data**: only through `src/app/save.ts`.
 - **Screenshot hooks**: add to `src/app/shotHook.ts` and a flag in `scripts/shot.mjs`. Mission ids:
   `tut-flight`, `tut-guns`, `tut-capital`, `ore-lane`, `lifeline`, `listening-post`, `breakwater`

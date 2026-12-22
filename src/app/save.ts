@@ -12,6 +12,7 @@ const KEY = {
   loadout: 'driftline-loadout',
   zoom: 'driftline-zoom',
   aim: 'driftline-aim',
+  music: 'driftline-music',
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -35,6 +36,10 @@ export function loadAim(): { snap: number; friction: number } {
   return { snap: lv(a?.snap, AIM_HELP.snap), friction: lv(a?.friction, AIM_HELP.friction) };
 }
 export const saveAim = (a: { snap: number; friction: number }): void => write(KEY.aim, a);
+
+/** Music volume 0-5 (pause card), 3 = as mixed. */
+export const loadMusic = (): number => { const v = read<unknown>(KEY.music, 3); return typeof v === 'number' && v >= 0 && v <= 5 ? Math.round(v) : 3; };
+export const saveMusic = (v: number): void => write(KEY.music, v);
 
 /** Best skirmish score. */
 export const loadBest = (): number => Number(read<unknown>(KEY.best, 0)) || 0;
