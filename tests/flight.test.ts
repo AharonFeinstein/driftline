@@ -150,6 +150,54 @@ describe('dodge and agility', () => {
     expect(s.vy).toBeLessThan(-200);
   });
 
+  it('a pilot is always thrown left or right of the nose, at any speed, to the side they steer', async () => {
+    const { step } = await import('../src/sim/step');
+    const { DODGE } = await import('../src/sim/tuning');
+    for (const a of [0, 1, -2.5]) for (const speed of [0, 150, 400]) {
+      const w = createWorld();
+      w.planet.gm = 0;
+      const s = spawnShip(w, 'fighter', 0, 5000, 0, a, 'p');
+      const go = (want: number) => {
+        s.vx = Math.cos(a) * speed; s.vy = Math.sin(a) * speed; s.dcd = 0; s.ab = 100;
+        step(w, { [s.id]: { dodge: want, thrust: 1 } }, DT);
+        return s.vy * Math.cos(a) - s.vx * Math.sin(a); // + = to the ship's right
+      };
+      expect(go(a + Math.PI / 2)).toBeGreaterThan(DODGE.speed * 0.8); // D
+      expect(go(a - Math.PI / 2)).toBeLessThan(-DODGE.speed * 0.8); // A
+      expect(go(a + Math.PI / 4)).toBeGreaterThan(DODGE.speed * 0.8); // W + D
+      const first = go(a); // W or nothing: sideways too, taking turns
+      expect(first).toBeLessThan(-DODGE.speed * 0.8);
+      expect(go(a)).toBeGreaterThan(DODGE.speed * 0.8);
+    }
+  });
+
+  it('throws a pilot just as far however hard they are manoeuvring', async () => {
+    const { step } = await import('../src/sim/step');
+    const { DODGE, FLIGHT, SHIPS } = await import('../src/sim/tuning');
+    const top = SHIPS.fighter.cruise * FLIGHT.structural;
+    // [speed forward, speed to the right, strafe held, turn held]; every dodge is asked to the right
+    const flying: [number, number, number, number][] = [[0, 0, 0, 0], [top, 0, 0, 0], [0, top, 1, 0], [top * 0.7, top * 0.7, 1, 0], [top * 0.7, -top * 0.7, 1, 0], [0, -top * 0.75, 0, 1], [top * 0.5, -200, 0, -1]];
+    for (const [fwd, right, strafe, turn] of flying) {
+      const fly = (dodge: boolean) => {
+        const w = createWorld();
+        w.planet.gm = 0;
+        const s = spawnShip(w, 'fighter', 0, 5000, 0, 0, 'p');
+        s.vx = fwd; s.vy = right;
+        const c = { thrust: 1, strafe, turn };
+        step(w, { [s.id]: dodge ? { ...c, dodge: Math.PI / 2 } : c }, DT);
+        const kicked = s.vy;
+        for (let i = 1; i < 24; i++) step(w, { [s.id]: c }, DT);
+        const y = s.y;
+        for (let i = 0; i < 60; i++) step(w, { [s.id]: { thrust: 1 } }, DT);
+        return { kicked, y, speed: Math.hypot(s.vx, s.vy) };
+      };
+      const a = fly(true), b = fly(false), what = `forward ${fwd.toFixed(0)}, right ${right.toFixed(0)}`;
+      expect(a.kicked, what).toBeGreaterThan(DODGE.speed * 0.9);
+      expect(a.y - b.y, what).toBeGreaterThan(75);
+      expect(a.speed, what).toBeLessThan(top + 1); // the speed limit is back soon after
+    }
+  });
+
   it('bursts sideways, then assist brings the ship back to the asked speed', async () => {
     const { step } = await import('../src/sim/step');
     const { DODGE } = await import('../src/sim/tuning');

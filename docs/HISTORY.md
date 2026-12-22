@@ -866,3 +866,51 @@ bar over the action, and no sound at all (scene events never reached sound.ts). 
   The mouse aims from where the ship was last drawn. Shake after: 0 px median in calm flight, only the camera shake from hits is left.
 - Not changed: engine particles are emitted per frame and their drag is per frame, so trails differ a little between 60 and 120 Hz.
 - Owner, after trying it on the MacBook: "its fixed".
+
+## Flight school legs longer again (2026-12-22)
+
+- Owner: "the waypoints are too close, its too quick" (second time; the first doubling was in "Flight School legs longer"). Flat out (~550 m/s) the
+  old legs took 2.7 / 5.1 / 7.4 / 9.5 s (move, turn, boost, brake) while the coach's lines run 5.8 / 5.2 / 3.9 / 9.2 s, so she was still explaining one step
+  as the next began. Now ~4 / 5 / 7 / 6.7 km and ~4 km to the runway: 7.3 / 10.2 / 11.1 / 14.4 s flat out. Scripted (cruise speed) pilot: ~60 -> ~97 s.
+- The boost leg was tried at 9 km: a full tank only covers about half, so "burn most of the way" stopped being true; 7 km keeps it (54%).
+- A test flies it flat out and checks each step lasts longer than its spoken line.
+
+## Markers stay on top of the HUD cards (2026-12-22)
+
+- Owner: "the marker needs to stay on top, now it gets hidden ... behind the card on the top right when dialog is happening". The nav marker and the
+  off-screen target arrow were drawn before the panels. Now both come last, and `clearSpot` (render/edge.ts) slides an arrow in along its own
+  direction until it and its label clear every card (comms, objectives, target, status, radar; the phone's comms line and top-right block).
+  A marker on screen but behind a card gets its ring on top plus an arrow beside the card. Only a window too small for any clear spot overlaps.
+- The arrowhead was nearly equilateral (you couldn't tell which way it pointed) and the label printed over it: longer notched head, label behind it.
+
+## Dodge barrel roll (2026-12-22)
+
+- Owner: "can we have dodge do an animated barrel roll?". `render/roll.ts`, started by the `dodge` SimEvent (so enemies, Vesk and co-op pilots do it
+  too), toward the side the dodge throws the ship. Cosmetic: flight, hits and gun aim are untouched.
+- The art is one flat top-down picture. Squashing it alone looks like a card flipping, so the hull gets a thickness profile (fat middle, thin wings)
+  and is turned in 56 slices with perspective, a darker belly and a glint. Edge on, the wings are see-through and the hull first split in two; a
+  flank painted from the picture's middle now fills it. Built on a scratch canvas in whole pixel rows so no seams show.
+- 0.6 s of the 1.6 s cooldown, fast at the start and settling at the end. Wingtip trails (0.4 s) draw the corkscrew; round line ends beaded, so butt ends.
+- **Dodge moves you left or right** (owner: "it also needs to move the player left or right when it roles"). Two causes, measured. A dodge went the way
+  you were steering, so W + dodge from rest moved 0 m sideways. And at speed it did throw the ship ~100 m aside, but the camera kept up, so it shifted
+  ~15 px on screen. Now a pilot's dodge is always 90 deg off the nose (`dodgeAngle`): the side steered to, else against a sideways slide, else
+  alternating; AI ships keep their old rule (across the bolt). `DODGE_CAM` (view.ts) holds the camera back 0.4 s, then closes at 2.6/s:
+  ~75 px at full speed, ~120 px when slow (desktop), ~60-95 px on phones. The kick itself is the same strength.
+- **Guns no longer converge** (owner: "i think i liked it better when the two lasers didnt converge"): `CONVERGE` and `portAngle` removed (sim and co-op
+  guest). Bolts leave +-14 m and stay there: dead on, both hit even an interceptor (13 m + 2 m margin); a little off, one does. Balance with the
+  idle player unchanged: Ore Lane 10/16, Lifeline 5/12.
+- **Dodge while manoeuvring** (owner: "if im manuevring alot when i push q, its sideways effect seems minimized"). The throw was added to the ship's velocity,
+  so measured against not dodging, 0.4 s later: straight 72 m; strafing right + dodge right 0 m (all of it over the speed limit); W+D 30 m; just after
+  switching sides or a flick turn ~0 m net (it only cancelled the slide). Now a slide the other way is stopped first and the speed limit is raised by the
+  throw, easing back over `DODGE.over` 0.7 s: 91-280 m in every case, 98-215 px on screen. Pilots only; AI dodges as before.
+
+## The Caldan Republic (2026-12-22)
+
+- Owner: "it doesnt make sense that the compact only has the halcyon defending thessaly, also i dont like the name the compact". Name: "the republic, stuff like
+  that", then "Caldan Republic, caldonians i like that" (a quick web search found no game faction called that; not a trademark check). Turned down: the big
+  carriers can't enter the rings. Owner's own answer: "lets make the scale bigger, and then you were hoping to be assigned to the new fancy ships but instead
+  were assigned to a halcyon, an old carrier in a boring sector of the asteroid belt".
+- So: two hundred star systems, the whole border burning, the new carriers on the front, and Thessaly is a backwater (no longer "the richest seam ever found").
+  Breakwater's Bastion carriers are those new ships. 7 lines re-recorded (5 narrator, 2 Resolute).
+- Intro scene 4 is "Your posting", 19 s in two shots: three Bastions with fighters, then on "Instead, you got the Halcyon" (`POSTED` 7.2 s) her deck with
+  two launches (was six) and the haulers. Music for it rises, then falls. Checked in screenshots, desktop and phone; not heard by ear.

@@ -44,8 +44,8 @@ export function aimSteered(scheme: Scheme): boolean {
 
 /**
  * Held controls -> command. `shipScreen` is the ship's position on screen, for mouse aim.
- * `dodge`: a dodge was pressed since the last step; it bursts the way you're moving
- * (or to the right of the nose if you're not moving).
+ * `dodge`: a dodge was pressed since the last step. This passes on the way you're steering; the sim throws the ship left
+ * or right of the nose by it (step.ts dodgeAngle).
  * Phones: the nose follows the Move stick; input/assist.ts `aimHelp` then refines the turn (steadier, snaps on target).
  */
 export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Scheme, dodge = false): Command {
@@ -104,10 +104,10 @@ export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Sche
     const v = SHIPS[p.kind].cruise * speed;
     if (m > 0) Object.assign(c, commandForVelocity(p, mx * v, my * v));
     else { c.thrust = 0; c.strafe = 0; }
-    if (dodge) c.dodge = m > 0.1 ? Math.atan2(my, mx) : p.a + Math.PI / 2;
+    if (dodge) c.dodge = m > 0.1 ? Math.atan2(my, mx) : p.a;
   } else if (dodge) {
     const th = c.thrust ?? 0, st = c.strafe ?? 0;
-    c.dodge = th || st ? p.a + Math.atan2(st, th) : p.a + Math.PI / 2;
+    c.dodge = th || st ? p.a + Math.atan2(st, th) : p.a;
   }
   return c;
 }

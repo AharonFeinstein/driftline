@@ -7,8 +7,8 @@
 import type { Game } from '../game/campaign';
 import { fly } from '../sim/flight';
 import { wrapA } from '../sim/math';
-import { gunSpec, portAngle, shipCmd, STEP } from '../sim/step';
-import { hullValue, isCapital, isPod, targetOf } from '../sim/targets';
+import { gunSpec, shipCmd, STEP } from '../sim/step';
+import { hullValue, isCapital, isPod } from '../sim/targets';
 import { GUN_PORTS, SCOOP, SHIPS } from '../sim/tuning';
 import type { Command, Loadout, Ship, Shot, SimEvent } from '../sim/types';
 import { byId } from '../sim/world';
@@ -141,7 +141,7 @@ export class GuestNet {
     if (!s) { this.me = undefined; return; }
     const me: Ship = structuredClone(s);
     // the same rules as the server's step (a pod only steers): what we draw is what it will do
-    if (me.tow === undefined) for (const p of this.pending) fly(me, shipCmd(me, p.c), g.world.planet, STEP);
+    if (me.tow === undefined) for (const p of this.pending) { fly(me, shipCmd(me, p.c), g.world.planet, STEP); me.dcd = (me.dcd ?? 0) - STEP; }
     // a target we picked counts at once (the server has it a round trip later; aim assists follow it meanwhile)
     for (const p of this.pending) if (p.c.tgt !== undefined) me.tgt = p.c.tgt;
     const was = this.me;
@@ -208,7 +208,7 @@ export class GuestNet {
     const ev: SimEvent[] = [];
     if (this.me) {
       if (cmd.tgt !== undefined) this.me.tgt = cmd.tgt;
-      if (this.me.tow === undefined) fly(this.me, shipCmd(this.me, cmd), w.planet, dt);
+      if (this.me.tow === undefined) { fly(this.me, shipCmd(this.me, cmd), w.planet, dt); this.me.dcd = (this.me.dcd ?? 0) - dt; }
       else {
         // towed: follow the tug as drawn, the way the sim reels it onto the line (pods.ts)
         const tug = ships.find((s) => s.id === this.me!.tow), me = this.me;
@@ -251,10 +251,8 @@ export class GuestNet {
     const fx = Math.cos(me.a), fy = Math.sin(me.a), sc = SHIPS[me.kind].r / 15, port = GUN_PORTS[me.kind];
     const ox = port ? port[0] : 10 * sc, oy = (me.gi++ % 2 ? 1 : -1) * (port ? port[1] : 5 * sc);
     const x = me.x + this.offX + fx * ox - fy * oy, y = me.y + this.offY + fy * ox + fx * oy;
-    const gt = targetOf({ ships } as Game['world'], me.tgt);
-    const ba = port ? portAngle(me, gt, ox, oy, G.speed * G.life) : me.a;
     for (let i = 0; i < G.n; i++) {
-      const a = ba + (G.n > 1 ? (i / (G.n - 1) - 0.5) * G.spread * 2 : 0);
+      const a = me.a + (G.n > 1 ? (i / (G.n - 1) - 0.5) * G.spread * 2 : 0);
       this.local.push({ k: 'b', x, y, vx: me.vx + Math.cos(a) * G.speed, vy: me.vy + Math.sin(a) * G.speed, team: me.team, o: me.id, dmg: G.dmg, life: G.life, tg: -1, ...(me.gun && me.gun !== 'pulse' ? { wp: me.gun } : {}) });
     }
     me.wep -= G.cost;

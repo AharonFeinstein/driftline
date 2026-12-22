@@ -1,5 +1,5 @@
 // Breakwater (co-op, and single-player): escort five transports in V formation across open space, through an
-// asteroid field and on to the rendezvous, where a huge Ashen wave closes in just as the Compact fleet jumps in.
+// asteroid field and on to the rendezvous, where a huge Ashen wave closes in just as the Republic's fleet jumps in.
 // Owner's design (2026-12-17): 3 waves in open space (growing), 2 in the field, 1 more in open space, then the
 // big one with the rescue; at least 20 s of flying after each wave is beaten; 10-15 allied fighters (names, no
 // voices); win while any transport makes the jump.
@@ -119,7 +119,7 @@ export const BREAKWATER: MissionDef = {
     // the big one: far out ahead, so it's seen coming for half a minute
     w7: [...wave('w7', 9000, -900, { raider: 8, bomber: 4, interceptor: 3, gunship: 2 }, [3, 2, 2], ['raider', 'bomber']),
       ...wave('w7', 9300, 1000, { raider: 8, bomber: 4, interceptor: 3, gunship: 1 }, [3, 2, 2], ['raider', 'interceptor'])],
-    // the Compact battle group jumps in round the convoy
+    // the Caldan battle group jumps in round the convoy
     fleet: [
       { kind: 'bastion', team: 0, name: FLEET, x: 1300, y: -1900, a: 0, group: 'fleet', jump: true },
       { kind: 'bastion', team: 0, name: 'Meridian', x: 1700, y: 1900, a: 0, group: 'fleet', jump: true },
@@ -171,11 +171,11 @@ export const BREAKWATER: MissionDef = {
     // just as they arrive: the fleet jumps in
     { when: { t: 'all', of: [{ t: 'flag', name: 'cw6' }, { t: 'hostileNear', group: 'convoy', r: 2400, of: 'w7' }] }, do: [
       { t: 'spawn', group: 'fleet', rel: 'convoy' }, { t: 'flag', name: 'fleet' }, { t: 'alert' },
-      say(FLEET, 'Compact battle group, on station. Flak batteries free. Escort, stay clear of our guns.', 1.5),
+      say(FLEET, 'Caldan battle group, on station. Flak batteries free. Escort, stay clear of our guns.', 1.5),
       say(CONTROL, 'That is the Resolute! Three carriers! Now we have a fight.', 6)] },
     { when: after('fleet', 4), do: [{ t: 'spawn', group: 'spears', rel: 'convoy' }] },
     { when: { t: 'all', of: [after('fleet', 8), beaten('w7')] }, do: [{ t: 'jumpOut', group: 'convoy' }, { t: 'flag', name: 'out' },
-      say(FLEET, 'Transports are jumping to safety. Good work, escort. The Compact owes you.')] },
+      say(FLEET, 'Transports are jumping to safety. Good work, escort. The Republic owes you.')] },
     { when: after('out', 3), do: [{ t: 'objective', id: 'convoy', state: 'done' }, { t: 'win', text: 'The transports reached Breakwater. The driftstone is safe.' }] },
     // ---- losses
     { when: { t: 'lost', group: 'convoy', atLeast: 1 }, do: [say(CONTROL, 'We lost a transport. Close up the formation.'), { t: 'objective', id: 'all', state: 'failed' }] },

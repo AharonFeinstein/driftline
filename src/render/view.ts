@@ -1,4 +1,5 @@
 import { cl } from '../sim/math';
+import { DODGE } from '../sim/tuning';
 import type { Ship } from '../sim/types';
 
 export interface Camera {
@@ -15,6 +16,8 @@ export interface Camera {
   ox: number;
   oy: number;
   init: boolean;
+  /** a dodge in progress: its direction, seconds since it began, and how far (m) the camera is hanging back */
+  slide?: { a: number; t: number; off: number };
 }
 
 export interface View {
@@ -46,6 +49,13 @@ export const CAPITAL_FRAME = { range: 1300, lean: 0.2, margin: 1.15, maxPullback
 /** portraitZoom: a tall phone only sees ~390 px across, so it zooms out further to show the sides. */
 /** userMin/userMax: how far the pilot may zoom out / in by pinch or wheel, times the automatic zoom. */
 export const CAMERA = { userMin: 0.5, userMax: 2, portraitZoom: 0.72, touchDiv: 400, touchMin: 0.95, lookAhead: 0.18, follow: 3, zoomFollow: 0.6, speedFollow: 1.2, baseDiv: 720, minZoom: 0.72, zoomPerSpeed: 1 / 2200, shakeDecay: 6 };
+
+/**
+ * A dodge moves the ship 100-170 m sideways, but a camera that keeps up hides it (the ship moved ~15 px on screen and seemed to
+ * roll on the spot). So for `hold` seconds the camera stays behind by the distance thrown (at most `max` of the screen's
+ * short side), then closes the gap at `back` (1/s).
+ */
+export const DODGE_CAM = { hold: 0.4, max: 0.2, back: 2.6 };
 
 export function createView(cv: HTMLCanvasElement): View {
   const ctx = cv.getContext('2d');
@@ -101,6 +111,16 @@ export function updateCamera(v: View, p: Ship | undefined, dt: number, focus?: {
   }
   zt *= c.user;
   if (c.fixZ) zt = c.fixZ;
+  if (c.slide) {
+    const s = c.slide, dx = Math.cos(s.a), dy = Math.sin(s.a), side = Math.min(DODGE.speed, p.vx * dx + p.vy * dy), D = DODGE_CAM;
+    s.t += dt;
+    if (s.t < D.hold) s.off = Math.min(s.off + Math.max(0, side) * dt, (D.max * Math.min(v.W, v.H)) / c.z);
+    else s.off -= s.off * Math.min(1, dt * D.back);
+    // no looking ahead along the throw either
+    const back = s.off + (s.t < D.hold ? Math.max(0, side) * CAMERA.lookAhead : 0);
+    tx -= dx * back; ty -= dy * back;
+    if (s.t > D.hold && s.off < 1) c.slide = undefined;
+  }
   if (!c.init) { c.x = tx; c.y = ty; c.z = zt; c.init = true; }
   const f = Math.min(1, dt * CAMERA.follow);
   c.x += (tx - c.x) * f;

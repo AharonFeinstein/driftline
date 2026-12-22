@@ -672,11 +672,11 @@
   "text": "Working on it. Hold the convoy together. Every second counts."
  },
  {
-  "key": "e57ea7d6",
+  "key": "ab74d040",
   "who": "Resolute",
   "voice": "am_onyx",
   "speed": 0.95,
-  "text": "Compact battle group, on station. Flak batteries free. Escort, stay clear of our guns."
+  "text": "Caldan battle group, on station. Flak batteries free. Escort, stay clear of our guns."
  },
  {
   "key": "05f16e8d",
@@ -686,11 +686,11 @@
   "text": "That is the Resolute! Three carriers! Now we have a fight."
  },
  {
-  "key": "ba9e8d28",
+  "key": "ee9403b1",
   "who": "Resolute",
   "voice": "am_onyx",
   "speed": 0.95,
-  "text": "Transports are jumping to safety. Good work, escort. The Compact owes you."
+  "text": "Transports are jumping to safety. Good work, escort. The Republic owes you."
  },
  {
   "key": "38e2011f",
@@ -1225,39 +1225,39 @@
   "text": "Between the stars run the driftlines: currents that carry a ship from one system to the next. We built the jump gates to open the way in."
  },
  {
-  "key": "c05d6aca",
+  "key": "977e91c6",
   "who": "Narrator",
   "voice": "bf_emma",
   "speed": 0.95,
-  "text": "Every gate burns driftstone, and the richest seam ever found lies in the rings of Thessaly. The planet belongs to your nation, the Compact."
+  "text": "Every gate burns driftstone. Your nation, the Caldan Republic, mines enough of it to light gates across two hundred star systems."
  },
  {
-  "key": "f96256a4",
+  "key": "89552f57",
   "who": "Narrator",
   "voice": "bf_emma",
   "speed": 0.95,
-  "text": "Across the border lies a rival nation, the Ashen Reach. Three years ago, after a border war, the Compact stopped selling it driftstone, and one by one its gates went dark. Now its fleet is spending its last fuel on raids, and it has come for Thessaly."
+  "text": "Across the border lies a rival nation, the Ashen Reach. Three years ago, after a border war, the Republic stopped selling it driftstone, and one by one its gates went dark. Now its fleet is spending its last fuel on raids, and the whole border is burning."
  },
  {
-  "key": "f5f72c68",
+  "key": "8c2dafba",
   "who": "Narrator",
   "voice": "bf_emma",
   "speed": 0.95,
-  "text": "One ship guards this frontier: the Halcyon, an old Compact carrier. She is short of pilots, and has too many convoys to protect."
+  "text": "The Republic's newest battle carriers hold the front line. Every new pilot hopes to be sent to one, and so did you. Instead, you got the Halcyon: an old carrier, guarding ore haulers in the asteroid belt around Thessaly. It is the quietest posting in the Republic."
  },
  {
-  "key": "0e9c912b",
+  "key": "f4a05ad3",
   "who": "Narrator",
   "voice": "bf_emma",
   "speed": 0.95,
-  "text": "You are Kestrel, the newest fighter pilot aboard the Halcyon. Your wingmen, Lark and Vane, will fly beside you and follow your lead. Instructor Venn has a few days to make you ready, if the Reach gives you that long."
+  "text": "You are Kestrel, the newest fighter pilot aboard the Halcyon. Your wingmen, Lark and Vane, will fly beside you and follow your lead. Instructor Venn will finish your training. Out here, there should be plenty of time."
  },
  {
-  "key": "2b8b069b",
+  "key": "d99a8cd5",
   "who": "Narrator",
   "voice": "bf_emma",
   "speed": 0.95,
-  "text": "And deep in Thessaly's rings, a giant driftstone crystal has begun to pulse. It seems to be sending a signal. But to where, or to whom, nobody knows."
+  "text": "But deep in Thessaly's rings, a giant driftstone crystal has begun to pulse. It seems to be sending a signal. But to where, or to whom, nobody knows."
  },
  {
   "key": "a0fc38dd",

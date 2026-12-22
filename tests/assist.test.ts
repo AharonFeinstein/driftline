@@ -1,36 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { aimHelp, assist, ASSIST, newAssist, pickTarget } from '../src/input/assist';
 import { cl } from '../src/sim/math';
-import { CONVERGE } from '../src/sim/tuning';
 import { STEP, step } from '../src/sim/step';
 import type { Command, Shot } from '../src/sim/types';
 import { createWorld, spawnShip } from '../src/sim/world';
 
 const arena = () => { const w = createWorld(); w.planet.gm = 0; w.planet.x = 1e6; return w; };
 
-describe('gun convergence', () => {
+describe('wing guns', () => {
   const bolts = (w: ReturnType<typeof arena>, id: number) => w.shots.filter((s: Shot) => s.o === id);
-  it('the two wing guns angle in so their bolts cross on the nose line at the target range', () => {
-    for (const range of [300, 700]) {
-      const w = arena();
-      const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'); p.ai = false;
-      const t = spawnShip(w, 'raider', 1, range, 0, 0, 'them'); t.ai = false;
-      p.tgt = t.id;
-      for (let i = 0; i < 40 && bolts(w, p.id).length < 2; i++) step(w, { [p.id]: { fire: true } }, STEP);
-      const [a, b] = bolts(w, p.id);
-      // where each bolt's line crosses y = 0 (the nose line), measured from the ship
-      const cross = (s: Shot) => s.x - (s.y * s.vx) / s.vy;
-      expect(Math.sign(a.y)).not.toBe(Math.sign(b.y)); // one from each wing
-      for (const s of [a, b]) expect(Math.abs(cross(s) - range)).toBeLessThan(range * 0.1);
-    }
-  });
-  it('with no target ahead they meet at the default range, still along the nose', () => {
+  it('fire straight along the nose, side by side, whatever is targeted', () => {
     const w = arena();
     const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'); p.ai = false;
-    step(w, { [p.id]: { fire: true } }, STEP);
-    const b = bolts(w, p.id)[0];
-    expect(Math.abs(Math.atan2(b.vy, b.vx))).toBeLessThan(0.05);
-    expect(Math.abs(b.x - (b.y * b.vx) / b.vy - CONVERGE.dist)).toBeLessThan(60);
+    const t = spawnShip(w, 'raider', 1, 400, 60, 0, 'them'); t.ai = false;
+    p.tgt = t.id;
+    for (let i = 0; i < 40 && bolts(w, p.id).length < 2; i++) step(w, { [p.id]: { fire: true } }, STEP);
+    const [a, b] = bolts(w, p.id);
+    expect(a.y).toBeCloseTo(-b.y, 6); // one from each wing
+    for (const s of [a, b]) expect(s.vy).toBeCloseTo(0, 6);
+  });
+  it('both hit even the smallest fighter dead ahead', () => {
+    const w = arena();
+    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'); p.ai = false;
+    const t = spawnShip(w, 'interceptor', 1, 500, 0, 0, 'them'); t.ai = false;
+    let hits = 0;
+    for (let i = 0; i < 90; i++) hits += step(w, { [p.id]: { fire: bolts(w, p.id).length + hits < 2 && i < 40 } }, STEP).filter((e) => (e.t === 'hit' || e.t === 'shd') && e.id === t.id).length;
+    expect(hits).toBe(2);
   });
 });
 

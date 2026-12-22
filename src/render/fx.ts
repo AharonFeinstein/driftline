@@ -6,6 +6,7 @@ import { addBreach, addHit, addScar, liveryOf, SHIP_ART_SCALE } from './scene';
 import { damageSprite, partArt, rockSprite, shipSprite } from './shipArt';
 import { blob, chunk, pebble, shatter, type Fragment } from './wreck';
 import { C, drawGlow } from './draw';
+import { clearRolls, startRoll, stepRolls } from './roll';
 import { toScreen, type View } from './view';
 import { maxHull } from '../sim/world';
 
@@ -62,7 +63,7 @@ export class Fx {
   /** last hull fraction seen per ship, to break pieces off as damage builds */
   private seen = new Map<number, number>();
 
-  reset(): void { this.list = []; this.chunks = []; this.seen.clear(); }
+  reset(): void { this.list = []; this.chunks = []; this.seen.clear(); clearRolls(); }
 
   /** Launch a fragment cut from a ship at (x, y, a). */
   private fling(f: Fragment, sc: number, x: number, y: number, a: number, vx: number, vy: number, kick: number, life: number, burn: number): void {
@@ -312,6 +313,10 @@ export class Fx {
           break;
         }
         case 'dodge': {
+          // the ship rolls toward the side it's thrown to
+          const sh = w?.ships.find((o) => o.id === e.id);
+          if (e.id === pid) v.cam.slide = { a: e.a, t: 0, off: 0 };
+          if (sh) startRoll(e.id, Math.sin(e.a - sh.a) < 0 ? -1 : 1);
           const bx = -Math.cos(e.a), by = -Math.sin(e.a);
           for (let i = 0; i < 12; i++) {
             const sp = 120 + Math.random() * 200, j = (Math.random() - 0.5) * 0.8;
@@ -497,6 +502,7 @@ export class Fx {
     }
     ctx.globalCompositeOperation = 'source-over';
     if (dt > 0) {
+      stepRolls(dt);
       for (const p of this.list) {
         if (p.spin) p.a = (p.a ?? 0) + p.spin * dt;
         p.life -= dt;

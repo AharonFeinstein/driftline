@@ -21,7 +21,7 @@ describe('intro', () => {
 
   it('the Reach: raiders gut a hauler, then the Cinderfall burns one down before the scene ends', () => {
     const died = play(2);
-    expect(died['Prey 2']).toBeGreaterThan(14.2); // after "it has come for Thessaly"
+    expect(died['Prey 2']).toBeGreaterThan(14.2); // after "the whole border is burning" starts
     expect(died['Prey 2']).toBeLessThan(SCENE_SECS[2] - 0.7);
     expect(Object.keys(died).filter((n) => !n.startsWith('Prey'))).toEqual([]);
   });
@@ -30,6 +30,15 @@ describe('intro', () => {
     const died = play(4);
     expect(Object.keys(died).sort()).toEqual(['Drone 1', 'Drone 2']);
     for (const t of Object.values(died)) expect(t).toBeLessThan(SCENE_SECS[4] - 0.7);
+  });
+
+  it('your posting: the new battle carriers first, then the Halcyon as she is named', () => {
+    const c = makeScene(3), names = () => c.w.ships.map((s) => s.name);
+    while (c.t < 7) stepScene(c, 1 / 30);
+    expect(c.w.ships.filter((s) => s.kind === 'bastion').length).toBe(3);
+    expect(names()).not.toContain('Halcyon');
+    while (c.t < 7.3) stepScene(c, 1 / 30);
+    expect(names()).toContain('Halcyon');
   });
 
   it('nobody dies in the quiet scenes', () => { for (const i of [0, 1, 3, 5]) expect(play(i)).toEqual({}); });

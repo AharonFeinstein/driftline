@@ -86,7 +86,8 @@ src/input/        devices.ts (keyboard, mouse, touch, DualSense), command.ts (de
 src/render/       view.ts (canvas, camera, CAMERA), scene.ts (space, planet, ships, shots, scars, BOLT_LOOK),
                   shipArt.ts (sprite painting per kind/livery), parts.ts (capital subsystems), wreck.ts
                   (break-up), fx.ts (particles from SimEvents), cine.ts (intro scenery: gate, currents, sky, crystals), hud.ts (panels, radar, markers, phone HUD)
-                  smooth.ts (ships/shots drawn between 60 Hz steps, for 120 Hz screens)
+                  smooth.ts (ships/shots drawn between 60 Hz steps, for 120 Hz screens), edge.ts (arrows clear of HUD cards),
+                  roll.ts (dodge barrel roll)
 src/audio/        sound.ts (synth from SimEvents), score.ts (intro music), radio.ts (voice chain), voiceKey.ts (VOICES per speaker)
 src/ui/           overlay.ts (menu/briefing/pause/debrief/co-op cards), qr.ts (QR encoder), scan.ts (camera QR), intro.ts (live intro scenes),
                   prompts.ts ({dodge}-style control names per device), tutorialHint.ts, touchPad.ts (phone buttons)

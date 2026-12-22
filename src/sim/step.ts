@@ -3,9 +3,9 @@ import { fly } from './flight';
 import { runPods } from './pods';
 import { runJump } from './jump';
 import { cl, rnd, wrapA } from './math';
-import { hullValue, isCapital, isPod, jumping, subAlive, targetOf, type Target } from './targets';
+import { hullValue, isCapital, isPod, jumping, subAlive, targetOf } from './targets';
 import { maxHull } from './world';
-import { ACE, CONVERGE, DODGE, FLAK, FLARE, GUN, GUN_PORTS, GUNS, HULL_PEN, LAG_COMP, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
+import { ACE, DODGE, FLAK, FLARE, GUN, GUN_PORTS, GUNS, HULL_PEN, LAG_COMP, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
 import type { Command, Ship, Shot, SimEvent, World } from './types';
 
 /** What a ship can do with a command: an escape pod only steers (towed, it just follows its tug: runPods). */
@@ -37,8 +37,17 @@ export function shiftEts(s: Ship, i: 0 | 1 | 2 | 3): void {
 }
 
 /** Advance the whole world by dt. `cmds` maps ship id to that ship's command for this step. */
-/** Where a dodge actually goes: along a fast flight path it is thrown off to one side (`DODGE`). */
+/**
+ * Where a dodge actually goes. Pilots: always straight left or right of the nose, the side they're steering to; steering
+ * neither way, against a sideways slide if there is one, else the other side from last time. AI ships pick a direction
+ * themselves (across the bolt); along a fast flight path it is thrown off to one side (`DODGE`).
+ */
 export function dodgeAngle(s: Ship, want: number, cruise: number): number {
+  if (!s.ai) {
+    const lean = Math.sin(want - s.a), slide = s.vy * Math.cos(s.a) - s.vx * Math.sin(s.a);
+    s.dside = Math.abs(lean) > DODGE.lean ? Math.sign(lean) : Math.abs(slide) > cruise * DODGE.slide ? -Math.sign(slide) : -(s.dside ?? -1);
+    return s.a + (s.dside * Math.PI) / 2;
+  }
   const sp = Math.hypot(s.vx, s.vy);
   if (sp < cruise * DODGE.sideAt) return want;
   const va = Math.atan2(s.vy, s.vx), off = wrapA(want - va);
@@ -65,19 +74,6 @@ function flakShell(w: World, m: Shot, ev: SimEvent[]): void {
   }
 }
 
-/**
- * Heading for a bolt from a wing gun at (ox, oy): angled in so the two streams cross on the nose line at the
- * target's range (an enemy near the nose, in gun range) or at CONVERGE.dist. Shared with the co-op guest.
- */
-export function portAngle(s: Ship, t: Target | undefined, ox: number, oy: number, range: number): number {
-  let D = CONVERGE.dist;
-  if (t && t.team !== s.team) {
-    const dx = t.x - s.x, dy = t.y - s.y, d = Math.hypot(dx, dy);
-    if (d < range && Math.abs(wrapA(Math.atan2(dy, dx) - s.a)) < CONVERGE.cone) D = d;
-  }
-  return s.a + Math.atan2(-oy, Math.max(CONVERGE.min, D) - ox);
-}
-
 export function step(w: World, cmds: Record<number, Command>, dt: number): SimEvent[] {
   const ev: SimEvent[] = [];
   const P = w.planet;
@@ -94,8 +90,11 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     if (c.ets !== undefined) shiftEts(s, c.ets);
     if (c.dodge !== undefined && (s.dcd ?? 0) <= 0 && s.ab >= DODGE.cost) {
       const a = dodgeAngle(s, c.dodge, k.cruise);
-      s.vx += Math.cos(a) * DODGE.speed;
-      s.vy += Math.sin(a) * DODGE.speed;
+      const ca = Math.cos(a), sa = Math.sin(a), along = s.vx * ca + s.vy * sa;
+      // a pilot already sliding the other way is stopped first, so the throw is never spent just cancelling the slide
+      const kick = DODGE.speed + (s.ai ? 0 : Math.max(0, -along));
+      s.vx += ca * kick;
+      s.vy += sa * kick;
       s.dcd = DODGE.cooldown;
       s.ab -= DODGE.cost;
       ev.push({ t: 'dodge', x: s.x, y: s.y, id: s.id, a });
@@ -129,9 +128,8 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
       const ox = port ? port[0] : 10 * sc, oy = (s.gi++ % 2 ? 1 : -1) * (port ? port[1] : 5 * sc);
       const x = s.x + fx * ox - fy * oy, y = s.y + fy * ox + fx * oy;
       const gt = targetOf(w, s.tgt), aimed = gt && gt.team !== s.team && gt.sub ? gt.id : -1;
-      const ba = port ? portAngle(s, gt, ox, oy, G.speed * G.life) : s.a;
       for (let i = 0; i < G.n; i++) {
-        const a = ba + (G.n > 1 ? (i / (G.n - 1) - 0.5) * G.spread * 2 + (rnd(w) - 0.5) * G.spread * 0.3 : 0);
+        const a = s.a + (G.n > 1 ? (i / (G.n - 1) - 0.5) * G.spread * 2 + (rnd(w) - 0.5) * G.spread * 0.3 : 0);
         w.shots.push({ k: 'b', x, y, vx: s.vx + Math.cos(a) * G.speed, vy: s.vy + Math.sin(a) * G.speed, team: s.team, o: s.id, dmg: G.dmg, life: G.life, tg: aimed, ...(s.gun && s.gun !== 'pulse' ? { wp: s.gun } : {}), ...(s.lag ? { lag: s.lag } : {}) });
       }
       s.wep -= G.cost;

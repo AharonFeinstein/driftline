@@ -4,11 +4,12 @@ import { missionDef } from '../game/campaign';
 import { CONTROL } from '../game/chatter';
 import { isCapital, isHauler, targetOf, type Target } from '../sim/targets';
 import { cl, dist, lead, TAU } from '../sim/math';
+import { type Box, clearSpot, inside, overlaps } from './edge';
 import { BEAM, DODGE, SHIPS } from '../sim/tuning';
 import { maxHull } from '../sim/world';
 import { bayPos } from '../sim/capital';
 import type { Ship } from '../sim/types';
-import { bar, C, panel, txt, wrapText } from './draw';
+import { bar, C, HUD_FONT, panel, txt, wrapText } from './draw';
 import { deviceOf, prompt, type Device } from '../ui/prompts';
 import { toScreen, type View } from './view';
 import { gunSpec, lockTime } from '../sim/step';
@@ -19,6 +20,11 @@ const COMMS_SECONDS = 14;
 const NEW_TARGET_GROW = 2.6, NEW_TARGET_S = 0.45;
 let lastTgt: number | undefined, tgtSince = 0;
 const TOUCH_PAD_H = 150;
+/** The cards on screen this frame (CSS px), so markers keep clear of them. */
+let cards: Box[] = [], cardScale = 1;
+const cover = (x: number, y: number, w: number, h: number): void => { cards.push({ x: x * cardScale, y: y * cardScale, w: w * cardScale, h: h * cardScale }); };
+/** a HUD card: a panel that markers keep clear of */
+function card(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void { panel(ctx, x, y, w, h); cover(x, y, w, h); }
 
 /** The bracket turns this colour and weight when bolts fired now would hit the target. */
 const ON_TARGET = { col: '#f4fbff', width: 3 };
@@ -41,6 +47,15 @@ function bracket(ctx: CanvasRenderingContext2D, x: number, y: number, r: number,
     ctx.lineTo(x + sx * (r - c), y + sy * r);
   }
   ctx.stroke();
+}
+
+/** An arrowhead pointing along `a`: long, with a notched tail, so its direction reads at a glance. */
+function arrow(ctx: CanvasRenderingContext2D, x: number, y: number, a: number, col: string, k: number): void {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(a); ctx.scale(k, k);
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-11, -8); ctx.lineTo(-6, 0); ctx.lineTo(-11, 8); ctx.fill();
+  ctx.restore();
 }
 
 /** Bracket radius around a target, in world units. */
@@ -77,34 +92,43 @@ function drawNav(v: View, g: Game, p: Ship): void {
   if (!n) return;
   const ctx = v.ctx, [sx, sy] = toScreen(v, n.x, n.y), m = 46, d = Math.hypot(n.x - p.x, n.y - p.y);
   const dist = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
-  if (sx > m && sx < v.W - m && sy > m && sy < v.H - m) {
-    const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 260);
+  const onScreen = sx > m && sx < v.W - m && sy > m && sy < v.H - m, label = `${n.label} · ${dist}`;
+  if (onScreen) {
+    const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 260), R = n.r * v.cam.z;
     ctx.strokeStyle = `rgba(110,170,255,${0.45 + 0.4 * pulse})`;
     ctx.lineWidth = 3;
     ctx.setLineDash([10, 8]);
-    ctx.beginPath(); ctx.arc(sx, sy, n.r * v.cam.z, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
-    txt(ctx, `${n.label} · ${dist}`, sx, sy - n.r * v.cam.z - 10, C.control, 13, 'center');
-    return;
+    if (!cards.some((c) => inside(sx, sy, c))) {
+      // the label goes above the ring, or below it if a card is there
+      const up = !cards.some((c) => overlaps({ x: sx - 70, y: sy - R - 24, w: 140, h: 18 }, c));
+      txt(ctx, label, sx, up ? sy - R - 10 : sy + R + 20, C.control, 13, 'center');
+      return;
+    }
   }
-  const cx = v.W / 2, cy = v.H / 2, a = Math.atan2(sy - cy, sx - cx);
-  const r = Math.min((v.W / 2 - m) / Math.abs(Math.cos(a) || 1e-6), (v.H / 2 - m) / Math.abs(Math.sin(a) || 1e-6));
-  const ax = cx + Math.cos(a) * r, ay = cy + Math.sin(a) * r;
-  ctx.save(); ctx.translate(ax, ay); ctx.rotate(a);
-  ctx.fillStyle = C.control;
-  ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.fill();
-  ctx.restore();
-  txt(ctx, `${n.label} · ${dist}`, ax - Math.cos(a) * 34, ay - Math.sin(a) * 24 + 4, C.control, 12, 'center');
+  // off screen, or behind a card: an arrow toward it
+  const cx = v.W / 2, cy = v.H / 2, a = Math.atan2(sy - cy, sx - cx), c = Math.cos(a), k = Math.sin(a);
+  const rim = Math.min((v.W / 2 - m) / Math.abs(c || 1e-6), (v.H / 2 - m) / Math.abs(k || 1e-6));
+  ctx.font = `600 12px ${HUD_FONT}`;
+  const lw = ctx.measureText(label).width / 2 + 2;
+  // the label sits behind the arrow, clear of it
+  const labelAt = (x: number, y: number): [number, number] => [x - c * (lw + 20), y - k * 24];
+  const [ax, ay] = clearSpot(cx, cy, a, onScreen ? Math.min(rim, Math.hypot(sx - cx, sy - cy)) : rim, cards, (x, y) => {
+    const [lx, ly] = labelAt(x, y), x0 = Math.min(x - 16, lx - lw), y0 = Math.min(y - 16, ly - 9);
+    return { x: x0, y: y0, w: Math.max(x + 16, lx + lw) - x0, h: Math.max(y + 16, ly + 8) - y0 };
+  });
+  arrow(ctx, ax, ay, a, C.control, 1.15);
+  const [lx, ly] = labelAt(ax, ay);
+  txt(ctx, label, lx, ly + 4, C.control, 12, 'center');
 }
 
 /** "Wave 3", or "Launch" during the calm opening (skirmish and co-op; the countdown is by the ship). */
 const waveLabel = (g: Game): string => g.wave ? `Wave ${g.wave}` : 'Launch';
 
+/** Markers in space round the fight (under the HUD): the gun reticle, the target's bracket, lead and lock. */
 export function drawMarkers(v: View, g: Game, p: Ship): void {
-  drawNav(v, g, p);
   const { ctx, W, H } = v, z = v.cam.z, w = g.world;
-  const bp = v.touch ? TOUCH_PAD_H : 0;
-  const [px, py] = toScreen(v, p.x, p.y);
   // gun reticle ahead of the nose
   const [rx, ry] = toScreen(v, p.x + Math.cos(p.a) * 260, p.y + Math.sin(p.a) * 260);
   ctx.strokeStyle = 'rgba(216,230,240,.45)';
@@ -140,21 +164,23 @@ export function drawMarkers(v: View, g: Game, p: Ship): void {
       ctx.beginPath(); ctx.arc(tx, ty, r + 8, -Math.PI / 2, -Math.PI / 2 + (TAU * p.lock) / lockTime(p)); ctx.stroke();
       if (p.lock >= lockTime(p)) txt(ctx, 'Locked', tx, ty + r + 24, C.mg, 13, 'center');
     }
-  } else {
-    // edge arrow toward an off-screen target
-    const a = Math.atan2(ty - py, tx - px), m = 40;
-    const kx = Math.cos(a) > 0 ? (W - m - px) / Math.cos(a) : (m - px) / Math.cos(a);
-    const ky = Math.sin(a) > 0 ? (H - bp - m - py) / Math.sin(a) : (m + 60 - py) / Math.sin(a);
-    const k = Math.min(Math.abs(kx), Math.abs(ky));
-    const qx = cl(px + Math.cos(a) * k, m, W - m), qy = cl(py + Math.sin(a) * k, m, H - bp - m);
-    ctx.save();
-    ctx.translate(qx, qy);
-    ctx.rotate(a);
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-6, -8); ctx.lineTo(-6, 8); ctx.fill();
-    ctx.restore();
-    txt(ctx, `${Math.round(dist(p, t))} m`, qx, qy + 24, col, 13, 'center');
   }
+}
+
+/** Arrow at the screen edge toward an off-screen target. */
+function drawTargetArrow(v: View, g: Game, p: Ship): void {
+  const { ctx, W, H } = v, t = targetOf(g.world, p.tgt);
+  if (!t) return;
+  const [tx, ty] = toScreen(v, t.x, t.y), r = markerR(t) * v.cam.z + 4;
+  if (tx > -r && tx < W + r && ty > -r && ty < H + r) return;
+  const [px, py] = toScreen(v, p.x, p.y), col = t.team ? C.ho : C.fr, bp = v.touch ? TOUCH_PAD_H : 0;
+  const a = Math.atan2(ty - py, tx - px), m = 40;
+  const kx = Math.cos(a) > 0 ? (W - m - px) / Math.cos(a) : (m - px) / Math.cos(a);
+  const ky = Math.sin(a) > 0 ? (H - bp - m - py) / Math.sin(a) : (m + 60 - py) / Math.sin(a);
+  const [x, y] = clearSpot(px, py, a, Math.min(Math.abs(kx), Math.abs(ky)), cards, (x, y) => ({ x: x - 26, y: y - 12, w: 52, h: 40 }));
+  const qx = cl(x, m, W - m), qy = cl(y, m, H - bp - m);
+  arrow(ctx, qx, qy, a, col, 1);
+  txt(ctx, `${Math.round(dist(p, t))} m`, qx, qy + 24, col, 13, 'center');
 }
 
 /** Is the player in the path of a hostile beam that is charging or firing? */
@@ -175,14 +201,20 @@ export function beamThreat(g: Game, p: Ship): 0 | 1 | 2 {
 
 export function drawHUD(v: View, g: Game, p: Ship, inputMode: string): void {
   const dev = deviceOf(inputMode, v.touch);
+  cards = [];
+  cardScale = 1;
   drawAlert(v, g);
-  if (v.touch) { drawCompact(v, g, p, dev); return; }
+  if (v.touch) { drawCompact(v, g, p, dev); drawTargetArrow(v, g, p); drawNav(v, g, p); return; }
   // short landscape phones: draw the HUD smaller so it doesn't cover the fight
   const sc = v.H < 520 ? 0.72 : 1;
+  cardScale = sc;
   v.ctx.save();
   v.ctx.scale(sc, sc);
   drawPanels(v, g, p, inputMode, v.W / sc, v.H / sc, dev);
   v.ctx.restore();
+  // last, on top of the cards (and clear of them): where to go must never be hidden
+  drawTargetArrow(v, g, p);
+  drawNav(v, g, p);
 }
 
 function drawPanels(v: View, g: Game, p: Ship, inputMode: string, W: number, H: number, dev: Device): void {
@@ -195,7 +227,7 @@ function drawPanels(v: View, g: Game, p: Ship, inputMode: string, W: number, H: 
   if (msgs.length) {
     const lines = msgs.map((m) => ({ m, l: wrapText(ctx, prompt(m.text, dev), cw - 24, 14) }));
     const h = lines.reduce((a, o) => a + 20 + o.l.length * 19, 0) + 10;
-    panel(ctx, 16, 16, cw, h);
+    card(ctx, 16, 16, cw, h);
     let cy = 30;
     for (const { m, l } of lines) {
       const col = m.who === CONTROL ? C.control : m.who === 'Warning' ? C.mg : m.who === 'System' ? C.ink2 : C.fr;
@@ -213,7 +245,7 @@ function drawPanels(v: View, g: Game, p: Ship, inputMode: string, W: number, H: 
   if (def && m && !narrow) {
     const lines = def.objectives.map((o) => ({ o, l: wrapText(ctx, o.text, tw - 40, 13) }));
     const h = 40 + lines.reduce((a, x) => a + x.l.length * 17 + 4, 0);
-    panel(ctx, tx, ty, tw, h);
+    card(ctx, tx, ty, tw, h);
     txt(ctx, def.title, tx + 14, ty + 24, C.ink, 15);
     txt(ctx, `${g.score}`, tx + tw - 14, ty + 24, C.ink, 15, 'right');
     let oy = ty + 46;
@@ -225,7 +257,7 @@ function drawPanels(v: View, g: Game, p: Ship, inputMode: string, W: number, H: 
     }
     ty += h + 8;
   } else {
-    panel(ctx, tx, ty, tw, 40);
+    card(ctx, tx, ty, tw, 40);
     txt(ctx, def ? def.title : waveLabel(g), tx + 14, ty + 26, C.ink, 15);
     txt(ctx, `${g.score}`, tx + tw - 14, ty + 26, C.ink, 15, 'right');
     ty += 48;
@@ -236,7 +268,7 @@ function drawPanels(v: View, g: Game, p: Ship, inputMode: string, W: number, H: 
   // status, bottom left
   const k = SHIPS[p.kind], bw = narrow ? 64 : 110, sx = 16, sh = 168, sy = H - bp - sh - 16;
   const ex = sx + Math.max(58 + bw + 44, 180), sw = ex - sx + 98;
-  panel(ctx, sx, sy, sw, sh);
+  card(ctx, sx, sy, sw, sh);
   bar(ctx, sx + 12, sy + 26, bw, p.hull / k.hull, p.hull < 40 ? C.ho : C.fr, 'Hull', Math.ceil(p.hull));
   bar(ctx, sx + 12, sy + 46, bw, k.shield ? p.shield / k.shield : 0, C.shield, 'Shield', Math.ceil(p.shield));
   bar(ctx, sx + 12, sy + 66, bw, p.wep / 100, C.wep, 'Guns', Math.round(p.wep));
@@ -258,6 +290,7 @@ function drawPanels(v: View, g: Game, p: Ship, inputMode: string, W: number, H: 
   // radar, bottom right
   const R = narrow ? 52 : 78;
   drawRadar(ctx, g, p, W - 16 - R, H - bp - 16 - R, R);
+  cover(W - 16 - 2 * R, H - bp - 16 - 2 * R, 2 * R, 2 * R);
 
   // warnings
   if (w.shots.some((m) => m.k === 'm' && m.tg === g.pid) && Math.floor(performance.now() / 250) % 2)
@@ -334,6 +367,7 @@ function drawCompact(v: View, g: Game, p: Ship, dev: Device): void {
     ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(4,8,16,.42)';
     ctx.beginPath(); ctx.roundRect(8, 8, cw, h, 8); ctx.fill();
+    cover(8, 8, cw, h);
     ctx.shadowBlur = 4;
     const col = m.who === CONTROL ? C.control : m.who === 'Warning' ? C.mg : m.who === 'System' ? C.ink2 : C.fr;
     txt(ctx, m.who, 16, 22, col, 10);
@@ -365,9 +399,11 @@ function drawCompact(v: View, g: Game, p: Ship, dev: Device): void {
   const head = obj ? obj.text : def ? def.title : waveLabel(g);
   let y = ry + R + 16;
   for (const s of wrapText(ctx, head, 170, 11).slice(0, 2)) { txt(ctx, s, W - 12, y, C.ink2, 11, 'right', 500); y += 14; }
+  cover(W - 182, 0, 182, y - 6); // radar and objective
   const t = targetOf(w, p.tgt);
   if (t) {
     const s = t.ship, col = t.team ? C.ho : C.fr, tw = 130, tx = W - 12 - tw, ty = y + 6;
+    cover(tx, y - 6, tw + 12, 34);
     txt(ctx, t.sub ? `${t.sub.name} · ${s.name}` : s.name, W - 12, ty, col, 11, 'right');
     txt(ctx, `${Math.round(dist(p, t))} m`, tx, ty + 14, C.ink2, 10);
     const f = t.sub ? t.sub.hp / t.sub.max : s.hull / maxHull(s);
@@ -446,7 +482,7 @@ function drawTargetPanel(ctx: CanvasRenderingContext2D, p: Ship, t: Target, tx: 
   const s = t.ship, k = SHIPS[s.kind], col = t.team ? C.ho : C.fr;
   const parts = !t.sub && s.subs ? s.subs : [];
   const h = t.sub ? 84 : parts.length ? 110 + Math.ceil(parts.length / 2) * 17 : 104;
-  panel(ctx, tx, ty, tw, h);
+  card(ctx, tx, ty, tw, h);
   txt(ctx, t.sub ? t.sub.name : s.name, tx + 14, ty + 24, col, 15);
   txt(ctx, t.sub ? `on ${s.name}` : s.ace ? `Ace · ${k.cls}` : k.cls, tx + 14, ty + 42, s.ace && !t.sub ? '#ffcf5a' : C.ink2, 13, 'left', 500);
   txt(ctx, `${Math.round(dist(p, t))} m`, tx + tw - 14, ty + 24, C.ink, 13, 'right');

@@ -41,10 +41,13 @@ export interface Cine {
   ref?: { shot: number; x: number; y: number };
 }
 
-/** Scene lengths (s): the narration plus room for the picture to land. The recorded lines run 7.9, 8.3, 14.2, 7.7, 11.6, 9.1. */
-export const SCENE_SECS = [12, 11.5, 21.2, 12, 14, 16.2];
-/** Scene 2 is three shots: the gates going dark, raiders on a hauler, the Cinderfall arriving ("it has come for Thessaly"). */
+/** Scene lengths (s): the narration plus room for the picture to land. The recorded lines run 8.7, 8.2, 15.2, 16.2, 12.3, 10. */
+export const SCENE_SECS = [12, 11.5, 21.2, 19, 14, 16.2];
+/** Scene 2 is three shots: the gates going dark, raiders on a hauler, the Cinderfall arriving ("the whole border is burning"). */
 const CUTS = [10, 13.1];
+/** Scene 3 is two: the new battle carriers, then the Halcyon ("Instead, you got the Halcyon"). */
+const POSTED = 7.2;
+const cutsOf = (scene: number): number[] => (scene === 2 ? CUTS : scene === 3 ? [POSTED] : []);
 /** Scene 5: the thing in the ring pulses every `every` s from `from`; its wave runs out at `speed` m/s. Title at `title`. */
 const PULSE = { from: 1.3, every: 2.6, speed: 720, title: 10.3 };
 const FADE = { in: 0.7, out: 0.6, cut: 0.22 };
@@ -54,7 +57,7 @@ const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
 /** 0 before `from`, 1 after `to`, eased between. */
 const ramp = (t: number, from: number, to: number) => ease((t - from) / (to - from));
 const find = (c: Cine, n: string) => c.w.ships.find((s) => s.name === n && !s.dead);
-const shotOf = (c: Cine) => (c.scene === 2 ? CUTS.filter((x) => c.t >= x).length : 0);
+const shotOf = (c: Cine) => cutsOf(c.scene).filter((x) => c.t >= x).length;
 
 /** A point fixed to a ship: `f` ahead, `r` to its right. */
 const on = (s: { x: number; y: number; a: number }, f: number, r: number): [number, number] =>
@@ -86,7 +89,7 @@ function ringAt(th: number, d: number): [number, number] {
   return [x * c - y * n, x * n + y * c];
 }
 const MINE = ringAt(0.62, 2250), SEAM: [number, number] = [MINE[0] + 330, MINE[1] + 30];
-const DARK_Y = -40000, RAID_Y = 40000;
+const DARK_Y = -40000, RAID_Y = 40000, FRONT_Y = -40000;
 const KESTREL = (t: number): [number, number] => [300 * t, 95 * Math.sin(t * 0.55)];
 const kestrelA = (t: number) => Math.atan2(95 * 0.55 * Math.cos(t * 0.55), 300);
 
@@ -108,7 +111,7 @@ export function makeScene(i: number): Cine {
       c.cues.push(boom(0, y, 'open', 'freighter', 122));
     } }));
   } else if (i === 1) {
-    // a hauler cutting driftstone, then out to the whole seam: Thessaly's rings
+    // a hauler cutting driftstone, then out to the whole field: Thessaly's rings
     w.planet.x = 0; w.planet.y = 0; w.planet.r = 1500;
     const r = scatter(7), rocks: Rock[] = [];
     const miners: [number, number, number][] = [[MINE[0], MINE[1], 0.09], [...ringAt(0.05, 2450), 1.2], [...ringAt(1.15, 2350), 2.6], [...ringAt(1.7, 2050), 2.9]];
@@ -134,7 +137,7 @@ export function makeScene(i: number): Cine {
         put(c, 'raider', 1, `Raider ${k}`, (t) => { const d = 520 * (t - T0 - wait * 0.4); return { x: x + Math.cos(a) * d, y: RAID_Y + y + Math.sin(a) * d, a, ab: true, tf: 1 }; },
           { tgt: h.id, fire: (t) => t > T0 + 0.35 + wait && t < T0 + 2.6 }));
     } });
-    // 3: the Cinderfall comes through ("and it has come for Thessaly")
+    // 3: the Cinderfall comes through ("and the whole border is burning")
     gate(0, 0, 640, (t) => ramp(t, CUTS[1] - 0.3, CUTS[1] + 0.8), { hot: true, current: 420 });
     c.queue.push({ at: CUTS[1], make: (c) => {
       const T0 = CUTS[1], half = SHIPS.destroyer.len! / 2;
@@ -150,21 +153,26 @@ export function makeScene(i: number): Cine {
       c.cues.push(boom(0, 0, 'in', 'destroyer', SHIPS.destroyer.r));
     } });
   } else if (i === 3) {
-    // the Halcyon: along her runway as fighters launch, then out to the whole ship and the convoy she covers
-    const a = -0.16, car = { x: 0, y: 0, a };
-    const where = (t: number) => ({ x: Math.cos(a) * 60 * t, y: Math.sin(a) * 60 * t, a });
-    put(c, 'carrier', 0, 'Halcyon', (t) => ({ ...where(t), tf: 0.6 }));
-    Object.assign(car, where(0));
-    for (let k = 0; k < 3; k++) put(c, 'freighter', 0, `Hauler ${k}`, (t) => { const [x, y] = on(where(t), 1750 + k * 400, -520 + k * 90); return { x, y, a }; });
-    for (let k = 0; k < 6; k++) {
-      const at = 0.5 + k * 1.35, side = k % 2 ? 1 : -1;
-      c.queue.push({ at, make: (c) => { put(c, 'wing', 0, `Wing ${k}`, (t) => {
-        // a hard run down the deck, then off the bow and peeling out to one side
-        const u = Math.max(0, t - at), run = u < 2.3 ? 95 * u * u : 95 * 2.3 * 2.3 + 437 * (u - 2.3), f = -520 + run, out = Math.max(0, f - 760);
-        const [x, y] = on(where(t), f, side * (0.5 * out * out) / (out + 1100)), h = on(where(t), f + 5, side * (0.5 * (out + 5) ** 2) / (out + 1105));
-        return { x, y, a: out > 0 ? Math.atan2(h[1] - y, h[0] - x) : a, tf: 1, ab: u < 3.2 };
-      }); } });
-    }
+    // 1: the posting every pilot wants: the Republic's new battle carriers on the front line, fighters sweeping past
+    [[250, -60], [-780, -640], [-780, 560]].forEach(([x, y], k) => put(c, 'bastion', 0, `Front ${k}`, (t) => ({ x: x + 85 * t, y: FRONT_Y + y, a: 0, tf: 0.7 })));
+    [[0.4, -330], [2.6, 250]].forEach(([at, y]) => [[0, 0], [-120, -80], [-120, 80]].forEach(([dx, dy], k) =>
+      put(c, 'wing', 0, `Flight ${y} ${k}`, (t) => ({ x: -1750 + dx + 620 * (t - at), y: FRONT_Y + y + dy, tf: 1, ab: true }))));
+    // 2: the one you got: the Halcyon, her deck all but empty, then out to the haulers she minds
+    c.queue.push({ at: POSTED - 0.1, make: (c) => {
+      const T0 = POSTED, a = -0.16;
+      const where = (t: number) => ({ x: Math.cos(a) * 60 * (t - T0), y: Math.sin(a) * 60 * (t - T0), a });
+      put(c, 'carrier', 0, 'Halcyon', (t) => ({ ...where(t), tf: 0.6 }));
+      for (let k = 0; k < 3; k++) put(c, 'freighter', 0, `Hauler ${k}`, (t) => { const [x, y] = on(where(t), 1750 + k * 400, -520 + k * 90); return { x, y, a }; });
+      for (let k = 0; k < 2; k++) {
+        const at = T0 + 1.2 + k * 2.4, side = k % 2 ? 1 : -1;
+        c.queue.push({ at, make: (c) => { put(c, 'wing', 0, `Wing ${k}`, (t) => {
+          // a hard run down the deck, then off the bow and peeling out to one side
+          const u = Math.max(0, t - at), run = u < 2.3 ? 95 * u * u : 95 * 2.3 * 2.3 + 437 * (u - 2.3), f = -520 + run, out = Math.max(0, f - 760);
+          const [x, y] = on(where(t), f, side * (0.5 * out * out) / (out + 1100)), h = on(where(t), f + 5, side * (0.5 * (out + 5) ** 2) / (out + 1105));
+          return { x, y, a: out > 0 ? Math.atan2(h[1] - y, h[0] - x) : a, tf: 1, ab: u < 3.2 };
+        }); } });
+      }
+    } });
   } else if (i === 4) {
     // you; then Lark and Vane slide in on your wing as they're named; then Venn's training drones
     const k0 = put(c, 'fighter', 0, 'Kestrel', (t) => { const [x, y] = KESTREL(t); return { x, y, tf: 1, ab: t > 7.7 && t < 11.6 }; });
@@ -241,7 +249,8 @@ function sceneCamera(c: Cine): { x: number; y: number; z: number } {
       return { x: lerp(300, 960, u), y: lerp(20, 110, u), z: lerp(0.74, 0.47, u) };
     }
     case 3: {
-      const s = find(c, 'Halcyon')!, u = ramp(t, 1.4, 8.4), [x, y] = on(s, lerp(-210, 830, u), lerp(10, -110, u));
+      if (t < POSTED) return { x: -60 + 60 * t, y: FRONT_Y - 20, z: 0.5 - 0.013 * t };
+      const s = find(c, 'Halcyon')!, u = ramp(t, POSTED + 1.6, POSTED + 9), [x, y] = on(s, lerp(-210, 830, u), lerp(10, -110, u));
       return { x, y, z: 1.55 * (0.37 / 1.55) ** u };
     }
     case 4: {
@@ -259,7 +268,7 @@ function backOf(c: Cine): Back {
     case 0: return { sky: 'drift' };
     case 1: return { sky: 'ice' };
     case 2: return shotOf(c) === 2 ? { sky: 'ember', planet: { x: 0.8, y: 0.9, r: 0.62 } } : { sky: 'ember' };
-    case 3: return { sky: 'drift', planet: { x: 0.86, y: 0.12, r: 0.42 } };
+    case 3: return shotOf(c) === 0 ? { sky: 'ember' } : { sky: 'drift', planet: { x: 0.86, y: 0.12, r: 0.42 } };
     case 4: return { sky: 'ice', planet: { x: 0.45, y: 1.32, r: 0.95 } };
     default: return { sky: 'deep', planet: { x: 0.06, y: 1.05, r: 0.55 } };
   }
@@ -320,7 +329,7 @@ export function renderCine(v: View, c: Cine, fx: Fx, now: number, dt: number): v
   if (c.scene === 5) drawTitle(v, t);
   // fades: in, out, and a quick dip at each cut inside the scene
   let dark = Math.max(1 - t / FADE.in, (t - (c.dur - FADE.out)) / FADE.out);
-  if (c.scene === 2) for (const at of CUTS) dark = Math.max(dark, 1 - Math.abs(t - at) / FADE.cut);
+  for (const at of cutsOf(c.scene)) dark = Math.max(dark, 1 - Math.abs(t - at) / FADE.cut);
   if (dark > 0) { ctx.fillStyle = `rgba(2,3,7,${Math.min(1, dark)})`; ctx.fillRect(0, 0, W, H); }
   showLabels(true);
 }

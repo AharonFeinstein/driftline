@@ -44,6 +44,27 @@ describe('training missions', () => {
     expect(g.world.t).toBeLessThan(150);
   });
 
+  it('Flight school steps outlast what the coach says about them, even flat out', () => {
+    const g = newGame('mission', 3, 'tut-flight'), m = g.mission!;
+    let leg = 0, burnt = 0;
+    for (let t = 0; t < 200 && !g.over && m.log.at(-1)?.name !== 'Land'; t += STEP) {
+      const p = player(g)!, c: Command = {}, stage = m.log.at(-1)?.name;
+      if (m.nav) {
+        const dx = m.nav.x - p.x, dy = m.nav.y - p.y, d = Math.hypot(dx, dy);
+        c.turn = turnToward(p, Math.atan2(dy, dx));
+        c.thrust = stage === 'Brake' && d < 500 ? (d > 150 && Math.hypot(p.vx, p.vy) < 60 ? 0.5 : 0) : 1;
+        if (stage === 'Boost') { const go = Math.hypot(p.vx, p.vy) * STEP; c.ab = true; leg += go; if (p.abOn) burnt += go; }
+      }
+      if (stage === 'Dodge' && (p.dcd ?? 0) <= 0) c.dodge = p.a + Math.PI / 2;
+      tickGame(g, c, STEP);
+    }
+    const took = Object.fromEntries(m.log.slice(0, -1).map((x, i) => [x.name, m.log[i + 1].t - x.t]));
+    console.log('FLAT OUT ' + JSON.stringify(took), 'boost burnt', (burnt / leg).toFixed(2));
+    // seconds of speech in each step's line (the longest recording of the three devices)
+    for (const [stage, talk] of [['Move', 5.8], ['Turn', 5.2], ['Boost', 3.9], ['Brake', 9.2]] as const) expect(took[stage], stage).toBeGreaterThan(talk);
+    expect(burnt / leg).toBeGreaterThan(0.5); // "burn most of the way"
+  });
+
   it('Live fire steps from drones to the heavy drone to the dogfight', () => {
     const g = newGame('mission', 4, 'tut-guns');
     const m = g.mission!;

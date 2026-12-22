@@ -226,7 +226,7 @@ export interface Command {
   /** power: 0 shields, 1 weapons, 2 engines, 3 balance */
   ets?: 0 | 1 | 2 | 3;
   order?: WingOrder;
-  /** dodge: world-space direction (radians) of a quick velocity burst */
+  /** dodge: world-space direction (radians) you're steering; a pilot is thrown left or right of the nose (dodgeAngle) */
   dodge?: number;
   /** network pilots: how far behind (s) they see other ships, for lag-compensated hits (capped: LAG_COMP) */
   lag?: number;

@@ -1,7 +1,7 @@
 // Flight model. Pure: changes only the ship passed in, so the HUD can run it ahead
 // on a copy to draw the predicted path.
 import { cl, wrapA } from './math';
-import { AGILE, FLIGHT, SHIPS } from './tuning';
+import { AGILE, DODGE, FLIGHT, SHIPS } from './tuning';
 import type { Command, Planet, Ship } from './types';
 
 /**
@@ -76,7 +76,9 @@ export function fly(s: Ship, c: Command, P: Planet, dt: number): void {
   s.vx += (fx * af - fy * al + gx) * dt;
   s.vy += (fy * af + fx * al + gy) * dt;
   if (!s.assist) {
-    const lim = k.cruise * FLIGHT.structural * (ab ? AB.speed : 1), sp = Math.hypot(s.vx, s.vy);
+    // a dodge may go over the limit for a moment, or at speed it would be clipped away
+    const since = DODGE.cooldown - (s.dcd ?? 0), over = since < DODGE.over ? DODGE.speed * (1 - Math.max(0, since) / DODGE.over) : 0;
+    const lim = k.cruise * FLIGHT.structural * (ab ? AB.speed : 1) + over, sp = Math.hypot(s.vx, s.vy);
     if (sp > lim) { s.vx *= lim / sp; s.vy *= lim / sp; }
   }
   s.x += s.vx * dt;
@@ -110,6 +112,7 @@ export function predictPath(s: Ship, c: Command, P: Planet, seconds: number, dt 
   const pts: { x: number; y: number }[] = [];
   for (let t = 0; t < seconds; t += dt) {
     fly(g, c, P, dt);
+    g.dcd = (g.dcd ?? 0) - dt;
     pts.push({ x: g.x, y: g.y });
   }
   return pts;

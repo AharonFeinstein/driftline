@@ -1,4 +1,5 @@
 // The world: space, planet, shots, ships with visible thrusters, and the predicted path.
+import { drawRolled, drawTipTrails, rollOf } from './roll';
 import { TAU } from '../sim/math';
 import { rockVel } from '../sim/capital';
 import { BAY, BEAM, JUMP, ROCK, SHIPS } from '../sim/tuning';
@@ -322,10 +323,13 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
   const [x, y] = toScreen(v, s.x, s.y);
   if (x < -90 || y < -90 || x > v.W + 90 || y > v.H + 90) return;
   const sc = k.r / 15;
+  // dodging: a barrel roll (roll.ts), with the wingtips' trails under it
+  const roll = rollOf(s.id), size = z * SHIP_ART_SCALE * (roll?.size ?? 1), flat = roll ? Math.cos(roll.a) : 1;
+  drawTipTrails(v, s.id, s.x, s.y, s.a, k.r * SHIP_ART_SCALE * 0.85, k.r * 0.4);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(s.a);
-  ctx.scale(z * SHIP_ART_SCALE, z * SHIP_ART_SCALE);
+  ctx.scale(size, size);
   // over a carrier deck: a shadow on the runway, closer under the ship once it has landed
   if (s.deck !== undefined) {
     const off = (s.inBay ? 2.5 : 7) / SHIP_ART_SCALE, c = Math.cos(-s.a), n = Math.sin(-s.a);
@@ -349,12 +353,13 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
     ctx.beginPath(); ctx.moveTo(bx, -4 * sc); ctx.lineTo(bx - L, 0); ctx.lineTo(bx, 4 * sc); ctx.fill();
   }
   // retro jets at the nose, lateral jets at the sides
-  if (s.tf < -0.05) for (const side of [-1, 1]) drawGlow(ctx, '#bfe8ff', k.r * 0.75, side * k.r * 0.4, 5 * sc * (0.5 - s.tf), 0.8);
-  if (Math.abs(s.ts) > 0.05) drawGlow(ctx, '#bfe8ff', 0, (s.ts > 0 ? -1 : 1) * k.r * 0.6, 5 * sc * (0.5 + Math.abs(s.ts)), 0.8);
+  if (s.tf < -0.05) for (const side of [-1, 1]) drawGlow(ctx, '#bfe8ff', k.r * 0.75, side * k.r * 0.4 * flat, 5 * sc * (0.5 - s.tf), 0.8);
+  if (Math.abs(s.ts) > 0.05) drawGlow(ctx, '#bfe8ff', 0, (s.ts > 0 ? -1 : 1) * k.r * 0.6 * flat, 5 * sc * (0.5 + Math.abs(s.ts)), 0.8);
   ctx.globalCompositeOperation = 'source-over';
   // hull: the cached detailed sprite (see shipArt.ts): player, wingman or enemy livery
   const sp = shipSprite(s.kind, isPlayer ? 'player' : s.team ? 'enemy' : 'wing', s.id);
-  ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
+  if (roll) drawRolled(ctx, sp.img, sp.ex, sp.ey, roll.a, roll.dir);
+  else ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
   // damaged fighters trail sparks from a hull breach
   if (s.hull < k.hull * 0.35 && Math.random() < 0.5) drawGlow(ctx, '#ff9a50', -k.r * 0.2, (Math.random() - 0.5) * k.r, 3 * sc, 0.8);
   ctx.restore();

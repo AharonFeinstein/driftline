@@ -20,11 +20,13 @@ const wing = (x: number, y: number, a: number): SpawnSpec[] => [
 // the bow stays where it was when the carrier grew; the touchdown spot is BAY.ox behind the centre (carrier faces +x)
 const CARRIER: [number, number] = [-3723 - SHIPS.carrier.len! / 2, 2600];
 const BAY_AT: [number, number] = [CARRIER[0] + BAY_SPEC.ox, CARRIER[1]];
-// marker legs about doubled (owner: "distances not far enough"): ~1.4 km, ~1.9 km, ~5 km (boost), ~4 km back, then ~2.6 km to the runway
-const A: [number, number] = [-1950, 2600];
-const B: [number, number] = [-3600, 1150];
-const C: [number, number] = [1100, 200];
-const D: [number, number] = [-3000, 1300];
+// marker legs: each step must outlast the coach's line about it at full speed (~550 m/s). Owner, twice: "distances not far
+// enough", "too close, too quick". ~4 km, ~5 km back, ~7 km (boost, past Thessaly; the fuel burns
+// for most of it, as the coach says), ~6.7 km back, then ~4 km to the runway
+const A: [number, number] = [650, 2600];
+const B: [number, number] = [-3700, 200];
+const C: [number, number] = [3100, -1700];
+const D: [number, number] = [-3600, -900];
 
 export const FLIGHT_SCHOOL: MissionDef = {
   id: 'tut-flight',

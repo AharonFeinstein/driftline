@@ -6,12 +6,12 @@ interface Mood { pad: number[]; bass: number; bright: number; pulse?: { rate: nu
 const MOODS: Mood[] = [
   // the driftlines: open and wide
   { pad: [50, 57, 62, 66, 69], bass: 38, bright: 900, bells: [[1.2, 78], [3.4, 81], [5.6, 76], [8.6, 74]] },
-  // Thessaly: brighter, a step up
+  // the Republic: brighter, a step up
   { pad: [55, 62, 66, 71, 74], bass: 43, bright: 1300, bells: [[2.2, 83], [4.4, 78], [6.4, 86], [8.4, 81]] },
   // the Ashen Reach: a low minor cluster; a beat starts with the raiders
   { pad: [48, 51, 55, 60], bass: 36, bright: 520, pulse: { rate: 2.6, from: 10, to: 20.5 }, hits: [7.6, 8.3, 9, 13.1] },
-  // the Halcyon: warm and steady
-  { pad: [46, 53, 58, 62, 69], bass: 34, bright: 1000, bells: [[4, 74], [6.2, 77], [8.6, 81]] },
+  // your posting: rising bells over the new carriers, falling ones over the Halcyon (from 7.2 s)
+  { pad: [46, 53, 58, 62, 69], bass: 34, bright: 1000, bells: [[1.4, 77], [3.4, 81], [5.4, 86], [7.8, 81], [10, 77], [12.2, 74], [14.6, 70]] },
   // Kestrel: the chase
   { pad: [50, 57, 60, 65], bass: 38, bright: 1100, pulse: { rate: 3.4, from: 4.8, to: 13.3 }, hits: [7.7] },
   // the answer: a cold interval, a bell on every pulse, the title on a deep note

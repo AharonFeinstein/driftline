@@ -92,7 +92,7 @@ const TRANSPORT_SUBS: SubSpec[] = [
   { kind: 'shieldgen', name: 'Shield generator', ox: -14, oy: 0, r: 15, hp: 260 },
   { kind: 'engine', name: 'Engines', ox: -80, oy: 0, r: 17, hp: 300 },
 ];
-// Bastion-class battle carrier (the Compact's modern fleet): a spinal beam, four flak batteries for fighters,
+// Bastion-class battle carrier (the Caldan Republic's modern fleet): a spinal beam, four flak batteries for fighters,
 // four point-defence turrets, the shield generator and two engine banks
 const BASTION_SUBS: SubSpec[] = [
   { kind: 'beam', name: 'Beam cannon', ox: 205, oy: 0, r: 22, hp: 520 },
@@ -185,15 +185,10 @@ export const GUN = { speed: 950 * PACE, life: 0.9 / PACE, cost: 3 };
 /**
  * Where bolts leave the hull: [forward, side] in metres from the ship's centre, alternating left/right.
  * Matched to the barrels on the ship's sprite (render/sprites; measured from the raw render). Kinds not
- * listed fire from (10, +-5) x their size (r / 15).
+ * listed fire from (10, +-5) x their size (r / 15). Both guns fire straight along the nose, side by side (angled in to
+ * cross at the target for a while; owner: "liked it better when the two lasers didnt converge").
  */
 export const GUN_PORTS: Partial<Record<ShipKind, [number, number]>> = { fighter: [16, 14] };
-/**
- * Gun convergence: ships with two GUN_PORTS angle them in so both streams cross on the nose line at `dist`, or
- * at the target's range when an enemy target is within `cone` (rad) of the nose and in gun range; never nearer
- * than `min` (m). Bolts still fly where the nose points; they just meet there.
- */
-export const CONVERGE = { dist: 450, cone: 0.5, min: 150 };
 /**
  * Phone handling (Command.agile): on a phone the nose follows the stick, so it has to come round fast.
  * Multiplies max turn rate, angular acceleration and thruster acceleration.
@@ -314,11 +309,15 @@ export const ROCK = {
 
 /**
  * Quick burst of velocity; assist then brakes you back to the speed you asked for. Costs boost fuel.
- * A dodge along a fast flight path would only hit the speed limit, so above `sideAt` x cruise and within
+ * Pilots always go left or right of the nose (owner: "it also needs to move the player left or right"): steering more than
+ * `lean` (sine) to a side picks it, else it goes against a sideways slide faster than `slide` x cruise, else it alternates.
+ * The throw is the same whatever the ship was doing (owner: "if im manuevring alot when i push q, its sideways effect seems
+ * minimized"): a slide the other way is stopped first, and the speed limit is raised by the throw, easing back over `over` s.
+ * AI ships: a dodge along a fast flight path would only hit the speed limit, so above `sideAt` x cruise and within
  * `cone` (cos of the angle) of the velocity it is thrown `sideAngle` rad off the path instead (owner: "it
  * should still throw you a bit to one side or the other"); the side follows the stick, else alternates.
  */
-export const DODGE = { speed: 380 * PACE, cooldown: 1.6, cost: 15, sideAt: 0.6, cone: 0.7, sideAngle: 1.35 };
+export const DODGE = { speed: 380 * PACE, cooldown: 1.6, cost: 15, sideAt: 0.6, cone: 0.7, sideAngle: 1.35, lean: 0.2, slide: 0.3, over: 0.7 };
 export const FLARE = { cooldown: 1, spoof: 0.75 };
 export const SHIELD = { delay: 1.5, regen: 9 * SHIELD_LEAK.scale };
 export const WEAPON_REGEN = 16;

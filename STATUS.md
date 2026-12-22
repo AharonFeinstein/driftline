@@ -11,19 +11,25 @@ Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening 
 narrated intro played as live engine scenes. Published as an installable web app on GitHub Pages; an "Update to build N" button shows on any card when a newer build is out (`app/update.ts`, `version.json`). The claude.ai artifact
 (slug `a418fb71-...`) is no longer updated (owner, 2026-12-16); the post-push republish hook is removed.
 
-- **Intro** (`ui/intro.ts`, ~87 s, 6 scenes): real sim and renderer, ships on rails, beats timed to the narration, a scripted
+- **Intro** (`ui/intro.ts`, ~94 s, 6 scenes): real sim and renderer, ships on rails, beats timed to the narration, a scripted
   camera; scenery in `render/cine.ts` (Gemini gate and driftstone, painted sky and currents); first time with sound effects and music (`audio/score.ts`); ends on the title.
-- **Story**: you fly for the Compact, which owns Thessaly; the Ashen Reach is the rival nation it stopped selling driftstone to after a border war;
-  people built the gates; the thing in the ring is a giant driftstone crystal sending a signal, nobody knows to whom (HISTORY "Story lines rewritten"). Breakwater still brings Vesk back if killed in Ore Lane.
+- **Story**: you fly for the Caldan Republic ("the Republic"; its people are Caldonians, owner's word), two hundred star systems. The Ashen Reach is the rival
+  nation it stopped selling driftstone to after a border war. The Republic's new battle carriers hold the front; you hoped for one and got the Halcyon, an old
+  carrier in the quietest posting there is, Thessaly's asteroid belt. People built the gates; the thing in the ring is a giant driftstone crystal sending a signal,
+  nobody knows to whom (HISTORY "The Caldan Republic"). Breakwater still brings Vesk back if killed in Ore Lane.
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
-  (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
+  (`DODGE`; always straight left or right of the nose, the side you steer to, the same throw however hard you're manoeuvring); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
 - **Smooth motion** (`render/smooth.ts`): the game steps at 60 Hz; every frame draws ships, shots and rocks moved on by the time
   since the last step, so 120 Hz screens don't show a double image. Drawing only: the world is put back exactly.
+- **Dodge = barrel roll** (`render/roll.ts`, `ROLL`): every fighter that dodges rolls once toward that side (0.6 s), with wingtip
+  trails; drawing only. The camera hangs back (`DODGE_CAM`) so you see the ship slide across. Owner to judge speed and look.
+- **HUD markers** (hud.ts `drawNav`, `drawTargetArrow`; `render/edge.ts`): drawn last, on top of the cards, and arrows slide in to
+  stay clear of them (`cover()` lists the cards each frame).
 - **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
   phones: floating Move stick (nose follows it; first 20 px only turn, then speed on a curve: `TOUCH_STICK`) + Guns/Missile; no slide, no gimbal. Aim help (`AIM_HELP`, input/assist.ts
   `aimHelp`): steadied stick; stick (or, let go, the nose) on the target snaps the nose to its lead point; friction on target; levels 0-5 for
   snap (default 3) and friction (default 0, off) on the phone pause card; only a still thumb is smoothed. Target bracket goes bright white when bolts fired now would
-  hit (all devices); lead marker desktop only. Wing guns converge at the target's range (`CONVERGE`). Auto-target only
+  hit (all devices); lead marker desktop only. Wing guns fire straight, side by side (owner prefers it to converging). Auto-target only
   ahead (~60 deg), never switches while firing.
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
   Pace 15% slower than before (`PACE`, turn rates unchanged); kills easier (`KILL`: Heron guns +25%, enemies weaker).
@@ -67,7 +73,7 @@ narrated intro played as live engine scenes. Published as an installable web app
   ping. Radio lines say `{you}` (chatter.ts `named()`): the pilot who did it, or every pilot for wave calls;
   voiced per callsign.
 - **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
-- **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler; same before and after gun convergence);
+- **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler; same with guns converging or not);
   Lifeline 5/12.
 
 ## Owner decisions (don't undo without asking)
@@ -86,12 +92,15 @@ narrated intro played as live engine scenes. Published as an installable web app
   hard (`ENEMY_AI`); wingmen weren't boosted so missions still need the player.
 - Engine sound should be "futuristic impulse", not a car. Guns deep and bassy.
 - Everything original; co-op is the multiplayer goal, PvP second.
+- Wing guns don't converge ("liked it better when the two lasers didnt converge", 2026-12-22). A dodge always moves you left or right.
 
 ## Next
 
-0. Owner watches the new intro with sound (music level, phone smoothness). Missions still use the old circle gate (`drawGate`); the
+0. Owner watches the new intro with sound (new story lines and "Your posting" scene; music level, phone smoothness). Missions still use the old circle gate (`drawGate`); the
    intro's Gemini gate (`sprites/gate.webp`) could replace it.
-0. Owner plays the training missions (desktop + phone) and reads the debrief times/accuracy; tune.
+0. Working through the training missions with the owner. Flight school legs ~2x longer (4 / 5 / 7 / 6.7 / 4 km, 2026-12-22): owner to
+   fly it. Then Live fire and Capital ships; read the debrief times/accuracy and tune.
+0. Saved for later (owner): wingmen, dialog and Kestrel's backstory in Flight school: `docs/STORY-PLAN.md`.
 1. Owner feel notes on flight (turn rate, braking, cruise, camera) -> `tuning.ts` / `CAMERA`.
 2. Ore Lane fun/winnable? Then campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using
    the `approach`/`alarm` story keys.
@@ -109,7 +118,6 @@ narrated intro played as live engine scenes. Published as an installable web app
 
 ## Known issues
 
-- An off-screen target arrow can sit under the comms panel.
 - Real DualSense not tried yet. Phone audio: budget/latency/auto-resume added for a garbling Galaxy A17;
   owner to recheck by ear.
 - Co-op wave 1 may still be harsh once it arrives (5 s calm opening now, `OPENING`); owner to judge.
