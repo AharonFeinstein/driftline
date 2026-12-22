@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { convoyLead } from '../src/ai/pilot';
 import { newCoop, newGame, tickGame, type Game } from '../src/game/campaign';
+import { BREAKWATER } from '../src/game/missions/breakwater';
 import { diff, grow, loopback, patch, slim } from '../src/net/protocol';
 import { Lobby } from '../src/net/room';
 import { GuestNet } from '../src/net/session';
@@ -97,7 +98,7 @@ describe('Breakwater', () => {
     expect(Math.hypot(next.vx, next.vy)).toBeGreaterThan(30); // still flying the route
   });
 
-  it('runs its waves in order, at least 20 s after each is beaten; the fleet jumps in for the last one and the convoy wins', () => {
+  it('runs its waves in order, at least 20 s after each is beaten; a carrier jumps in for the last one and the convoy wins', () => {
     const g = newGame('mission', 4, 'breakwater'), w = g.world, m = g.mission!;
     // a stand-in for real pilots: nobody on our side can be destroyed
     for (const s of w.ships) if (s.team === 0) s.minHull = maxHull(s);
@@ -166,6 +167,30 @@ describe('Breakwater', () => {
       expect(s.shield).toBe(0);
     }
   });
+
+  it('one carrier jumps in between the convoy and the last wave; the transports wait behind her until every enemy is gone', () => {
+    const g = newGame('mission', 5, 'breakwater'), w = g.world, m = g.mission!;
+    for (const s of w.ships) if (s.team === 0) s.minHull = maxHull(s);
+    const last = BREAKWATER.triggers.findIndex((t) => t.do.some((a) => a.t === 'spawn' && a.group === 'w7'));
+    for (let i = 0; i < last; i++) m.fired[i] = true;
+    m.flags.cw6 = -60;
+    for (let t = 0; t < 90 && !m.flags.fleet; t += STEP) tickGame(g, {}, STEP);
+    tick(g, 12);
+    const L = convoyLead(w, 'convoy')!, big = w.ships.filter((s) => s.kind === 'bastion');
+    expect(big.map((s) => s.name)).toEqual(['Resolute']);
+    const ahead = (s: { x: number; y: number }) => (s.x - L.x) * Math.cos(L.a) + (s.y - L.y) * Math.sin(L.a);
+    expect(ahead(big[0])).toBeGreaterThan(700);
+    for (const s of w.ships) if (s.group === 'convoy') { expect(Math.hypot(s.vx, s.vy)).toBeLessThan(12); expect(ahead(s)).toBeLessThan(ahead(big[0]) - 300); }
+    // one enemy left: they still wait
+    const one = w.ships.find((s) => s.group === 'w7')!;
+    one.minHull = maxHull(one); one.ai = false;
+    for (const s of w.ships) if (s.team === 1 && s !== one) s.dead = true;
+    tick(g, 10);
+    expect(m.flags.out).toBeUndefined();
+    one.dead = true;
+    tick(g, 8);
+    expect(m.status).toBe('won');
+  }, 30_000);
 
   it('the convoy holds at the field edge while a wave is still on it', () => {
     const g = newGame('mission', 5, 'breakwater'), w = g.world, m = g.mission!;

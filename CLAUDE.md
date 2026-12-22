@@ -115,13 +115,14 @@ scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (scree
   applied in `sim/step.ts`. Never edit ship state from the UI.
 - **Voice lines**: changing any voiced text (mission `say`, chatter.ts, story.ts) makes
   `tests/voice.test.ts` fail until re-recorded: `VOICE_LIST=1 npx vitest run tests/voice.test.ts` then
-  `~/kokoro-tts/.venv/bin/python scripts/voice.py` (owner's machine). New speaker -> `VOICES` in voiceKey.ts.
+  `~/kokoro-tts/.venv/bin/python scripts/voice.py`, and for Lark and Vane (`feel` in VOICES) `~/chatterbox-tts/.venv/bin/python scripts/voice_acted.py`
+  (owner's machine). New speaker -> `VOICES` in voiceKey.ts.
 - **Music**: put the original in `music-src/`, set its cut in `scripts/music.py`, run it with `~/kokoro-tts/.venv/bin/python`; levels and fades
   are at the top of `audio/music.ts`, when each plays in `audio/mood.ts`. The intro's track is cut to `SCENE_SECS` (ui/intro.ts).
 - **Saved data**: only through `src/app/save.ts`.
 - **Screenshot hooks**: add to `src/app/shotHook.ts` and a flag in `scripts/shot.mjs`. Mission ids:
   `tut-flight`, `tut-guns`, `tut-capital`, `ore-lane`, `lifeline`, `listening-post`, `breakwater`
-  (`--group fleet,w7` spawns Breakwater groups around the convoy).
+  (`--group fleet,w7` spawns Breakwater groups around the convoy, `--finale 1` skips to its last wave).
 
 ## Architecture rules (they keep multiplayer cheap)
 

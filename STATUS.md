@@ -53,9 +53,11 @@ narrated intro played as live engine scenes. Published as an installable web app
   with a clear lane (2), open space (2). Waves come in as 2-4 groups from different sides and share their targets out (`Ship.hunt`, `HUNT`): bombers and half
   the raiders go for the transports, the rest for the escort. 13 allied fighters (Lark, Vane, Rook 1-5, Talon 1-6); after each cleared wave Halcyon relaunches
   those who ejected in time (`COOP.eject` 50%), the rest are gone for good. Waves come 20 s after the last is beaten; the convoy holds at the field edges if
-  needed. Wave 7 is a huge alert ("contacts inbound"); as it arrives three Bastion battle carriers (Resolute,
-  Meridian, Steadfast: flak, turrets, beam) jump in through rifts (`sim/jump.ts`), then everyone jumps out. Win if
+  needed. Wave 7 is a huge alert ("contacts inbound"); as it arrives one battle carrier (Resolute) jumps in side on between it and the convoy and
+  lays a wall of flak (`FLAK`, `wallAt`); the transports stop behind her until every enemy is gone, then leave through rifts she opens. Win if
   any transport arrives. Tuned up twice (2026-12-22; it tips fast from easy to unwinnable, see HISTORY); owner to judge.
+- **Jumping** (owner): gates link the stars; a ship with a jump drive can make short jumps inside a system by itself (raiders, Vesk, carriers); haulers have no
+  drive and need a gate or a carrier's rift. Drawn as a tear the ship slides out of (`fx.ts drawRift`, `scene.ts riftAt`).
 - **Ship art**: generated sprites (`src/render/sprites/*.webp`, `scripts/sprites.py`: Gemini from concept sheets
   in `shots/concepts/`, magenta keyed); 2 Kite and 3 hauler variants by ship id; painter is the fallback.
   Subsystems too (`part-*.webp`). Capitals/haulers have Gemini damaged hulls (`*-dmg.webp`) shown through
@@ -73,7 +75,8 @@ narrated intro played as live engine scenes. Published as an installable web app
   Names: host Kestrel, then Wren, Merlin, Shrike; a "You are Wren" banner at start and "You're Wren" by the
   ping. Radio lines say `{you}` (chatter.ts `named()`): the pilot who did it, or every pilot for wave calls;
   voiced per callsign.
-- **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (193 lines; a short pause before a pilot's name).
+- **Audio**: synth sound from SimEvents; recorded voices through a radio chain (195 lines; a short pause before a pilot's name). Kokoro, except Lark and Vane: acted with Chatterbox
+  (`VOICES.feel`, `scripts/voice_acted.py`), each with their own lines (Lark excitable, Vane dry).
 - **Music** (`audio/music.ts`, `mood.ts`): the owner's four Suno tracks: intro (cut to its scenes), calm, battle (enemy fighters near), boss (capital ship or ace
   near); they change on the beat, dip under voices, volume 0-5 on the pause card. 3.2 MB, never part of the page load: fetched one at a time after the first tap.
 - **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler; same with guns converging or not);

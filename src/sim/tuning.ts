@@ -206,15 +206,18 @@ export const BEAM = {
 /**
  * Flak batteries (Bastion carriers): shells fused to burst at the lead point of the fighter they're aimed at (or
  * when one passes within `fuse` m), hurting every enemy fighter within `burst` m: `dmg` at the centre, less
- * further out.
+ * further out. Fired fast and scattered (`spread` rad either side, `depth` = share of the range short or long), so the
+ * bursts make a rolling wall in space (owner: "battlestar galactica style"): `wallShare` of the shells, and all of them
+ * while the enemy is still out of range (inside `wallFrom` m), go to that wall, `wallAt` m out toward the enemy and
+ * `wallSpread` rad either side; the rest are aimed at fighters.
  */
-export const FLAK = { range: 1800, speed: 640 * PACE, cooldown: 0.5, turn: 1.8, cone: 0.16, burst: 120, dmg: 36, fuse: 70 };
+export const FLAK = { range: 1800, speed: 640 * PACE, cooldown: 0.12, turn: 1.8, cone: 0.16, burst: 120, dmg: 36, fuse: 70, spread: 0.13, depth: 0.14, wallFrom: 4200, wallAt: 760, wallSpread: 0.55, wallShare: 0.5 };
 /**
  * Jumps (owner: the fleet's arrival "should be cool"): a ship jumping in races in along its heading from `dist`
  * m back, braking hard, and stops on its spot after `time` s; a rift opens there first. Jumping out takes
  * `outTime` s, accelerating away.
  */
-export const JUMP = { time: 1.6, dist: 6000, outTime: 1.8, arriveSpeed: 40 };
+export const JUMP = { time: 2.2, dist: 6000, outTime: 1.8, arriveSpeed: 40 };
 /**
  * Convoy in V formation: followers chase their slot at `gain` (1/s), up to `catchUp` x their cruise. Transports'
  * guns and the escort leash (`escortLeash` m from the lead transport) for escort fighters.

@@ -552,9 +552,9 @@ export class Sound {
           this.tone(300, 1600, 0.6, 0.06);
           break;
         case 'flak': {
-          // a dull crump: flak bursts are many, so quiet and thinned out
+          // a rolling drumbeat of dull crumps: bursts are many, so spaced out, each a different size
           const v = near(e.x, e.y);
-          if (v > 0.05 && Math.random() < 0.6) this.explosion(0.5, 0.3 * v, p ? (e.x - p.x) / 900 : 0);
+          if (v > 0.05 && this.impact('flak', 85)) this.explosion(0.4 + Math.random() * 0.5, (0.22 + Math.random() * 0.16) * v, p ? (e.x - p.x) / 900 : 0);
           break;
         }
         case 'jump': {

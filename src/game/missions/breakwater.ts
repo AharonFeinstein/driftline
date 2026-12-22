@@ -1,5 +1,8 @@
 // Breakwater (co-op, and single-player): escort five transports in V formation across open space, through an
-// asteroid field and on to the rendezvous, where a huge Ashen wave closes in just as the Republic's fleet jumps in.
+// asteroid field and on to the rendezvous, where a huge Ashen wave closes in and one of the Republic's battle carriers jumps in between.
+// How jumping works (owner: "maybe smaller distances can jump alone"): gates link the stars; a ship with a jump drive can
+// also make short jumps on its own inside a system (raiders, Vesk, the battle carriers). Haulers have no drive: they
+// need a gate, or a battle carrier to open a rift for them. That's why they go to Breakwater, and how they leave.
 // Owner's design (2026-12-17): 3 waves in open space (growing), 2 in the field, 1 more in open space, then the
 // big one with the rescue; at least 20 s of flying after each wave is beaten; 10-15 allied fighters (names, no
 // voices); win while any transport makes the jump.
@@ -88,6 +91,7 @@ export const BREAKWATER: MissionDef = {
   menu: { group: 'Missions', blurb: 'Escort five transports to the fleet rendezvous (co-op too)' },
   briefing: [
     'Five Wayfarer transports are carrying the last of the Thessaly driftstone stockpile to a fleet rendezvous at Breakwater, past the Corvin asteroid field. The Ashen Reach knows they are coming.',
+    'Gates link the stars, but a ship with its own jump drive can make short jumps inside a system. That is how the raiders get in. Haulers have no drive: at Breakwater, a battle carrier will open rifts for them.',
     'They fly in a V, with Talon flight guarding them close and Rook flight flying with your wing. The Halcyon follows behind: land on her runway to repair, and bring any downed pilot\'s pod home on a tow line.',
     'The convoy will not enter the field, or leave it, while raiders are on it. Clear each wave and keep the transports moving. If even one transport reaches the rendezvous, the run is worth it.',
   ],
@@ -120,27 +124,24 @@ export const BREAKWATER: MissionDef = {
     w6: wave('w6', [[3100, -1500], [2600, 2300], [-900, -3200], [-900, 3200]], { bomber: 6, raider: 9, interceptor: 4, gunship: 2 }, [4, 3, 3], ['raider', 'bomber', 'interceptor']),
     // the big one: far out ahead on a wide front, so it's seen coming for half a minute
     w7: wave('w7', [[9000, -3600], [9400, -1200], [9400, 1200], [9000, 3600]], { bomber: 9, raider: 18, interceptor: 6, gunship: 4 }, [6, 4, 4], ['raider', 'bomber', 'raider', 'interceptor']),
-    // the Caldan battle group jumps in round the convoy
-    fleet: [
-      { kind: 'bastion', team: 0, name: FLEET, x: 1300, y: -1900, a: 0, group: 'fleet', jump: true },
-      { kind: 'bastion', team: 0, name: 'Meridian', x: 1700, y: 1900, a: 0, group: 'fleet', jump: true },
-      // Steadfast ahead of the convoy, between it and the wave (not on top of the transports)
-      { kind: 'bastion', team: 0, name: 'Steadfast', x: 3400, y: 0, a: 0, group: 'fleet', jump: true },
-    ],
-    spears: [1, 2, 3, 4, 5, 6].map((i): SpawnSpec => ({ kind: 'wing', team: 0, name: `Spear ${i}`, x: [1300, 1700, 3400][i % 3] + 600, y: [-1900, 1900, 0][i % 3] + (i > 3 ? 80 : -80), a: 0, escort: 'convoy', slot: (i % 2 ? -1 : 1) * (3 + Math.ceil(i / 2)), hullMult: ALLY_HULL })),
+    // one battle carrier jumps in between the convoy and the wave, side on so every battery bears (owner: "just one carrier
+    // jumps in between you and the approaching forces")
+    fleet: [{ kind: 'bastion', team: 0, name: FLEET, x: 1450, y: 0, a: Math.PI / 2, group: 'fleet', jump: true }],
+    // her own fighters, launched once she's here
+    spears: [1, 2, 3, 4, 5, 6].map((i): SpawnSpec => ({ kind: 'wing', team: 0, name: `Spear ${i}`, x: 1450 + (i % 2 ? 120 : -120), y: 500 + Math.ceil(i / 2) * 130, a: Math.PI / 2, escort: 'convoy', slot: (i % 2 ? -1 : 1) * (3 + Math.ceil(i / 2)), hullMult: ALLY_HULL })),
   },
   triggers: [
     { when: { t: 'time', at: 0 }, do: [
       { t: 'nav', x: RENDEZVOUS[0], y: RENDEZVOUS[1], r: 900, label: 'Breakwater' },
       say(CONTROL, 'Convoy is moving. Five transports, all of them precious. Talon flight, stay on the transports. Everyone else, meet whatever comes.'),
-      say('Lark', 'Long way to Breakwater. Let us keep it boring.', 9)] },
+      say('Lark', "Long way to Breakwater. Let's keep it boring, please.", 9)] },
     // ---- open space: three waves
     { when: { t: 'time', at: 14 }, do: [...comes('w1'), say(CONTROL, 'Contacts ahead and to port. Raiders, coming straight for the convoy.')] },
     cleared('w1', 'First wave is down. Keep the convoy moving.'),
     { when: after('cw1'), do: [...comes('w2'), say(CONTROL, 'More of them, starboard side. Interceptors in this group.')] },
     cleared('w2', 'Second wave scattered. Good flying.'),
     { when: after('cw2'), do: [...comes('w3'), say(CONTROL, 'Heavy signatures ahead. Bombers. They want the transports. Stop them before they get in close.'),
-      say('Vane', 'Bombers first. Everyone on the bombers.', 5)] },
+      say('Vane', 'Bombers first! Everyone, get on those bombers!', 5)] },
     cleared('w3', 'Third wave is beaten. The field is next.'),
     // the convoy won't go into the field with raiders on it
     { when: { t: 'all', of: [{ t: 'wp', group: 'convoy', atLeast: FIELD_IN - 1 }, { t: 'not', of: { t: 'flag', name: 'cw3' } }] }, do: [
@@ -166,17 +167,18 @@ export const BREAKWATER: MissionDef = {
       ...comes('w7'),
       { t: 'alert', text: 'Massive contact: hostiles inbound', group: 'w7', from: 'convoy' },
       say(CONTROL, 'Long-range contacts. A lot of them. Thirty plus, inbound on the convoy.'),
-      say('Lark', 'That is not a wave. That is everything they have.', 5),
-      say('Vane', 'Control, tell me someone is coming.', 10),
+      say('Lark', "That's not a wave. That's everything they have!", 5),
+      say('Vane', 'Control, tell me someone is coming!', 10),
       say(CONTROL, 'Working on it. Hold the convoy together. Every second counts.', 14)] },
-    // just as they arrive: the fleet jumps in
+    // just as they arrive: the carrier jumps in between; the convoy stops in her shelter
     { when: { t: 'all', of: [{ t: 'flag', name: 'cw6' }, { t: 'hostileNear', group: 'convoy', r: 2400, of: 'w7' }] }, do: [
-      { t: 'spawn', group: 'fleet', rel: 'convoy' }, { t: 'flag', name: 'fleet' }, { t: 'alert' },
-      say(FLEET, 'Caldan battle group, on station. Flak batteries free. Escort, stay clear of our guns.', 1.5),
-      say(CONTROL, 'That is the Resolute! Three carriers! Now we have a fight.', 6)] },
+      { t: 'spawn', group: 'fleet', rel: 'convoy' }, { t: 'flag', name: 'fleet' }, { t: 'alert' }, { t: 'speed', group: 'convoy', speed: 0 },
+      say(FLEET, 'This is the Resolute. We are between you and them. All flak batteries, open fire.', 1.5),
+      say(CONTROL, 'One of the new battle carriers! Convoy, all stop. Stay behind her.', 7)] },
     { when: after('fleet', 4), do: [{ t: 'spawn', group: 'spears', rel: 'convoy' }] },
-    { when: { t: 'all', of: [after('fleet', 8), beaten('w7')] }, do: [{ t: 'jumpOut', group: 'convoy' }, { t: 'flag', name: 'out' },
-      say(FLEET, 'Transports are jumping to safety. Good work, escort. The Republic owes you.')] },
+    // they wait behind her until every last enemy is gone (owner)
+    { when: { t: 'all', of: [after('fleet', 8), { t: 'groupGone', group: 'w6' }, { t: 'groupGone', group: 'w7' }] }, do: [{ t: 'jumpOut', group: 'convoy' }, { t: 'flag', name: 'out' },
+      say(FLEET, 'Transports, we are opening rifts for you. Jump when ready. Good work, escort. The Republic owes you.')] },
     { when: after('out', 3), do: [{ t: 'objective', id: 'convoy', state: 'done' }, { t: 'win', text: 'The transports reached Breakwater. The driftstone is safe.' }] },
     // ---- losses
     { when: { t: 'lost', group: 'convoy', atLeast: 1 }, do: [say(CONTROL, 'We lost a transport. Close up the formation.'), { t: 'objective', id: 'all', state: 'failed' }] },

@@ -1,9 +1,9 @@
 // Cosmetic particles. Never part of the sim: built from sim events on each client.
 import { TAU } from '../sim/math';
-import { JUMP, SHIPS } from '../sim/tuning';
+import { FLAK, JUMP, SHIPS } from '../sim/tuning';
 import type { Ship, SimEvent, World } from '../sim/types';
-import { addBreach, addHit, addScar, liveryOf, SHIP_ART_SCALE } from './scene';
-import { damageSprite, partArt, rockSprite, shipSprite } from './shipArt';
+import { addBreach, addHit, addScar, liveryOf, riftAt, SHIP_ART_SCALE } from './scene';
+import { damageSprite, rockSprite, shipSprite } from './shipArt';
 import { blob, chunk, pebble, shatter, type Fragment } from './wreck';
 import { C, drawGlow } from './draw';
 import { clearRolls, startRoll, stepRolls } from './roll';
@@ -63,7 +63,7 @@ export class Fx {
   /** last hull fraction seen per ship, to break pieces off as damage builds */
   private seen = new Map<number, number>();
 
-  reset(): void { this.list = []; this.chunks = []; this.seen.clear(); clearRolls(); }
+  reset(): void { this.list = []; this.pops = []; this.chunks = []; this.seen.clear(); clearRolls(); }
 
   /** Launch a fragment cut from a ship at (x, y, a). */
   private fling(f: Fragment, sc: number, x: number, y: number, a: number, vx: number, vy: number, kick: number, life: number, burn: number): void {
@@ -158,6 +158,19 @@ export class Fx {
       this.add({ kind: 'ring', x, y, vx, vy, life: 0.25, size: sz * 0.3, grow: sz * 2.6, c: '#ffb07a' });
       this.smoke(x, y, 1, vx, vy, sz, 1.1);
     }
+  }
+
+  /** flak going off a moment later round a burst (s from now), so a barrage crackles instead of popping once per shell */
+  private pops: { t: number; x: number; y: number; r: number }[] = [];
+
+  /** One flak burst: a hard white-gold flash, a fireball that's gone in a blink, and dirty smoke that hangs there. */
+  private flakPop(x: number, y: number, r: number, smoke: boolean): void {
+    this.add({ kind: 'flash', x, y, vx: 0, vy: 0, life: 0.13, size: r * 3.4, grow: 0, c: '#ffe2a6' });
+    this.add({ kind: 'fire', x, y, vx: 0, vy: 0, life: 0.26 + Math.random() * 0.14, size: r * 0.7, grow: r * 0.9, c: '' });
+    if (!smoke) return;
+    this.sparks(x, y, 5, '#ffb45c', 330, 0.35, 0, 0, 2.4);
+    const a = Math.random() * TAU;
+    this.add({ kind: 'smoke', x, y, vx: Math.cos(a) * 12, vy: Math.sin(a) * 12, life: 2 + Math.random() * 1.2, size: r * 0.8, grow: r * 1.7, c: 'flak' });
   }
 
   /** A fireball: `n` solid fire blobs clustered round (x, y), carried along at (vx, vy). */
@@ -335,29 +348,35 @@ export class Fx {
           this.sparks(e.x, e.y, 5, '#d8c8b0', 90, 0.35);
           this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.12, size: 14, grow: 0, c: '#ffe8c8' });
           break;
+        case 'fire':
+          if (e.gun === 'battery') this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.08, size: 46, grow: 0, c: '#ffcf80' });
+          break;
         case 'flak': {
-          // a dirty orange-black puff with a hot core, a few fragments
-          this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.18, size: 70, grow: 0, c: '#ffd9a0' });
-          this.fireball(e.x, e.y, 26 + Math.random() * 12, 2, 0.45, 0, 0);
-          this.smoke(e.x, e.y, 3, 0, 0, 30, 1.4);
-          this.sparks(e.x, e.y, 6, '#ffb060', 200, 0.4);
+          // the shell, then a handful of smaller pops crackling round it (inside the radius it really hurts)
+          this.flakPop(e.x, e.y, 34 + Math.random() * 22, true);
+          for (let i = 0, n = 3 + Math.floor(Math.random() * 3); i < n; i++) {
+            const a = Math.random() * TAU, d = FLAK.burst * (0.35 + Math.random() * 0.6);
+            this.pops.push({ t: 0.05 + Math.random() * 0.3, x: e.x + Math.cos(a) * d, y: e.y + Math.sin(a) * d, r: 16 + Math.random() * 14 });
+          }
           break;
         }
         case 'jump': {
           const len = SHIPS[e.kind].len ?? e.r * 4, wid = SHIPS[e.kind].wid ?? e.r * 2;
-          if (e.phase === 'open' || e.phase === 'out') {
-            // the rift: a tear across the ship's path where it will come out (or go in)
-            const ahead = e.phase === 'out' ? len * 0.7 : 0, rx = e.x + Math.cos(e.a) * ahead, ry = e.y + Math.sin(e.a) * ahead;
-            const life = (e.phase === 'out' ? JUMP.outTime * 0.6 : JUMP.time) + 1.1;
-            this.add({ kind: 'rift', x: rx, y: ry, vx: 0, vy: 0, life, size: Math.max(wid * 2.6, 300), grow: 0, c: '', a: e.a + Math.PI / 2 });
-            this.add({ kind: 'flash', x: rx, y: ry, vx: 0, vy: 0, life: 0.6, size: wid * 1.4, grow: 0, c: '#9fd8ff' });
-            if (e.phase === 'out') this.add({ kind: 'ring', x: rx, y: ry, vx: 0, vy: 0, life: 0.9, size: wid * 0.4, grow: len * 0.8, c: '#bfe8ff' });
+          // the tear stands off the ship's stern (coming in) or bow (going out); the ship slides through it (scene.ts
+          // drawCapital). Intro cues (no ship) are where they say they are.
+          const into = e.phase === 'out', off = e.id >= 0 ? riftAt(e.kind, into) : 0, c = Math.cos(e.a), n = Math.sin(e.a), rx = e.x + c * off, ry = e.y + n * off;
+          if (e.phase === 'open' || into) {
+            this.add({ kind: 'rift', x: rx, y: ry, vx: 0, vy: 0, life: (into ? JUMP.outTime : JUMP.time) + RIFT.close, size: Math.max(wid * 0.72, 110), grow: into ? -1 : 1, c: '', a: e.a + Math.PI / 2 });
           } else {
-            // arrived: a white flash over the whole hull and a shock ring
-            this.add({ kind: 'flash', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.8, size: len * 1.4, grow: 0, c: '#e8f6ff' });
-            this.add({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 1.3, size: len * 0.35, grow: len * 1.6, c: '#9fd8ff' });
-            this.add({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.8, size: len * 0.2, grow: len * 0.8, c: '#ffffff' });
-            this.sparks(e.x, e.y, 30, '#bfe8ff', 500, 1.2, 0, 0, 5);
+            // through: the tear snaps shut behind it with a crack of light and a shock ring
+            this.add({ kind: 'flash', x: rx, y: ry, vx: 0, vy: 0, life: 0.45, size: wid * 1.5, grow: 0, c: '#cfeaff' });
+            this.add({ kind: 'ring', x: rx, y: ry, vx: 0, vy: 0, life: 1.1, size: wid * 0.3, grow: len * 1.2, c: '#9fd8ff' });
+            this.add({ kind: 'ring', x: rx, y: ry, vx: 0, vy: 0, life: 0.6, size: wid * 0.2, grow: len * 0.6, c: '#ffffff' });
+            // sparks thrown forward along the hull
+            for (let i = 0; i < 46; i++) {
+              const side = (Math.random() - 0.5) * wid * 1.2, sp = 150 + Math.random() * 750;
+              this.add({ kind: 'spark', x: rx - n * side, y: ry + c * side, vx: c * sp - n * side * 0.4, vy: n * sp + c * side * 0.4, life: 0.4 + Math.random() * 0.8, size: 3 + Math.random() * 4, grow: 0, c: '#bfe8ff' });
+            }
             v.cam.shake = Math.min(16, v.cam.shake + 8);
           }
           break;
@@ -445,6 +464,11 @@ export class Fx {
     for (const p of this.list) {
       if (p.kind !== 'smoke') continue;
       const a = p.life / p.max, [x, y] = toScreen(v, p.x, p.y);
+      if (p.c) { // flak smoke
+        const r = Math.max(1, (p.size + p.grow * (1 - a)) * z) * 1.5;
+        ctx.globalAlpha = Math.min(1, a * 1.2) * 0.8; ctx.drawImage(puff(), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1;
+        continue;
+      }
       ctx.fillStyle = `rgba(70,74,86,${a * 0.35})`;
       ctx.beginPath();
       ctx.arc(x, y, Math.max(1, (p.size + p.grow * (1 - a)) * z), 0, TAU);
@@ -503,6 +527,8 @@ export class Fx {
     ctx.globalCompositeOperation = 'source-over';
     if (dt > 0) {
       stepRolls(dt);
+      for (const q of this.pops) if ((q.t -= dt) <= 0) this.flakPop(q.x, q.y, q.r, false);
+      this.pops = this.pops.filter((q) => q.t > 0);
       for (const p of this.list) {
         if (p.spin) p.a = (p.a ?? 0) + p.spin * dt;
         p.life -= dt;
@@ -522,22 +548,72 @@ interface Shell { path: Path2D; r: Float32Array; big: number }
 const SHELL = { bins: 160, pad: 22, minAlpha: 90 };
 const shells = new WeakMap<object, Shell>();
 
-/** The traced shell for a capital's current hull sprite (traced once per sprite, cached). */
-/** A jump rift: the generated tear (fx-rift.webp), opening fast, flickering, then closing. Additive. */
+/** Jump tears: s to rip open and to snap shut; `flick`: how often the lightning along it changes (1/s). */
+const RIFT = { open: 0.28, close: 0.45, flick: 22 };
+
+/**
+ * A jump tear, seen edge on: a slit of white light across the ship's path, as wide as the ship, with lightning crawling
+ * along it, a blue haze round it and light spilling out ahead. It rips open from a point and snaps shut to one. `p.size`:
+ * half its width (m); `p.grow`: which way the light spills (1 = the ship's heading). Additive.
+ */
 function drawRift(ctx: CanvasRenderingContext2D, v: View, p: P, z: number): void {
-  const im = partArt('fx-rift'), [x, y] = toScreen(v, p.x, p.y), age = p.max - p.life;
-  const open = Math.min(1, age / 0.35), close = Math.min(1, p.life / 0.7), k = open * close;
-  const L = p.size * z * (0.4 + 0.6 * open), H = L * (0.35 + 0.25 * Math.sin(age * 23) ** 2) * k;
-  if (L < 2) return;
+  const [x, y] = toScreen(v, p.x, p.y), age = p.max - p.life;
+  const open = Math.min(1, age / RIFT.open), shut = Math.min(1, p.life / RIFT.close), wide = (1 - (1 - open) ** 3) * shut * shut;
+  const L = p.size * z * wide, thick = p.size * z * 0.09 * (0.8 + 0.2 * Math.sin(age * 47)) * (0.4 + 0.6 * shut), hot = shut < 1 ? 1.25 : 1;
+  if (p.size * z < 2) return;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(p.a ?? 0);
-  ctx.globalAlpha = Math.min(1, k * 1.3);
-  if (im) ctx.drawImage(im, -L, -Math.max(H, L * 0.08), L * 2, Math.max(H, L * 0.08) * 2);
-  else drawGlow(ctx, '#9fd8ff', 0, 0, L, k);
+  // haze
+  ctx.save(); ctx.scale(1, 0.42); drawGlow(ctx, '#3f8dff', 0, 0, L * 1.55 + thick, 0.6); ctx.restore();
+  // light spilling out of it, ahead of the ship (local -y is its heading)
+  if (L > 1) {
+    const f = -p.grow;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(-L * 3, f > 0 ? 0 : -L * 3, L * 6, L * 3); ctx.clip();
+    ctx.scale(1, 1.25);
+    drawGlow(ctx, '#4f9dff', 0, 0, L * 1.5, 0.55);
+    ctx.restore();
+  }
+  // the slit: a blue lens, a white one inside
+  for (const [k, c] of [[2.1, 'rgba(70,150,255,.5)'], [1, 'rgba(170,220,255,.9)'], [0.5, '#ffffff']] as const) {
+    const h = thick * k * hot * 2;
+    ctx.fillStyle = c;
+    ctx.beginPath(); ctx.moveTo(-L * 1.06, 0); ctx.quadraticCurveTo(0, -h, L * 1.06, 0); ctx.quadraticCurveTo(0, h, -L * 1.06, 0); ctx.fill();
+  }
+  // lightning along it
+  const tick = Math.floor(age * RIFT.flick), rand = (i: number) => { const q = Math.sin((tick * 37 + i) * 12.9898) * 43758.5453; return q - Math.floor(q); };
+  ctx.lineJoin = 'round';
+  for (let b = 0; b < 4; b++) {
+    ctx.strokeStyle = b % 2 ? 'rgba(190,230,255,.8)' : 'rgba(110,180,255,.7)';
+    ctx.lineWidth = Math.max(0.8, thick * 0.16);
+    ctx.beginPath();
+    for (let i = 0; i <= 12; i++) {
+      const u = i / 12, arch = Math.sin(u * Math.PI), yy = (rand(b * 50 + i) - 0.5) * thick * 6 * arch;
+      if (i) ctx.lineTo((u * 2 - 1) * L * 1.08, yy); else ctx.moveTo(-L * 1.08, 0);
+    }
+    ctx.stroke();
+  }
+  drawGlow(ctx, '#e8f6ff', 0, 0, (thick * 5 + L * 0.35) * (shut < 1 ? 1.3 : 1), 0.75 * Math.min(1, shut * 1.5));
   ctx.restore();
 }
 
+/** A soft, lumpy puff of flak smoke (painted once), so the smoke hanging in a barrage isn't a field of discs. */
+let puffArt: HTMLCanvasElement | undefined;
+function puff(): HTMLCanvasElement {
+  if (puffArt) return puffArt;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 96;
+  const cx = cv.getContext('2d')!;
+  for (let i = 0; i < 11; i++) {
+    const a = i * 2.4, d = i ? 9 + (i % 4) * 5 : 0, r = 24 - (i % 3) * 4, x = 48 + Math.cos(a) * d, y = 48 + Math.sin(a) * d, g = cx.createRadialGradient(x, y, 0, x, y, r);
+    const l = 130 + (i % 4) * 14;
+    g.addColorStop(0, `rgba(${l + 22},${l},${l - 24},.42)`); g.addColorStop(1, `rgba(${l + 22},${l},${l - 24},0)`);
+    cx.fillStyle = g; cx.fillRect(0, 0, 96, 96);
+  }
+  return (puffArt = cv);
+}
+
+/** The traced shell for a capital's current hull sprite (traced once per sprite, cached). */
 function shellOf(ship: Ship): Shell | undefined {
   const sp = shipSprite(ship.kind, liveryOf(ship, -1), ship.id), hit = shells.get(sp);
   if (hit) return hit;

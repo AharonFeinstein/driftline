@@ -204,10 +204,10 @@ export function freshSeed(w: World, seed: number): number {
 }
 
 /** Nearest hostile within range of a point. Capitals and haulers only when `big`. */
-function nearestHostileTo(w: World, team: number, x: number, y: number, range: number, big: boolean): Ship | undefined {
+function nearestHostileTo(w: World, team: number, x: number, y: number, range: number, big: boolean, skip?: Set<number>): Ship | undefined {
   let best: Ship | undefined, bd = range;
   for (const o of w.ships) {
-    if (o.dead || o.team === team || isCapital(o) !== big || isPod(o) || jumping(o)) continue;
+    if (o.dead || o.team === team || isCapital(o) !== big || isPod(o) || jumping(o) || skip?.has(o.id)) continue;
     const d = Math.hypot(o.x - x, o.y - y) - (big ? hitR(o) : 0);
     if (d < bd) { bd = d; best = o; }
   }
@@ -240,7 +240,9 @@ export function runSystems(w: World, s: Ship, dt: number, ev: SimEvent[]): void 
     } else if (sub.kind === 'flak') {
       let t = targetOf(w, sub.tgt);
       if (!t || t.sub || Math.hypot(t.x - sx, t.y - sy) > FLAK.range) {
-        const n = nearestHostileTo(w, s.team, sx, sy, FLAK.range, false);
+        // a target the ship's other batteries aren't on, if there is one: the wall gets wider
+        const taken = new Set(s.subs!.filter((o) => o !== sub && o.kind === 'flak' && subAlive(o)).map((o) => o.tgt));
+        const n = nearestHostileTo(w, s.team, sx, sy, FLAK.range, false, taken) ?? nearestHostileTo(w, s.team, sx, sy, FLAK.wallFrom, false);
         sub.tgt = n ? n.id : -1;
         t = n ? targetOf(w, n.id) : undefined;
       }
@@ -250,10 +252,12 @@ export function runSystems(w: World, s: Ship, dt: number, ev: SimEvent[]): void 
       sub.a += cl(wrapA(want - sub.a), -FLAK.turn * dt, FLAK.turn * dt);
       if (sub.cd <= 0 && Math.abs(wrapA(want - sub.a)) < FLAK.cone) {
         sub.cd = FLAK.cooldown * (0.8 + rnd(w) * 0.4);
-        // time fuse: burst at the lead point, give or take a little (the spread is what makes it flak)
-        const c = Math.cos(sub.a), n = Math.sin(sub.a), fuse = Math.hypot(L.x - sx, L.y - sy) / FLAK.speed * (0.9 + rnd(w) * 0.2);
+        // scattered round the lead point, or along the wall, on a time fuse
+        const wall = Math.hypot(t.x - sx, t.y - sy) > FLAK.range || rnd(w) < FLAK.wallShare;
+        const a = sub.a + (rnd(w) * 2 - 1) * (wall ? FLAK.wallSpread : FLAK.spread), c = Math.cos(a), n = Math.sin(a);
+        const far = wall ? FLAK.wallAt : Math.hypot(L.x - sx, L.y - sy), fuse = (far / FLAK.speed) * (1 + (rnd(w) * 2 - 1) * FLAK.depth);
         w.shots.push({ k: 'f', x: sx + c * sub.r, y: sy + n * sub.r, vx: s.vx + c * FLAK.speed, vy: s.vy + n * FLAK.speed, team: s.team, o: s.id, dmg: FLAK.dmg, life: fuse, tg: -1 });
-        ev.push({ t: 'fire', x: sx, y: sy, id: s.id, team: s.team, gun: 'battery' });
+        ev.push({ t: 'fire', x: sx + c * sub.r, y: sy + n * sub.r, id: s.id, team: s.team, gun: 'battery' });
       }
     } else if (sub.kind === 'beam') {
       runBeam(w, s, sub, sx, sy, dt, ev);

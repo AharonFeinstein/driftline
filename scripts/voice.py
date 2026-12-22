@@ -46,6 +46,19 @@ keep = {l['key'] for l in lines}
 for f in os.listdir(outdir):
     if f.endswith('.m4a') and f[:-4] not in keep:
         os.remove(os.path.join(outdir, f)); print('removed', f)
+# acted speakers are recorded by scripts/voice_acted.py; it copies their voices from a short clip made here
+REFS = {
+    'Lark': "Come on, stay with me! They're right behind us, and I am not losing this ship today. Ha! Did you see that? One down, and plenty more where that came from!",
+    'Vane': "Watch your left! They're coming in fast, and there are too many of them. Hold on, I'm almost there. Yes! That's how it's done. Now, who's next?",
+}
+acted = {l['who']: l['voice'] for l in lines if l.get('feel')}
+for who, voice in acted.items():
+    ref = os.path.expanduser(f'~/chatterbox-tts/ref-{who}.wav')
+    if os.path.isdir(os.path.dirname(ref)) and not os.path.exists(ref):
+        sf.write(ref, np.concatenate([np.asarray(r.audio) for r in KPipeline(lang_code=voice[0], repo_id='hexgrad/Kokoro-82M')(REFS[who], voice=voice, speed=1.05)]), SR)
+if any(l.get('feel') and not os.path.exists(os.path.join(outdir, l['key'] + '.m4a')) for l in lines):
+    print('acted lines missing: run ~/chatterbox-tts/.venv/bin/python scripts/voice_acted.py')
+lines = [l for l in lines if not l.get('feel')]
 todo = [l for l in lines if not os.path.exists(os.path.join(outdir, l['key'] + '.m4a'))]
 if not todo: print('all', len(lines), 'lines recorded'); sys.exit(0)
 pipes = {}  # one pipeline per language: the voice name's first letter (a = American, b = British English)

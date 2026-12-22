@@ -27,7 +27,12 @@ export const ACE_FLEE = 'Not today. This is not over, {you}.';
 export const ACE_DOWN = 'Vesk is down! That was their ace, {you}. Outstanding.';
 export const aceEscaped = (name: string) => `${name} broke off and jumped out. We will see that one again.`;
 export const KILL_LINES = ['Good kill, {you}.', 'Confirmed kill. Keep it up.', 'Splash one for {you}.'];
-export const WING_KILL_LINES = ['Splash one.', 'Got him.', 'That one is mine, {you}.', 'Scratch one raider.'];
+/** The wingmen's own lines: Lark is excitable and talks too much, Vane is dry and hates fuss. */
+type Wingman = (typeof WINGMEN)[number];
+export const WING_KILL_LINES: Record<Wingman, string[]> = {
+  Lark: ['Yes! I got him! I got him!', 'Woo! Scratch one raider!', 'That one was mine, {you}!', 'Boom! Did you see that?'],
+  Vane: ["Got him. Who's next?", 'One less to worry about.', "You're welcome, {you}.", 'Should have stayed home.'],
+};
 export const wingDownLine = (name: string) => `${name} is down. Ejection confirmed, SAR is on the way.`;
 /** Missions that relaunch fighters (Breakwater): this one won't be back. Lark and Vane live on in the story, so they're only hurt. */
 export const wingGoneLine = (name: string) => ((WINGMEN as readonly string[]).includes(name) ? `${name} is down. Ejected, but hurt. They will not fly again today.` : `${name} is gone. No ejection.`);
@@ -35,12 +40,21 @@ export const HAULER_BREACH = 'Hull breach! We are breaking up!';
 export const MISSILE_WARNING = 'Missile launch detected. Drop flares.';
 export const beamWarning = (name: string) => `${name} is charging its beam. Watch for the red line.`;
 export const BAY_LINE = 'You are down on the deck. Hold still, patching you up.';
-export const ORDER_REPLIES: Record<string, string[]> = {
-  auto: ['Copy, picking our own fights.', 'Weapons free.', 'We will cover you, {you}.'],
-  attack: ['Copy, engaging your target.', 'On it.', 'Moving to attack.'],
-  form: ['Forming on your wing.', 'Copy, coming back.', 'On your wing, {you}.'],
-  disable: ['Going for her engines.', 'Copy, disabling.', 'Engines it is.'],
-  turrets: ['Stripping her guns.', 'Copy, hitting the turrets.', 'Going after the turrets.'],
+export const ORDER_REPLIES: Record<Wingman, Record<string, string[]>> = {
+  Lark: {
+    auto: ['Finally! Weapons free!', "Let's go hunting!", "We've got your back, {you}!"],
+    attack: ['On it! Going in hot!', 'I see it! Moving in!', "Right with you! Let's finish this!"],
+    form: ['Coming back to you!', 'Miss me already?', 'On your wing, {you}!'],
+    disable: ['Going for her engines!', "Let's see her run without engines!", 'Engines! On my way!'],
+    turrets: ["I'll take her guns! Cover me!", "Let's pull her teeth!", 'Going for the turrets! Wish me luck!'],
+  },
+  Vane: {
+    auto: ['My kind of order.', 'Weapons free. About time.', "Go. I've got your back, {you}."],
+    attack: ['I see it. Going in.', 'Consider it dead.', 'With pleasure.'],
+    form: ['Falling in. Try to keep up.', 'Fine. Coming back.', 'On your wing, {you}. Fly straight for once.'],
+    disable: ["Going for her engines. She's not leaving.", "She won't get far.", 'Engines first. Smart.'],
+    turrets: ['Taking her guns apart.', 'I hate those turrets.', 'Turrets. Fine. Keep them looking at you.'],
+  },
 };
 
 /**

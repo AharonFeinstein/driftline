@@ -2,7 +2,7 @@
 import { drawRolled, drawTipTrails, rollOf } from './roll';
 import { TAU } from '../sim/math';
 import { rockVel } from '../sim/capital';
-import { BAY, BEAM, JUMP, ROCK, SHIPS } from '../sim/tuning';
+import { BAY, BEAM, ROCK, SHIPS } from '../sim/tuning';
 import { isCapital, isHauler, subPos } from '../sim/targets';
 import type { Planet, Rock, Ship, World } from '../sim/types';
 import { C, drawGlow, txt } from './draw';
@@ -277,8 +277,8 @@ export function drawShots(v: View, w: World): void {
     const [x, y] = toScreen(v, m.x, m.y);
     if (x < -40 || y < -40 || x > v.W + 40 || y > v.H + 40) continue;
     if (m.k === 'f') {
-      // flak shell: a short amber tracer
-      const sp = Math.hypot(m.vx, m.vy), l = 10 * z, ex = x - (m.vx / sp) * l, ey = y - (m.vy / sp) * l;
+      // flak shell: an amber tracer, long enough that a battery's fire reads as a stream
+      const sp = Math.hypot(m.vx, m.vy), l = 26 * z, ex = x - (m.vx / sp) * l, ey = y - (m.vy / sp) * l;
       ctx.strokeStyle = 'rgba(255,190,90,.55)'; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
       ctx.strokeStyle = '#fff0c8'; ctx.lineWidth = 1.6;
@@ -426,6 +426,9 @@ export function drawVignette(v: View): void {
   ctx.fillRect(0, 0, W, H);
 }
 
+/** Where a jumping capital's tear stands, m along its heading from the spot it arrives at (or leaves from): just off the stern, or the bow. */
+export const riftAt = (kind: Ship['kind'], into: boolean): number => (SHIPS[kind].len ?? 0) * (into ? 0.62 : -0.53);
+
 /** Capital ships and haulers: drawn at true scale (their path is in world units), parts on top. */
 function drawCapital(v: View, s: Ship): void {
   const { ctx } = v, k = SHIPS[s.kind], z = v.cam.z;
@@ -433,20 +436,19 @@ function drawCapital(v: View, s: Ship): void {
   if (x < -R || y < -R || x > v.W + R || y > v.H + R) return;
   const enemy = s.team === 1, len = k.len!, wid = k.wid!;
   const enginesUp = !s.subs?.some((p) => p.kind === 'engine') || s.subs.some((p) => p.kind === 'engine' && p.hp > 0);
-  // mid-jump (sim/jump.ts): a light streak down its path, the hull stretched along it and washed white
-  const jr = (s.jump ?? 0) > 0 ? s.jump! / JUMP.time : s.jout !== undefined ? Math.min(1, s.jout / JUMP.outTime) : 0;
+  // mid-jump (sim/jump.ts): the ship slides out of a tear in space (or into one), and only the part on this side shows.
+  // `cut`: where the tear crosses the hull, m along it from the middle (fx.ts draws the tear at the same spot)
+  const into = s.jout !== undefined, jumps = (into || (s.jump ?? 0) > 0) && !!s.jt;
+  const cut = jumps ? (s.jt![0] - s.x) * Math.cos(s.a) + (s.jt![1] - s.y) * Math.sin(s.a) + riftAt(s.kind, into) : 0;
+  if (jumps && (into ? cut < -len / 2 : cut > len / 2)) return; // all of it is on the other side
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(s.a);
   ctx.scale(z, z);
-  if (jr > 0) {
-    ctx.globalCompositeOperation = 'lighter';
-    const tail = len * (0.8 + 7 * jr), g = ctx.createLinearGradient(-len * 0.3, 0, -len * 0.3 - tail, 0);
-    g.addColorStop(0, `rgba(220,245,255,${0.85 * Math.min(1, jr * 2)})`); g.addColorStop(0.3, `rgba(120,200,255,${0.45 * jr})`); g.addColorStop(1, 'rgba(60,120,255,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(-len * 0.3, -wid * 0.42); ctx.lineTo(-len * 0.3 - tail, -wid * 0.08); ctx.lineTo(-len * 0.3 - tail, wid * 0.08); ctx.lineTo(-len * 0.3, wid * 0.42); ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.scale(1 + 1.6 * jr * jr, 1 - 0.25 * jr);
+  if (jumps) {
+    ctx.beginPath();
+    if (into) ctx.rect(cut - len * 2, -wid * 2, len * 2, wid * 4); else ctx.rect(cut, -wid * 2, len * 2, wid * 4);
+    ctx.clip();
   }
   // engine glow at the stern
   if (enginesUp && s.kind !== 'station') {
@@ -462,11 +464,16 @@ function drawCapital(v: View, s: Ship): void {
   const livery: Livery = enemy ? 'enemy' : s.kind === 'freighter' ? 'hauler' : 'friendlyCapital';
   const sp = shipSprite(s.kind, livery, s.id);
   ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
-  if (jr > 0) {
+  if (jumps) {
+    // lit by the tear: the plating nearest to it burns white
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = Math.min(1, jr * 1.5);
-    ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
-    ctx.globalAlpha = 1;
+    for (const reach of [0.42, 0.37, 0.32, 0.27, 0.22, 0.17, 0.12, 0.08, 0.04]) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(into ? cut - len * reach : cut, -wid * 2, len * reach, wid * 4); ctx.clip();
+      ctx.globalAlpha = 0.17;
+      ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
+      ctx.restore();
+    }
     ctx.globalCompositeOperation = 'source-over';
   }
   drawDamage(ctx, s, len, wid);
@@ -478,7 +485,7 @@ function drawCapital(v: View, s: Ship): void {
   const label = `${s.name}${isHauler(s) ? '' : ' · ' + k.cls}`;
   // above the hull whatever its heading: half the projected height plus a gap
   const halfH = Math.abs(Math.sin(s.a)) * len / 2 + Math.abs(Math.cos(s.a)) * wid / 2;
-  if (labels) txt(ctx, label, x, y - halfH * z - 14, enemy ? C.ho : C.fr, 13, 'center');
+  if (labels && !jumps) txt(ctx, label, x, y - halfH * z - 14, enemy ? C.ho : C.fr, 13, 'center');
 }
 
 /** Beams: a red warning line while charging, then the beam itself. Drawn above ships. */

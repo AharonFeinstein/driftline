@@ -963,3 +963,17 @@ bar over the action, and no sound at all (scene events never reached sound.ts). 
   (solo 8/10/15/13/19/21/37), allies' extra hull 1.4 -> 1.25. The plain bot is weaker than the owner, so it was also run with its gun damage x3 / x6 and slow
   hull repair (6 seeds each): before 6/6 and 6/6 wins; now 3/6 and 6/6, wingmen shot down 5-14 (x6). One step further (hull 1.15, 2-4 more ships in most waves) = 0/6
   at both strengths. Plain bot now 1/9 (was 7/9 in the same run).
+
+## Breakwater's finale, jumps and acted wingmen (2026-12-22)
+
+- Owner: "just one carrier jumps in between you and the approaching forces, and can we make its flak cannons have a sort of battlestart galactica style effect?";
+  "the transports shoudl wait behind the capital ship until enemies are cleared". Resolute alone, 1450 m ahead of the lead, side on; Meridian and Steadfast are gone.
+  Batteries fire every 0.12 s (was 0.5, three ships): half the shells are aimed, half (all of them while the enemy is out of range) go to a wall 760 m out, 0.55 rad
+  either side. First try had the wall 1350 m out: off screen. Each burst crackles with 3-5 smaller pops and leaves soft smoke 2-3 s. Convoy speed 0 when she
+  arrives; it leaves when w6 and w7 are entirely gone (was: 2 left). Strong bot 6/6, finale 30-48 s, she takes ~no hull damage.
+- "how do the transports jump away without jumpgates", then "maybe smaller distances can jump alone?": that's the rule now (briefing, and Resolute's last line).
+- "a better jumping in effect its weird": the old rift was drawn across the middle of the arrived ship, with a stretched ghost. Now a tear off the stern; the hull is
+  clipped to what's through it, lit near it, and it snaps shut. JUMP.time 1.6 -> 2.2 s.
+- "there isnt enough emotion in the wingmen dialog recordings": Kokoro has no emotion control. Chatterbox (MIT, `~/chatterbox-tts`) copies the same two voices with an
+  exaggeration setting; 3-8 takes a line, kept only if Whisper hears the right words, then the most pitch movement that still sounds like them. Both wingmen used to
+  say identical lines; now each has their own. Its recordings carry an inaudible Perth watermark.

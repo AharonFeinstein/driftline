@@ -426,7 +426,7 @@ function applyRules(g: Game, ev: SimEvent[]): void {
         if (e.name === ACE_NAME) { say(g, CONTROL, named(ACE_DOWN, you)); if (m) m.story.vesk = 'dead'; }
         if (m) m.kills++;
         if (e.by === g.pid || g.players?.some((pl) => pl.id === e.by)) { if (chance(w, e.id, 0.45)) say(g, CONTROL, named(pick(w, e.id, KILL_LINES), you)); }
-        else if (killer && killer.team === 0 && killer.ai && (WINGMEN as readonly string[]).includes(killer.name) && chance(w, e.id, 0.6)) say(g, killer.name, named(pick(w, e.id, WING_KILL_LINES), you));
+        else if (killer && killer.team === 0 && killer.ai && (WINGMEN as readonly string[]).includes(killer.name) && chance(w, e.id, 0.6)) say(g, killer.name, named(pick(w, e.id, WING_KILL_LINES[killer.name as keyof typeof WING_KILL_LINES]), you));
       } else if (g.players?.some((pl) => pl.id === e.id)) {
         // co-op: the pilot ejects (coopRules)
       } else if (e.id === g.pid && ejectSolo(g, e)) {
@@ -463,7 +463,7 @@ function applyRules(g: Game, ev: SimEvent[]): void {
       const you = callsign(g, e.id);
       const by = w.ships.find((s) => s.id === e.id)?.name;
       w.ships.filter((s) => s.team === 0 && s.ai && !s.route && s.kind === 'wing' && (WINGMEN as readonly string[]).includes(s.name) && (s.wingOf === undefined || s.wingOf === by)).forEach((s, i) =>
-        say(g, s.name, named(pick(w, s.id, ORDER_REPLIES[e.o]), you), 0.3 + i * 0.7));
+        say(g, s.name, named(pick(w, s.id, ORDER_REPLIES[s.name as keyof typeof ORDER_REPLIES][e.o]), you), 0.3 + i * 0.7));
     }
   }
 }

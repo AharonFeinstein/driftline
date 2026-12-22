@@ -65,6 +65,15 @@ export function installShotHook(h: ShotHost): void {
     /** hold the camera zoom (whole-planet shots) */
     zoom(z: number) { h.view.cam.fixZ = z; },
     skirmish() { h.setGame(newGame('skirmish', 42)); },
+    /** Breakwater's last wave, from its alert on (waves 1-6 skipped, the player can't die) */
+    finale() {
+      const g = h.game(), m = g.mission, def = m ? MISSIONS[m.id] : undefined, p = player(g);
+      if (!m || !def) return;
+      const last = def.triggers.findIndex((t) => t.do.some((a) => a.t === 'spawn' && a.group === 'w7'));
+      for (let i = 0; i < last; i++) m.fired[i] = true;
+      m.flags.cw6 = g.world.t - 60;
+      if (p) p.minHull = p.hull;
+    },
     /** spawn mission groups now, placed relative to the convoy lead like the mission's spawn actions (Breakwater) */
     group(names: string[]) {
       const g = h.game(), def = g.mission ? MISSIONS[g.mission.id] : undefined, L = convoyLead(g.world, 'convoy'), ev: SimEvent[] = [];

@@ -343,18 +343,20 @@
   "text": "Cinderfall's beam is down. The haulers can breathe."
  },
  {
-  "key": "cb71d025",
+  "key": "3bbcb84c",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Her engines are gone. Cinderfall is dead in space."
+  "feel": 0.75,
+  "text": "Her engines are gone! Cinderfall is dead in space!"
  },
  {
-  "key": "41d43173",
+  "key": "02408a81",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Shield generator down. Her hull is soft now."
+  "feel": 0.65,
+  "text": "Shield generator's down! Hit her now, with everything!"
  },
  {
   "key": "d28304e0",
@@ -441,11 +443,12 @@
   "text": "Save it for the debrief, Wren. Just fly."
  },
  {
-  "key": "88bd851b",
+  "key": "f02468d9",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Harrow is scrap. Nice shooting."
+  "feel": 0.75,
+  "text": "Harrow is scrap! Oh, nice shooting!"
  },
  {
   "key": "54283e17",
@@ -511,11 +514,12 @@
   "text": "Convoy is moving. Five transports, all of them precious. Talon flight, stay on the transports. Everyone else, meet whatever comes."
  },
  {
-  "key": "5c413543",
+  "key": "8f1aadb4",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Long way to Breakwater. Let us keep it boring."
+  "feel": 0.75,
+  "text": "Long way to Breakwater. Let's keep it boring, please."
  },
  {
   "key": "e97b38b4",
@@ -553,11 +557,12 @@
   "text": "Heavy signatures ahead. Bombers. They want the transports. Stop them before they get in close."
  },
  {
-  "key": "9f552f16",
+  "key": "e917beb7",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Bombers first. Everyone on the bombers."
+  "feel": 0.65,
+  "text": "Bombers first! Everyone, get on those bombers!"
  },
  {
   "key": "858e9bef",
@@ -651,18 +656,20 @@
   "text": "Long-range contacts. A lot of them. Thirty plus, inbound on the convoy."
  },
  {
-  "key": "eda712f5",
+  "key": "4b45fb2f",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "That is not a wave. That is everything they have."
+  "feel": 0.75,
+  "text": "That's not a wave. That's everything they have!"
  },
  {
-  "key": "efd72320",
+  "key": "d6f79cda",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Control, tell me someone is coming."
+  "feel": 0.65,
+  "text": "Control, tell me someone is coming!"
  },
  {
   "key": "dc4fd69c",
@@ -672,25 +679,25 @@
   "text": "Working on it. Hold the convoy together. Every second counts."
  },
  {
-  "key": "ab74d040",
+  "key": "72f67dd4",
   "who": "Resolute",
   "voice": "am_onyx",
   "speed": 0.95,
-  "text": "Caldan battle group, on station. Flak batteries free. Escort, stay clear of our guns."
+  "text": "This is the Resolute. We are between you and them. All flak batteries, open fire."
  },
  {
-  "key": "05f16e8d",
+  "key": "e0baf12d",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
-  "text": "That is the Resolute! Three carriers! Now we have a fight."
+  "text": "One of the new battle carriers! Convoy, all stop. Stay behind her."
  },
  {
-  "key": "ee9403b1",
+  "key": "b677aa1d",
   "who": "Resolute",
   "voice": "am_onyx",
   "speed": 0.95,
-  "text": "Transports are jumping to safety. Good work, escort. The Republic owes you."
+  "text": "Transports, we are opening rifts for you. Jump when ready. Good work, escort. The Republic owes you."
  },
  {
   "key": "38e2011f",
@@ -812,396 +819,452 @@
   "text": "Vane is down. Ejected, but hurt. They will not fly again today."
  },
  {
-  "key": "073d757c",
+  "key": "b36aca50",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Splash one."
+  "feel": 0.75,
+  "text": "Yes! I got him! I got him!"
  },
  {
-  "key": "0b2eccb7",
+  "key": "3a53161c",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Got him."
+  "feel": 0.75,
+  "text": "Woo! Scratch one raider!"
  },
  {
-  "key": "e5f4ca2f",
+  "key": "9eea1cf6",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "That one is mine, Kestrel."
+  "feel": 0.75,
+  "text": "That one was mine, Kestrel!"
  },
  {
-  "key": "93fad179",
+  "key": "5b4e942e",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "That one is mine, Wren."
+  "feel": 0.75,
+  "text": "That one was mine, Wren!"
  },
  {
-  "key": "36c4b57e",
+  "key": "ac8b564d",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "That one is mine, Merlin."
+  "feel": 0.75,
+  "text": "That one was mine, Merlin!"
  },
  {
-  "key": "76e1b46d",
+  "key": "b34ad8b2",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "That one is mine, Shrike."
+  "feel": 0.75,
+  "text": "That one was mine, Shrike!"
  },
  {
-  "key": "f9ebf446",
+  "key": "cac83a39",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Scratch one raider."
+  "feel": 0.75,
+  "text": "Boom! Did you see that?"
  },
  {
-  "key": "2a1be03e",
+  "key": "3b2b31ac",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Copy, picking our own fights."
+  "feel": 0.75,
+  "text": "Finally! Weapons free!"
  },
  {
-  "key": "63b3a732",
+  "key": "dfab656b",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Weapons free."
+  "feel": 0.75,
+  "text": "Let's go hunting!"
  },
  {
-  "key": "8639fdff",
+  "key": "8a813181",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "We will cover you, Kestrel."
+  "feel": 0.75,
+  "text": "We've got your back, Kestrel!"
  },
  {
-  "key": "5d63d189",
+  "key": "33a5c82f",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "We will cover you, Wren."
+  "feel": 0.75,
+  "text": "We've got your back, Wren!"
  },
  {
-  "key": "4c3845ae",
+  "key": "c573227c",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "We will cover you, Merlin."
+  "feel": 0.75,
+  "text": "We've got your back, Merlin!"
  },
  {
-  "key": "f487097d",
+  "key": "9de87e73",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "We will cover you, Shrike."
+  "feel": 0.75,
+  "text": "We've got your back, Shrike!"
  },
  {
-  "key": "6b78ef0e",
+  "key": "0fb9d492",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Copy, engaging your target."
+  "feel": 0.75,
+  "text": "On it! Going in hot!"
  },
  {
-  "key": "b70b1139",
+  "key": "95348686",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "On it."
+  "feel": 0.75,
+  "text": "I see it! Moving in!"
  },
  {
-  "key": "562f81c2",
+  "key": "e65953f7",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Moving to attack."
+  "feel": 0.75,
+  "text": "Right with you! Let's finish this!"
  },
  {
-  "key": "e9428c6a",
+  "key": "be4c8d7b",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Forming on your wing."
+  "feel": 0.75,
+  "text": "Coming back to you!"
  },
  {
-  "key": "cc8ff4c0",
+  "key": "7e2109b5",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Copy, coming back."
+  "feel": 0.75,
+  "text": "Miss me already?"
  },
  {
-  "key": "e305c5ce",
+  "key": "28bed7fc",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "On your wing, Kestrel."
+  "feel": 0.75,
+  "text": "On your wing, Kestrel!"
  },
  {
-  "key": "0f46c13a",
+  "key": "05f1d3f8",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "On your wing, Wren."
+  "feel": 0.75,
+  "text": "On your wing, Wren!"
  },
  {
-  "key": "82db6335",
+  "key": "9947ba0b",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "On your wing, Merlin."
+  "feel": 0.75,
+  "text": "On your wing, Merlin!"
  },
  {
-  "key": "24d1c0ce",
+  "key": "4e52fafc",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "On your wing, Shrike."
+  "feel": 0.75,
+  "text": "On your wing, Shrike!"
  },
  {
-  "key": "cfb6ee60",
+  "key": "8bd1b49a",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Going for her engines."
+  "feel": 0.75,
+  "text": "Going for her engines!"
  },
  {
-  "key": "e06afb7b",
+  "key": "16077082",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Copy, disabling."
+  "feel": 0.75,
+  "text": "Let's see her run without engines!"
  },
  {
-  "key": "86d9cfe7",
+  "key": "630e2543",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Engines it is."
+  "feel": 0.75,
+  "text": "Engines! On my way!"
  },
  {
-  "key": "302e0bd5",
+  "key": "a66fd56c",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Stripping her guns."
+  "feel": 0.75,
+  "text": "I'll take her guns! Cover me!"
  },
  {
-  "key": "d0344135",
+  "key": "6c75225a",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Copy, hitting the turrets."
+  "feel": 0.75,
+  "text": "Let's pull her teeth!"
  },
  {
-  "key": "e7d77093",
+  "key": "a93947a9",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
-  "text": "Going after the turrets."
+  "feel": 0.75,
+  "text": "Going for the turrets! Wish me luck!"
  },
  {
-  "key": "8ebe50c4",
+  "key": "83f951dc",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Splash one."
+  "feel": 0.65,
+  "text": "Got him. Who's next?"
  },
  {
-  "key": "39bb120f",
+  "key": "bd1170f6",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Got him."
+  "feel": 0.65,
+  "text": "One less to worry about."
  },
  {
-  "key": "e73e12b7",
+  "key": "6a88d96b",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "That one is mine, Kestrel."
+  "feel": 0.65,
+  "text": "You're welcome, Kestrel."
  },
  {
-  "key": "d9a4e3c1",
+  "key": "6f2db2b3",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "That one is mine, Wren."
+  "feel": 0.65,
+  "text": "You're welcome, Wren."
  },
  {
-  "key": "859fd536",
+  "key": "720583f4",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "That one is mine, Merlin."
+  "feel": 0.65,
+  "text": "You're welcome, Merlin."
  },
  {
-  "key": "86f07ef5",
+  "key": "34073fcf",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "That one is mine, Shrike."
+  "feel": 0.65,
+  "text": "You're welcome, Shrike."
  },
  {
-  "key": "194f848e",
+  "key": "13600390",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Scratch one raider."
+  "feel": 0.65,
+  "text": "Should have stayed home."
  },
  {
-  "key": "aada2bc6",
+  "key": "3c9fef15",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Copy, picking our own fights."
+  "feel": 0.65,
+  "text": "My kind of order."
  },
  {
-  "key": "e7e61dda",
+  "key": "c2657e49",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Weapons free."
+  "feel": 0.65,
+  "text": "Weapons free. About time."
  },
  {
-  "key": "67c23007",
+  "key": "6411619b",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "We will cover you, Kestrel."
+  "feel": 0.65,
+  "text": "Go. I've got your back, Kestrel."
  },
  {
-  "key": "6e1e5491",
+  "key": "20a2a3e3",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "We will cover you, Wren."
+  "feel": 0.65,
+  "text": "Go. I've got your back, Wren."
  },
  {
-  "key": "adb4efa6",
+  "key": "21650604",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "We will cover you, Merlin."
+  "feel": 0.65,
+  "text": "Go. I've got your back, Merlin."
  },
  {
-  "key": "51e964c5",
+  "key": "acc22e7f",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "We will cover you, Shrike."
+  "feel": 0.65,
+  "text": "Go. I've got your back, Shrike."
  },
  {
-  "key": "93aca856",
+  "key": "7be349ac",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Copy, engaging your target."
+  "feel": 0.65,
+  "text": "I see it. Going in."
  },
  {
-  "key": "4a6bf9a1",
+  "key": "58c46ea8",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "On it."
+  "feel": 0.65,
+  "text": "Consider it dead."
  },
  {
-  "key": "c5fb0a2a",
+  "key": "f3147fd5",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Moving to attack."
+  "feel": 0.65,
+  "text": "With pleasure."
  },
  {
-  "key": "c3a50f32",
+  "key": "96b76a5a",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Forming on your wing."
+  "feel": 0.65,
+  "text": "Falling in. Try to keep up."
  },
  {
-  "key": "7c137478",
+  "key": "057f3f0c",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Copy, coming back."
+  "feel": 0.65,
+  "text": "Fine. Coming back."
  },
  {
-  "key": "57e7d5e6",
+  "key": "7fc56c3e",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "On your wing, Kestrel."
+  "feel": 0.65,
+  "text": "On your wing, Kestrel. Fly straight for once."
  },
  {
-  "key": "11fb87d2",
+  "key": "45df7942",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "On your wing, Wren."
+  "feel": 0.65,
+  "text": "On your wing, Wren. Fly straight for once."
  },
  {
-  "key": "f5df345d",
+  "key": "87bee63f",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "On your wing, Merlin."
+  "feel": 0.65,
+  "text": "On your wing, Merlin. Fly straight for once."
  },
  {
-  "key": "a87ed486",
+  "key": "954b9a5e",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "On your wing, Shrike."
+  "feel": 0.65,
+  "text": "On your wing, Shrike. Fly straight for once."
  },
  {
-  "key": "f9ff8af8",
+  "key": "e75f3c5e",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Going for her engines."
+  "feel": 0.65,
+  "text": "Going for her engines. She's not leaving."
  },
  {
-  "key": "a91160a3",
+  "key": "1d9d7bc0",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Copy, disabling."
+  "feel": 0.65,
+  "text": "She won't get far."
  },
  {
-  "key": "000d742f",
+  "key": "08e345da",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Engines it is."
+  "feel": 0.65,
+  "text": "Engines first. Smart."
  },
  {
-  "key": "d7cfb1ed",
+  "key": "b3044854",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Stripping her guns."
+  "feel": 0.65,
+  "text": "Taking her guns apart."
  },
  {
-  "key": "c6bde5cd",
+  "key": "114488ab",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Copy, hitting the turrets."
+  "feel": 0.65,
+  "text": "I hate those turrets."
  },
  {
-  "key": "4ae4af8b",
+  "key": "42d085ff",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
-  "text": "Going after the turrets."
+  "feel": 0.65,
+  "text": "Turrets. Fine. Keep them looking at you."
  },
  {
   "key": "6c14648e",
