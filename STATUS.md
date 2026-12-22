@@ -48,13 +48,14 @@ narrated intro played as live engine scenes. Published as an installable web app
   under fire (under 30 m = harmless dust); the path line turns red before a hard hit.
 - **Enemies**: raider, bomber, interceptor (dodges), lancer gunship, ace Vesk (flees at 30%).
 - **Missions**: data in `src/game/missions/`; story outcomes carry between missions (`driftline-story`).
-- **Breakwater** (`missions/breakwater.ts`, co-op or solo): escort 5 Wayfarer transports (turret, shield gen, engines)
+- **Breakwater** (`missions/breakwater.ts`, co-op or solo): escort 5 Wayfarer transports (turret, engines; no shield)
   flying a V (`Ship.vee`; a lead lost or crippled hands over) ~23 km: open space (3 waves), a still asteroid field
-  with a clear lane (2), open space (2). 15 allied fighters (Lark, Vane, Rook 1-5, Talon 1-6 escorting) relaunch from
-  Halcyon after each cleared wave. Waves come 20 s after the last is beaten; the convoy holds at the field edges if
+  with a clear lane (2), open space (2). Waves come in as 2-4 groups from different sides and share their targets out (`Ship.hunt`, `HUNT`): bombers and half
+  the raiders go for the transports, the rest for the escort. 13 allied fighters (Lark, Vane, Rook 1-5, Talon 1-6); after each cleared wave Halcyon relaunches
+  those who ejected in time (`COOP.eject` 50%), the rest are gone for good. Waves come 20 s after the last is beaten; the convoy holds at the field edges if
   needed. Wave 7 is a huge alert ("contacts inbound"); as it arrives three Bastion battle carriers (Resolute,
   Meridian, Steadfast: flak, turrets, beam) jump in through rifts (`sim/jump.ts`), then everyone jumps out. Win if
-  any transport arrives. Difficulty untuned on purpose (owner tests it).
+  any transport arrives. Tuned up twice (2026-12-22; it tips fast from easy to unwinnable, see HISTORY); owner to judge.
 - **Ship art**: generated sprites (`src/render/sprites/*.webp`, `scripts/sprites.py`: Gemini from concept sheets
   in `shots/concepts/`, magenta keyed); 2 Kite and 3 hauler variants by ship id; painter is the fallback.
   Subsystems too (`part-*.webp`). Capitals/haulers have Gemini damaged hulls (`*-dmg.webp`) shown through

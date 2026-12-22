@@ -944,3 +944,22 @@ bar over the action, and no sound at all (scene events never reached sound.ts). 
 - Owner: "sometimes in dialog, there needs to be a comma before kestrel". The commas were written; the voices left 0-70 ms there in most lines. Other punctuation
   didn't help every voice. `scripts/voice.py` now tops the gap up to 160 ms at the quietest spot before the name; 48 lines re-recorded under new keys
   (`voiceKey.ts`, so browsers don't keep the old files). Measured, not heard by ear.
+
+## Breakwater harder and spread out (2026-12-22)
+
+- Owner: "its too easy, but also the enemies seems to concertate on the player, lets spread the ships on the incoming waves out more, so they are flanking more,
+  and lets remove the shield generators from the transports. also lets stop having killed wingmen always come back, lets have a percentage that eject in time".
+- Measured with a bot flying the Heron (wingman AI, 1 km ahead of the convoy as a player does), 8 seeds, before: up to 10 enemies on the player at once, 3+ for
+  16-31 s; 14% of targeting on the convoy; no transport lost before wave 7; 13/13 wingmen after every wave. Cause: every enemy but the bombers picks the
+  nearest fighter, each wave was one ball ahead, and the player is out in front.
+- Now: 2-4 groups per wave from different sides; `HUNT.crowd` 1100 m per comrade already on a target; bombers and every other raider after the transports. Most
+  on the player at once 2-3 (rarely more), ~5% of targeting on the player, ~37% on the convoy. Transports: no generator, shield 520 -> 0.
+- Spread out alone made it easier (8/8 wins, no losses), so waves grew (solo 4/6/8/9/11/13/33 -> 7/9/14/12/18/20/36) and allies' extra hull went 1.7 -> 1.4. It tips
+  fast: hull 1.1 with 8/12/17/19.. = 0/8; 1.7 with +15% waves = 1/6; as shipped 6/9, 0-2 transports lost.
+- Ejecting: 50% by a deterministic roll at death (`m.gone`). Lark and Vane never die in the story: their failed roll is "Ejected, but hurt. They will not fly
+  again today." (2 lines recorded). Only where the mission relaunches fighters; elsewhere nothing changed. Escorts now fetch the player's pod when no
+  other wingman is left.
+- Owner after playing it: "its better, still a bit too easy... only lost one wingman. tweak it a little and push". Second step: one more raider in every wave
+  (solo 8/10/15/13/19/21/37), allies' extra hull 1.4 -> 1.25. The plain bot is weaker than the owner, so it was also run with its gun damage x3 / x6 and slow
+  hull repair (6 seeds each): before 6/6 and 6/6 wins; now 3/6 and 6/6, wingmen shot down 5-14 (x6). One step further (hull 1.15, 2-4 more ships in most waves) = 0/6
+  at both strengths. Plain bot now 1/9 (was 7/9 in the same run).

@@ -65,7 +65,7 @@ export function cleanCode(text: string): string | undefined {
 }
 
 /** Fields only the host's AI uses: left out of snapshots. */
-const DROP = new Set(['ev', 'evA', 'jit', 'orbit', 'orbitT', 'home', 'route', 'wp', 'routeSpeed', 'trail', 'trailDist', 'dside']);
+const DROP = new Set(['ev', 'evA', 'jit', 'orbit', 'orbitT', 'home', 'route', 'wp', 'routeSpeed', 'trail', 'trailDist', 'dside', 'hunt']);
 /** Numbers that need more than 0.1 precision: angles, times, thruster levels (-1..1). */
 const FINE = new Set(['a', 'va', 't', 'tf', 'ts', 'at', 'lag']);
 /**

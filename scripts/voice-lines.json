@@ -791,11 +791,25 @@
   "text": "Lark is down. Ejection confirmed, SAR is on the way."
  },
  {
+  "key": "6cae709f",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Lark is down. Ejected, but hurt. They will not fly again today."
+ },
+ {
   "key": "7d586c51",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
   "text": "Vane is down. Ejection confirmed, SAR is on the way."
+ },
+ {
+  "key": "de4bfdf3",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "Vane is down. Ejected, but hurt. They will not fly again today."
  },
  {
   "key": "073d757c",

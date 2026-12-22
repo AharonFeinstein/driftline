@@ -99,8 +99,8 @@ describe('Breakwater', () => {
 
   it('runs its waves in order, at least 20 s after each is beaten; the fleet jumps in for the last one and the convoy wins', () => {
     const g = newGame('mission', 4, 'breakwater'), w = g.world, m = g.mission!;
-    // a stand-in for real pilots: the player and the transports can't be destroyed
-    for (const s of w.ships) if (s.group === 'convoy' || s.id === g.pid) s.minHull = maxHull(s);
+    // a stand-in for real pilots: nobody on our side can be destroyed
+    for (const s of w.ships) if (s.team === 0) s.minHull = maxHull(s);
     const spawned: Record<string, number> = {}, cleared: Record<string, number> = {};
     for (let t = 0; t < 1500 && !g.over; t += STEP) {
       tickGame(g, {}, STEP);
@@ -117,6 +117,55 @@ describe('Breakwater', () => {
     expect(m.status).toBe('won');
     expect(m.objectives.convoy).toBe('done');
   }, 120_000);
+
+  it('waves come in from several sides, spread their targets out, and part of them goes for the transports', () => {
+    const g = newGame('mission', 6, 'breakwater'), w = g.world, m = g.mission!;
+    for (const s of w.ships) if (s.team === 0) s.minHull = maxHull(s);
+    const seen = new Set<string>();
+    for (let t = 0; t < 700 && !m.flags.sw7; t += STEP) {
+      tickGame(g, {}, STEP);
+      for (const id of ['w1', 'w2', 'w3', 'w4', 'w5', 'w6']) {
+        if (seen.has(id) || !m.flags['s' + id]) continue;
+        seen.add(id);
+        const L = convoyLead(w, 'convoy')!, foes = w.ships.filter((s) => s.group === id);
+        const sides = new Set(foes.map((s) => Math.round(Math.atan2(s.y - L.y, s.x - L.x) / 0.7)));
+        expect(sides.size, `${id}: groups round the convoy`).toBeGreaterThanOrEqual(2);
+        tickGame(g, {}, STEP);
+        const on = new Map<number, number>();
+        for (const s of foes) on.set(s.tgt, (on.get(s.tgt) ?? 0) + 1);
+        expect(Math.max(...on.values()), `${id}: most on one ship`).toBeLessThanOrEqual(4);
+        expect(on.get(g.pid) ?? 0).toBeLessThanOrEqual(3);
+        const convoy = foes.filter((s) => w.ships.some((o) => o.id === s.tgt && o.kind === 'transport')).length;
+        expect(convoy / foes.length, `${id}: share after the transports`).toBeGreaterThan(0.2);
+      }
+      if (Math.round(w.t * 60) % 300 === 0) for (const s of w.ships) if (s.team === 1 && m.flags['s' + s.group] && w.t - m.flags['s' + s.group!] > 10) s.dead = true;
+    }
+    expect(seen.size).toBe(6);
+  }, 60_000);
+
+  it('lost wingmen only come back if they ejected in time', () => {
+    const g = newGame('mission', 7, 'breakwater'), w = g.world, m = g.mission!;
+    tick(g, 1);
+    const lost = w.ships.filter((s) => s.team === 0 && s.kind === 'wing').map((s) => s.name);
+    for (const s of w.ships) if (lost.includes(s.name)) s.minHull = undefined;
+    for (const s of w.ships.filter((x) => lost.includes(x.name))) w.shots.push({ k: 'b', x: s.x, y: s.y, vx: s.vx, vy: s.vy, team: 1, o: -5, dmg: 5000, life: 1, tg: -1 });
+    tick(g, 1);
+    expect(w.ships.filter((s) => lost.includes(s.name))).toEqual([]);
+    const gone = m.gone ?? [];
+    expect(gone.length).toBeGreaterThan(1); // about half of 13
+    expect(gone.length).toBeLessThan(12);
+    for (let t = 0; t < 60 && !m.flags.cw1; t += STEP) { tickGame(g, {}, STEP); if (w.t > 16) for (const s of w.ships) if (s.team === 1) s.dead = true; }
+    expect(m.flags.cw1).toBeDefined();
+    expect(w.ships.filter((s) => lost.includes(s.name)).map((s) => s.name).sort()).toEqual(lost.filter((n) => !gone.includes(n)).sort());
+  });
+
+  it('transports have no shield generator, and no shield', () => {
+    const g = newGame('mission', 1, 'breakwater');
+    for (const s of g.world.ships.filter((x) => x.kind === 'transport')) {
+      expect(s.subs!.map((x) => x.kind)).toEqual(['turret', 'engine']);
+      expect(s.shield).toBe(0);
+    }
+  });
 
   it('the convoy holds at the field edge while a wave is still on it', () => {
     const g = newGame('mission', 5, 'breakwater'), w = g.world, m = g.mission!;

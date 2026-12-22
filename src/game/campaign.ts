@@ -11,7 +11,7 @@ import type { Command, Loadout, Ship, SimEvent, World } from '../sim/types';
 import { byId, createWorld, makeAce, nearestHostile, spawnShip } from '../sim/world';
 import { check, newMissionState, placeRocks, spawnGroup, type Act, type MissionDef, type MissionState } from './mission';
 import { MISSIONS } from './missions';
-import { ACE_DOWN, ACE_FLEE, ACE_NAME, aceEscaped, BAY_LINE, beamWarning, chance, CONTROL, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, named, OPENING_LINE, ORDER_REPLIES, pick, together, WAVE_LINES, WING_KILL_LINES, WINGMEN, wingDownLine } from './chatter';
+import { ACE_DOWN, ACE_FLEE, ACE_NAME, aceEscaped, BAY_LINE, beamWarning, chance, CONTROL, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, named, OPENING_LINE, ORDER_REPLIES, pick, together, WAVE_LINES, WING_KILL_LINES, WINGMEN, wingDownLine, wingGoneLine } from './chatter';
 
 export interface Msg {
   who: string;
@@ -270,12 +270,12 @@ function ejectSolo(g: Game, e: Extract<SimEvent, { t: 'boom' }>): boolean {
   return true;
 }
 
-/** The nearest wingman free to fetch a pod (no escorts, no ships on a route). */
+/** The nearest wingman free to fetch a pod (no ships on a route; an escort only when there's nobody else). */
 function rescuer(g: Game, x: number, y: number): Ship | undefined {
   let best: Ship | undefined, bd = Infinity;
   for (const s of g.world.ships) {
-    if (s.team !== 0 || !s.ai || s.dead || s.kind !== 'wing' || s.escort || s.route) continue;
-    const d = Math.hypot(s.x - x, s.y - y);
+    if (s.team !== 0 || !s.ai || s.dead || s.kind !== 'wing' || s.route) continue;
+    const d = Math.hypot(s.x - x, s.y - y) + (s.escort ? 1e6 : 0);
     if (d < bd) { bd = d; best = s; }
   }
   return best;
@@ -409,6 +409,9 @@ function countActs(g: Game, ev: SimEvent[], cmd: Command, dt: number): void {
   if (p?.abOn) add('boost', dt);
 }
 
+/** Does this mission send lost fighters out again (the `relaunch` action)? */
+const relaunches = (def: MissionDef | undefined): boolean => !!def?.triggers.some((tr) => tr.do.some((a) => a.t === 'relaunch'));
+
 function applyRules(g: Game, ev: SimEvent[]): void {
   const w = g.world, m = g.mission;
   for (const e of ev) {
@@ -435,7 +438,12 @@ function applyRules(g: Game, ev: SimEvent[]): void {
           m.status = 'lost'; m.endText = def.losePlayerText;
           if (def.losePlayerSay) say(g, def.losePlayerSay.who, def.losePlayerSay.text, 0.8);
         }
-      } else if (e.kind === 'wing') say(g, CONTROL, wingDownLine(e.name));
+      } else if (e.kind === 'wing') {
+        // where the carrier relaunches lost fighters, only those who ejected in time come back
+        const gone = !!m && relaunches(missionDef(g)) && !chance(w, e.id, COOP.eject);
+        if (gone) (m.gone ??= []).push(e.name);
+        say(g, CONTROL, gone ? wingGoneLine(e.name) : wingDownLine(e.name));
+      }
       else if (isHauler(e)) say(g, e.name, HAULER_BREACH);
     } else if (e.t === 'flee') { const ace = byId(w, e.id); say(g, e.name, named(ACE_FLEE, callsign(g, -1, ace?.x, ace?.y))); }
     else if (e.t === 'escaped') { say(g, CONTROL, aceEscaped(e.name)); if (m) { m.dead.push(e.name); if (e.name === ACE_NAME) m.story.vesk = 'escaped'; } }
@@ -477,7 +485,7 @@ function runMission(g: Game, ev: SimEvent[]): void {
       else if (a.t === 'relaunch') {
         const c = w.ships.find((s) => s.name === a.from && !s.dead);
         if (!c) continue;
-        const [bx, by] = bayPos(c), lost = def.groups.start.filter((p) => p.kind === 'wing' && !p.player && !w.ships.some((s) => s.name === p.name));
+        const [bx, by] = bayPos(c), lost = def.groups.start.filter((p) => p.kind === 'wing' && !p.player && !m.gone?.includes(p.name) && !w.ships.some((s) => s.name === p.name));
         lost.forEach((p, i) => {
           spawnGroup(w, [{ ...p, x: bx + Math.cos(c.a) * (COOP.launchAhead + i * 90), y: by + Math.sin(c.a) * (COOP.launchAhead + i * 90), a: c.a }]);
           const s = w.ships[w.ships.length - 1];

@@ -43,26 +43,29 @@ const TALON = ['Tern', 'Petrel', 'Gannet', 'Skua', 'Fulmar', 'Auk'];
 // neighbours, a transport is 368 m long)
 const VEE: [number, number][] = [[0, 0], [-300, -250], [-300, 250], [-600, -500], [-600, 500]];
 
-/** allied fighters here are veterans: sturdier than Kite wingmen elsewhere (balance runs: they died out by wave 5) */
-const ALLY_HULL = 1.7;
+/** allied fighters here are veterans: sturdier than Kite wingmen elsewhere, but they can be worn down now that some are lost for good (was 1.7) */
+const ALLY_HULL = 1.25;
 const rel = (x: number, y: number): [number, number] => [START[0] + x, START[1] + y];
 const ally = (kind: ShipKind, name: string, x: number, y: number, more: Partial<SpawnSpec> = {}): SpawnSpec =>
   ({ kind, team: 0, name, x: rel(x, y)[0], y: rel(x, y)[1], a: 0, hullMult: ALLY_HULL, ...more });
 
 /**
- * An enemy wave, spawned relative to the convoy lead (x m ahead, y m beside, facing back at it). `n`: ships of
- * each kind for one pilot; `more`: extra ships for 2, 3 and 4 pilots (each extra is a raider unless listed).
+ * An enemy wave. It comes in as separate groups from several sides at once (`from`: where, relative to the convoy lead: x m
+ * ahead, y m to starboard; owner: "spread the ships on the incoming waves out more, so they are flanking more"), the ships
+ * dealt out between them, each group loose. Bombers and every other raider go for the transports, the rest for the
+ * escort, and they share their targets out (Ship.hunt). `n`: ships of each kind for one pilot; `more`: extra ships
+ * for 2, 3 and 4 pilots (each extra is a raider unless listed).
  */
-function wave(id: string, x: number, y: number, n: Partial<Record<ShipKind, number>>, more: [number, number, number], extra: ShipKind[] = []): SpawnSpec[] {
+function wave(id: string, from: [number, number][], n: Partial<Record<ShipKind, number>>, more: [number, number, number], extra: ShipKind[] = []): SpawnSpec[] {
   const out: SpawnSpec[] = [];
-  const a = Math.atan2(-y, -x);
   const count: Record<string, number> = {};
   const add = (kind: ShipKind, minPilots: number) => {
-    const i = out.length, ring = Math.floor(i / 8), k = i % 8;
-    const sx = x + Math.cos(k * 0.785 + ring) * (90 + ring * 110), sy = y + Math.sin(k * 0.785 + ring) * (90 + ring * 110);
+    const i = out.length, [x, y] = from[i % from.length], k = Math.floor(i / from.length);
+    const r = k ? 170 + 60 * k : 0, sx = x + Math.cos(k * 2.4) * r, sy = y + Math.sin(k * 2.4) * r;
     count[kind] = (count[kind] ?? 0) + 1;
     const label = kind === 'raider' ? 'Raider' : kind === 'bomber' ? 'Bomber' : kind === 'interceptor' ? 'Interceptor' : 'Lancer';
-    out.push({ kind, team: 1, name: `${label} ${id.slice(1)}-${count[kind]}`, x: Math.round(sx), y: Math.round(sy), a, group: id, ...(minPilots > 1 ? { minPilots } : {}) });
+    const hunt = kind === 'bomber' || (kind === 'raider' && count[kind] % 2 === 0) ? 'convoy' : 'escorts';
+    out.push({ kind, team: 1, name: `${label} ${id.slice(1)}-${count[kind]}`, x: Math.round(sx), y: Math.round(sy), a: Math.atan2(-y, -x), group: id, hunt, ...(minPilots > 1 ? { minPilots } : {}) });
   };
   for (const [kind, c] of Object.entries(n) as [ShipKind, number][]) for (let i = 0; i < c; i++) add(kind, 1);
   more.forEach((c, j) => { for (let i = 0; i < c; i++) add(extra[(i + j) % Math.max(1, extra.length)] ?? 'raider', j + 2); });
@@ -106,19 +109,17 @@ export const BREAKWATER: MissionDef = {
       ...TALON.map((n, j) => { const i = j + 1; return ally('wing', n, -300 - i * 60, (i % 2 ? -1 : 1) * 560, { escort: 'convoy', slot: (i % 2 ? -1 : 1) * Math.ceil(i / 2) }); }),
     ],
     // open space: three waves, each bigger
-    w1: wave('w1', 3200, -1300, { raider: 4 }, [2, 1, 1]),
-    w2: wave('w2', 3000, 1600, { raider: 4, interceptor: 2 }, [2, 2, 1], ['raider', 'interceptor']),
-    w3: wave('w3', 3300, -400, { raider: 5, bomber: 2, interceptor: 1 }, [3, 2, 2], ['bomber', 'raider', 'raider']),
-    // the field: out of the rocks on both flanks, then from ahead with Vesk
-    w4: [...wave('w4', 900, -2100, { interceptor: 2, raider: 2, bomber: 1 }, [2, 1, 1], ['raider', 'bomber']),
-      ...wave('w4', 700, 2200, { interceptor: 2, raider: 1, bomber: 1 }, [1, 1, 1], ['interceptor'])],
-    w5: [...wave('w5', 2900, 300, { raider: 5, bomber: 3, interceptor: 1, gunship: 1 }, [3, 2, 2], ['bomber', 'raider', 'interceptor']),
+    w1: wave('w1', [[3300, -700], [900, -3100]], { raider: 8 }, [2, 1, 1]),
+    w2: wave('w2', [[2700, 1900], [-1500, 2900]], { raider: 7, interceptor: 3 }, [2, 2, 1], ['raider', 'interceptor']),
+    w3: wave('w3', [[3400, -300], [700, 3200], [700, -3200]], { bomber: 4, raider: 8, interceptor: 3 }, [3, 2, 2], ['bomber', 'raider', 'raider']),
+    // the field: out of the rocks on both sides, ahead and behind, then from ahead and both flanks with Vesk
+    w4: wave('w4', [[1500, -2000], [1300, 2100], [-1300, -2100], [-1500, 2000]], { bomber: 3, raider: 6, interceptor: 4 }, [3, 2, 2], ['raider', 'bomber', 'interceptor']),
+    w5: [...wave('w5', [[2900, 300], [300, -2800], [300, 2800]], { bomber: 5, raider: 8, interceptor: 3, gunship: 2 }, [3, 2, 2], ['bomber', 'raider', 'interceptor']),
       { kind: 'interceptor', team: 1, name: ACE, x: 3200, y: 0, a: Math.PI, ace: true, group: 'w5' }],
     // open space again
-    w6: wave('w6', 3200, -1800, { raider: 6, interceptor: 3, bomber: 3, gunship: 1 }, [4, 3, 3], ['raider', 'bomber', 'interceptor']),
-    // the big one: far out ahead, so it's seen coming for half a minute
-    w7: [...wave('w7', 9000, -900, { raider: 8, bomber: 4, interceptor: 3, gunship: 2 }, [3, 2, 2], ['raider', 'bomber']),
-      ...wave('w7', 9300, 1000, { raider: 8, bomber: 4, interceptor: 3, gunship: 1 }, [3, 2, 2], ['raider', 'interceptor'])],
+    w6: wave('w6', [[3100, -1500], [2600, 2300], [-900, -3200], [-900, 3200]], { bomber: 6, raider: 9, interceptor: 4, gunship: 2 }, [4, 3, 3], ['raider', 'bomber', 'interceptor']),
+    // the big one: far out ahead on a wide front, so it's seen coming for half a minute
+    w7: wave('w7', [[9000, -3600], [9400, -1200], [9400, 1200], [9000, 3600]], { bomber: 9, raider: 18, interceptor: 6, gunship: 4 }, [6, 4, 4], ['raider', 'bomber', 'raider', 'interceptor']),
     // the Caldan battle group jumps in round the convoy
     fleet: [
       { kind: 'bastion', team: 0, name: FLEET, x: 1300, y: -1900, a: 0, group: 'fleet', jump: true },

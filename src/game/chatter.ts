@@ -29,6 +29,8 @@ export const aceEscaped = (name: string) => `${name} broke off and jumped out. W
 export const KILL_LINES = ['Good kill, {you}.', 'Confirmed kill. Keep it up.', 'Splash one for {you}.'];
 export const WING_KILL_LINES = ['Splash one.', 'Got him.', 'That one is mine, {you}.', 'Scratch one raider.'];
 export const wingDownLine = (name: string) => `${name} is down. Ejection confirmed, SAR is on the way.`;
+/** Missions that relaunch fighters (Breakwater): this one won't be back. Lark and Vane live on in the story, so they're only hurt. */
+export const wingGoneLine = (name: string) => ((WINGMEN as readonly string[]).includes(name) ? `${name} is down. Ejected, but hurt. They will not fly again today.` : `${name} is gone. No ejection.`);
 export const HAULER_BREACH = 'Hull breach! We are breaking up!';
 export const MISSILE_WARNING = 'Missile launch detected. Drop flares.';
 export const beamWarning = (name: string) => `${name} is charging its beam. Watch for the red line.`;

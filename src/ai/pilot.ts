@@ -3,7 +3,7 @@
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl, dist, lead, rnd, wrapA } from '../sim/math';
 import { hitR, isCapital, isHauler, isPod, jumping, subAlive, targetOf, type Target } from '../sim/targets';
-import { ACE, AVOID, BEAM, CONVOY, DODGE, ESCORT, DODGERS, ENEMY_AI, FORM, GUN, GUNSHIP_AI, RAIDER_SCREEN, RESCUE, ROUTE, SHIPS, STANDOFF, WARSHIP, WING_AUTO, WING_CAPITAL } from '../sim/tuning';
+import { ACE, AVOID, BEAM, CONVOY, DODGE, ESCORT, DODGERS, ENEMY_AI, FORM, GUN, GUNSHIP_AI, HUNT, RAIDER_SCREEN, RESCUE, ROUTE, SHIPS, STANDOFF, WARSHIP, WING_AUTO, WING_CAPITAL } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { maxHull, nearestHostile } from '../sim/world';
 import { lockTime } from '../sim/step';
@@ -143,6 +143,19 @@ function beamDodge(w: World, s: Ship): number | undefined {
   return undefined;
 }
 
+/** For an enemy with a `hunt`: the nearest ship it's after, counting each comrade already on one as extra distance. */
+function sharedPrey(w: World, s: Ship): Ship | undefined {
+  const on = new Map<number, number>();
+  for (const e of w.ships) if (e !== s && !e.dead && e.team === s.team && e.tgt >= 0) on.set(e.tgt, (on.get(e.tgt) ?? 0) + 1);
+  let best: Ship | undefined, bd = Infinity;
+  for (const o of w.ships) {
+    if (o.dead || o.team === s.team || isPod(o) || jumping(o) || (s.hunt === 'convoy' ? !isHauler(o) : isCapital(o))) continue;
+    const d = dist(o, s) + (on.get(o.id) ?? 0) * HUNT.crowd;
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+
 function bestThreat(w: World, s: Ship, leader: Ship): Ship | undefined {
   const A = WING_AUTO;
   let best: Ship | undefined, bs = -Infinity;
@@ -183,12 +196,12 @@ function chooseTarget(w: World, s: Ship, leader: Ship | undefined): Target | und
     s.tgt = part ? part.id : -1;
     return part;
   }
-  const pick = s.kind === 'bomber' ? nearestCapital(w, s, true) ?? nearestHostile(w, s)
+  const pick = (s.hunt && sharedPrey(w, s)) || (s.kind === 'bomber' ? nearestCapital(w, s, true) ?? nearestHostile(w, s)
     : s.kind === 'raider' ? nearestFighter(w, s, RAIDER_SCREEN) ?? nearestHostile(w, s)
     // gunships and interceptors hunt the escort fighters, not the haulers
     : s.kind === 'gunship' || s.kind === 'interceptor' ? nearestFighter(w, s, Infinity) ?? nearestHostile(w, s)
     : s.team === leader?.team ? nearestFighter(w, s, Infinity)
-    : nearestHostile(w, s);
+    : nearestHostile(w, s));
   s.tgt = pick ? pick.id : -1;
   t = pick ? targetOf(w, pick.id) : undefined;
   return t;

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { VOICES, voiceKey } from '../src/audio/voiceKey';
-import { ACE_DOWN, ACE_FLEE, ACE_NAME, BAY_LINE, CONTROL, aceEscaped, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, named, ORDER_REPLIES, WING_KILL_LINES, beamWarning, wingDownLine } from '../src/game/chatter';
+import { ACE_DOWN, ACE_FLEE, ACE_NAME, BAY_LINE, CONTROL, aceEscaped, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, named, ORDER_REPLIES, WING_KILL_LINES, beamWarning, wingDownLine, wingGoneLine } from '../src/game/chatter';
 import { COOP_NAMES } from '../src/game/campaign';
 import { MISSION_LIST } from '../src/game/missions';
 import { INTRO, NARRATOR } from '../src/game/story';
@@ -16,7 +16,7 @@ export function voiceLines(): { key: string; who: string; voice: string; speed: 
   for (const m of MISSION_LIST) if (m.losePlayerSay) said.push([m.losePlayerSay.who, m.losePlayerSay.text]);
   const wing = ['Lark', 'Vane'];
   for (const t of KILL_LINES) toEach(CONTROL, t);
-  for (const n of wing) said.push([CONTROL, wingDownLine(n)]);
+  for (const n of wing) said.push([CONTROL, wingDownLine(n)], [CONTROL, wingGoneLine(n)]);
   for (const n of wing) for (const t of [...WING_KILL_LINES, ...Object.values(ORDER_REPLIES).flat()]) toEach(n, t);
   for (const n of ['Hauler Tamsin', 'Hauler Brack', 'Hauler Oriel', 'Wren']) said.push([n, HAULER_BREACH]);
   for (const p of INTRO) said.push([NARRATOR, p.text]);

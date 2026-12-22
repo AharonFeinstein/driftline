@@ -40,6 +40,8 @@ export interface SpawnSpec {
   vee?: [number, number];
   /** escort fighter guarding this group (Ship.escort) */
   escort?: string;
+  /** what an enemy in a raid goes for (Ship.hunt) */
+  hunt?: 'convoy' | 'escorts';
   /** arrives by jumping in (a rift opens, then it races in) */
   jump?: boolean;
   /** only spawned with at least this many human pilots (co-op waves grow with the team) */
@@ -165,6 +167,8 @@ export interface MissionState {
   arrived: Record<string, number>;
   lost: Record<string, number>;
   dead: string[];
+  /** AI wingmen who didn't eject in time: the carrier can't relaunch them (`relaunch`) */
+  gone?: string[];
   kills: number;
   /** tutorial support */
   flags: Record<string, number>;
@@ -227,6 +231,7 @@ export function spawnGroup(w: World, specs: SpawnSpec[], o: SpawnOpts = {}): num
     if (p.player) { pid = s.id; s.assist = false; } // the player's one flight mode (AI pilots keep assist)
     if (p.vee) s.vee = [p.vee[0], p.vee[1]];
     if (p.escort) s.escort = p.escort;
+    if (p.hunt) s.hunt = p.hunt;
     if (p.jump) jumpIn(s, o.ev ?? []);
   }
   return pid;

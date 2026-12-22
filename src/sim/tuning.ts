@@ -89,7 +89,6 @@ const CARRIER_SUBS: SubSpec[] = [
 // convoy transport: one small turret on the spine, the shield generator amidships, the engine block at the stern
 const TRANSPORT_SUBS: SubSpec[] = [
   { kind: 'turret', name: 'Turret', ox: 38, oy: 0, r: 12, hp: 170 },
-  { kind: 'shieldgen', name: 'Shield generator', ox: -14, oy: 0, r: 15, hp: 260 },
   { kind: 'engine', name: 'Engines', ox: -80, oy: 0, r: 17, hp: 300 },
 ];
 // Bastion-class battle carrier (the Caldan Republic's modern fleet): a spinal beam, four flak batteries for fighters,
@@ -124,7 +123,7 @@ export const SHIPS: Record<ShipKind, ShipClass> = {
     path: scalePath('M265 0L230-40 150-80-200-88-265-60-265 60-200 88 150 80 230 40Z', CAPITAL_SCALE.carrier) },
   freighter: { r: 122, len: 243, wid: 83, hull: 1600, shield: 0, cruise: 70, fwd: 18, rev: 14, side: 8, maxTurn: 0.3, angAcc: 0.25, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Ore hauler',
     path: scalePath('M76 0L62-18 30-26-60-26-76-18-76 18-60 26 30 26 62 18Z', CAPITAL_SCALE.freighter) },
-  transport: { r: Math.round(92 * CAPITAL_SCALE.transport), len: Math.round(184 * CAPITAL_SCALE.transport), wid: Math.round(54 * CAPITAL_SCALE.transport), hull: 1700, shield: 520, cruise: 85, fwd: 20, rev: 16, side: 10, maxTurn: 0.28, angAcc: 0.22, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Wayfarer transport', subs: scaleSubs(TRANSPORT_SUBS, CAPITAL_SCALE.transport),
+  transport: { r: Math.round(92 * CAPITAL_SCALE.transport), len: Math.round(184 * CAPITAL_SCALE.transport), wid: Math.round(54 * CAPITAL_SCALE.transport), hull: 1700, shield: 0, cruise: 85, fwd: 20, rev: 16, side: 10, maxTurn: 0.28, angAcc: 0.22, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Wayfarer transport', subs: scaleSubs(TRANSPORT_SUBS, CAPITAL_SCALE.transport),
     path: scalePath('M92 0L76-15 44-25-62-27-92-17-92 17-62 27 44 25 76 15Z', CAPITAL_SCALE.transport) },
   bastion: { r: Math.round(262 * CAPITAL_SCALE.bastion), len: Math.round(524 * CAPITAL_SCALE.bastion), wid: Math.round(213 * CAPITAL_SCALE.bastion), hull: 7500, shield: 2600, cruise: 60, fwd: 14, rev: 12, side: 6, maxTurn: 0.1, angAcc: 0.07, gunCd: 99, dmg: 0, mis: 0, cms: 0, pts: 0, cls: 'Bastion-class battle carrier', subs: scaleSubs(BASTION_SUBS, CAPITAL_SCALE.bastion),
     path: scalePath('M262 0L222-46 120-84-180-90-262-64-262 64-180 90 120 84 222 46Z', CAPITAL_SCALE.bastion) },
@@ -264,8 +263,10 @@ export const RESCUE = { count: 2, approach: 0.8, minSpeed: 25 };
  * Co-op: `perPilot`: each pilot after the first makes the waves this much bigger (2 pilots x1.5, 4 x2.5).
  * `maxPilots`: players in one game. `launchAhead`: a relaunched fighter starts this far up the runway from the
  * touchdown spot. `spacing`: m between pilots side by side at the start.
+ * `eject`: in a mission that relaunches its lost fighters (Breakwater), the chance that an AI pilot got out in time; the rest
+ * are gone for good.
  */
-export const COOP = { perPilot: 0.5, maxPilots: 4, launchAhead: 120, spacing: 140 };
+export const COOP = { eject: 0.5, perPilot: 0.5, maxPilots: 4, launchAhead: 120, spacing: 140 };
 
 /**
  * Skirmish and co-op start calm (owner: "at least 5 seconds when starting to get orientated before first wave
@@ -387,6 +388,11 @@ export const GUNSHIP_AI = { standoff: 1100, missile: 0.008 };
 export const FORM = { back: 70, side: 75, gain: 1.6 };
 /** A waypoint counts as reached within this distance. */
 export const ROUTE = { reach: 140 };
+/**
+ * Enemies with a `hunt` (Breakwater's waves) share their targets out: each one already on a target makes it look this
+ * much further away (m), so they don't all pick the nearest ship (owner: "the enemies seem to concentrate on the player").
+ */
+export const HUNT = { crowd: 1100 };
 /** Raiders go after any escort fighter within this range before attacking haulers. */
 export const RAIDER_SCREEN = 1800;
 /**

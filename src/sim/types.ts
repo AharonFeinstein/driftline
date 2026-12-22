@@ -142,6 +142,8 @@ export interface Ship extends Body {
   vee?: [number, number];
   /** escort fighter: guards this mission group (its lead ship is its leader) instead of the human pilot */
   escort?: string;
+  /** a raid on a convoy (Breakwater): this enemy goes for the haulers, or for the escort fighters; either way they spread out (HUNT) */
+  hunt?: 'convoy' | 'escorts';
 }
 
 export interface Shot extends Body {
