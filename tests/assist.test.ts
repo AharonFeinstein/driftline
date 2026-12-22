@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assist, ASSIST, newAssist, pickTarget } from '../src/input/assist';
+import { assist, ASSIST, gunsAim, newAssist, newGuns, pickTarget } from '../src/input/assist';
 import { STEP, step } from '../src/sim/step';
 import type { Command, Shot } from '../src/sim/types';
 import { createWorld, spawnShip } from '../src/sim/world';
@@ -109,5 +109,61 @@ describe('phone assists', () => {
       for (const e of step(w, { [p.id]: c }, STEP)) if (e.t === 'mis' && e.id === p.id) launched = true;
     }
     expect(launched).toBe(true);
+  });
+});
+
+describe('phone Guns: lock, chase or strafe', () => {
+  const setup = (tx: number, ty: number) => {
+    const w = arena();
+    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me');
+    const t = spawnShip(w, 'raider', 1, tx, ty, 0, 'them');
+    p.tgt = t.id;
+    return { w, p, t };
+  };
+
+  it('pressing Guns with the target well off the nose does not swing round to it: the stick steers', () => {
+    const { w, p } = setup(-800, 300); // behind
+    const g = newGuns();
+    for (let i = 0; i < 30; i++) expect(gunsAim(g, w, p, true, 0, 0)).toEqual({ locked: false });
+  });
+
+  it('with the target near the nose: centred or sideways stick strafes (nose on target), toward it chases', () => {
+    const { w, p } = setup(900, 250); // ~16 deg off
+    const g = newGuns();
+    const a = gunsAim(g, w, p, true, 0, 0);
+    expect(a.locked).toBe(true);
+    expect(a.aim!).toBeGreaterThan(0.1);
+    expect(gunsAim(g, w, p, true, 0, 1).locked).toBe(true); // stick sideways (90 deg off the target): strafe
+    expect(gunsAim(g, w, p, true, 1, 0.2)).toEqual({ locked: false }); // toward it: chase, stick steers
+    // a little hysteresis: stays chasing at ~45 deg off the target, back to strafing past ~55
+    const toT = a.aim!;
+    expect(gunsAim(g, w, p, true, Math.cos(toT + 0.8), Math.sin(toT + 0.8)).locked).toBe(false);
+    expect(gunsAim(g, w, p, true, Math.cos(toT + 1.1), Math.sin(toT + 1.1)).locked).toBe(true);
+    expect(gunsAim(g, w, p, true, Math.cos(toT + 0.8), Math.sin(toT + 0.8)).locked).toBe(true);
+  });
+
+  it('a lock lasts the press: the target turning away keeps it; letting go and the target dying end it', () => {
+    const { w, p, t } = setup(900, 0);
+    const g = newGuns();
+    expect(gunsAim(g, w, p, true, 0, 0).locked).toBe(true);
+    t.x = -500; t.y = 400; // now behind you: still locked (you chose it)
+    expect(gunsAim(g, w, p, true, 0, 0).locked).toBe(true);
+    gunsAim(g, w, p, false, 0, 0);
+    expect(gunsAim(g, w, p, true, 0, 0).locked).toBe(false); // new press, target behind: no lock
+    t.x = 900; t.y = 0;
+    gunsAim(g, w, p, false, 0, 0);
+    expect(gunsAim(g, w, p, true, 0, 0).locked).toBe(true);
+    t.dead = true;
+    expect(gunsAim(g, w, p, true, 0, 0).locked).toBe(false);
+  });
+
+  it('auto-target only picks enemies ahead of where you are heading', () => {
+    const w = arena();
+    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me');
+    spawnShip(w, 'raider', 1, 0, 400, 0, 'beside'); // 90 deg off
+    expect(pickTarget(w, p, 0)).toBeUndefined();
+    const ahead = spawnShip(w, 'raider', 1, 2000, 900, 0, 'ahead'); // ~24 deg off, far
+    expect(pickTarget(w, p, 0)).toBe(ahead.id);
+    expect(pickTarget(w, p, Math.PI / 2)).not.toBe(ahead.id); // steering toward the one beside
   });
 });

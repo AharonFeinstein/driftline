@@ -756,3 +756,17 @@ names", "in co-op, the ai wings should split and form up on each player", "trans
   pending `tgt`), and phone auto-target doesn't switch while Guns is locked on a target (it swung the nose).
 - Pinch (two fingers down together) or mouse wheel zooms, `CAMERA.userMin/userMax` 0.5-2x on top of the automatic
   zoom, saved (`driftline-zoom`).
+
+## 2026-12-22: phone aiming felt like it wasn't yours
+
+Owner: "the auto-target auto-turning makes it feel a bit like you are not really in control, and the turning lock
+while firing (to allow strafing) is good on one hand but ... user wants to keep firing while chasing or aiming".
+Cause: holding Guns locked the nose on whatever auto-target had picked, anywhere around you (0.55x turn rate),
+and the stick then only slid the ship.
+- The lock engages at the press only if the target's aim point is within `STRAFE_LOCK.grab` (0.7 rad, ~40 deg) of
+  the nose; otherwise Guns just fires and the stick steers. A lock lasts the press (ends on release or kill).
+- While locked, the stick picks: within `chaseIn` (0.7) of the target = chase (nose follows the stick, gimbal
+  aims); past `chaseOut` (0.95) or centred = strafe (nose on the target). `gunsAim()` in assist.ts.
+- Auto-target only picks within `ASSIST.cone` (1.05 rad, ~60 deg) of the steering direction and never switches
+  while Guns is held. A new target's bracket closes in from 2.6x size (hud.ts) so the change is visible.
+- Not done: an "aim help" strength setting; tilt to slide (owner's idea, unsure; see the chat of this date).

@@ -405,4 +405,13 @@ export const AVOID = { ahead: 0.9, margin: 70 };
  * Holding Guns on a phone locks the nose on the target's lead point within `range`, turning at most `turn`
  * x the ship's turn rate (owner: the auto-turn toward enemies was too strong; was full rate).
  */
-export const STRAFE_LOCK = { range: 1800, turn: 0.55 };
+export const STRAFE_LOCK = {
+  range: 1800,
+  turn: 0.55,
+  /** pressing Guns locks on only if the target's aim point is this close to the nose (rad, ~40 deg) */
+  grab: 0.7,
+  /** while locked, a stick pushed within `chaseIn` of the target chases it (the nose follows the stick, the
+   *  gimbal aims); it goes back to strafing (nose on the target) once pushed past `chaseOut` */
+  chaseIn: 0.7,
+  chaseOut: 0.95,
+};

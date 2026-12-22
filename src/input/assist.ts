@@ -2,15 +2,18 @@
 // only produce Command fields (tgt, fire, missile, cm, gimbal), so they work the same over the network.
 import { lead, wrapA } from '../sim/math';
 import { isCapital, targetOf } from '../sim/targets';
-import { GIMBAL } from '../sim/tuning';
+import { GIMBAL, STRAFE_LOCK } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { gunSpec } from '../sim/step';
+import { TOUCH_FACE } from './command';
 
 export const ASSIST = {
   /** auto-target: only enemies this close */
   range: 2600,
   /** how much being off to the side counts against a target (per radian off your heading) */
   sidePenalty: 1.2,
+  /** auto-target only picks enemies within this angle of the way you're heading (rad, ~60 deg) */
+  cone: 1.05,
   /** capital ships count as this much further away (fighters first) */
   capitalPenalty: 1500,
   /** re-check the auto target this often (s); switch only if the new one is this much better */
@@ -41,11 +44,12 @@ function score(p: Ship, heading: number, t: { x: number; y: number }, capital: b
   return d * (1 + off * ASSIST.sidePenalty) + (capital ? ASSIST.capitalPenalty : 0);
 }
 
-/** The best enemy ship to fight: close, roughly ahead, fighters before capital ships. */
+/** The best enemy ship to fight: close, ahead (within `ASSIST.cone`), fighters before capital ships. */
 export function pickTarget(w: World, p: Ship, heading: number): number | undefined {
   let best: number | undefined, bs = Infinity;
   for (const s of w.ships) {
     if (s.dead || s.team === p.team || Math.hypot(s.x - p.x, s.y - p.y) > ASSIST.range) continue;
+    if (Math.abs(wrapA(Math.atan2(s.y - p.y, s.x - p.x) - heading)) > ASSIST.cone) continue;
     const v = score(p, heading, s, isCapital(s));
     if (v < bs) { bs = v; best = s.id; }
   }
@@ -54,8 +58,8 @@ export function pickTarget(w: World, p: Ship, heading: number): number | undefin
 
 /**
  * Fill in the assisted parts of a phone pilot's command. `heading`: the way the pilot is steering
- * (stick direction, or the nose). `hold`: Guns is held with the nose locked on the target: keep that target
- * (switching mid-run swung the nose to another ship). Call once per sim step.
+ * (stick direction, or the nose). `hold`: Guns is held: keep the target (switching mid-run swung the nose to
+ * another ship). Call once per sim step.
  */
 export function assist(st: AssistState, w: World, p: Ship, c: Command, heading: number, dt: number, hold = false): void {
   c.gimbal = true;
@@ -86,4 +90,36 @@ export function assist(st: AssistState, w: World, p: Ship, c: Command, heading: 
   }
   // auto-flares
   if (p.cms > 0 && w.shots.some((m) => m.k === 'm' && m.tg === p.id && Math.hypot(m.x - p.x, m.y - p.y) < ASSIST.flareAt)) c.cm = true;
+}
+
+/** Phones, while Guns is held: whether the nose locks onto the target, and if so, chase or strafe. */
+export interface GunsState { held: boolean; lock: boolean; chase: boolean }
+export const newGuns = (): GunsState => ({ held: false, lock: false, chase: false });
+
+/**
+ * Guns on a phone. Pressing Guns locks on only when the target is already near the nose (`STRAFE_LOCK.grab`),
+ * so firing never swings you round to something you weren't facing. While locked, the stick decides:
+ * pushed toward the target = chase (the nose follows the stick, the gimbal aims); pushed sideways or away
+ * (or let go) = strafe (the nose stays on the target's aim point, the stick slides the ship).
+ * Returns the angle to hold the nose on (undefined: the stick steers) and whether the strafe lock is on.
+ */
+export function gunsAim(g: GunsState, w: World, p: Ship, held: boolean, mx: number, my: number): { aim?: number; locked: boolean } {
+  if (!held) { g.held = g.lock = g.chase = false; return { locked: false }; }
+  const t = targetOf(w, p.tgt);
+  let toT: number | undefined;
+  if (t && Math.hypot(t.x - p.x, t.y - p.y) < STRAFE_LOCK.range) {
+    const L = lead(p, t, gunSpec(p).speed);
+    toT = Math.atan2(L.y - p.y, L.x - p.x);
+  }
+  if (!g.held) {
+    g.held = true;
+    g.chase = false;
+    g.lock = toT !== undefined && Math.abs(wrapA(toT - p.a)) < STRAFE_LOCK.grab;
+  }
+  if (!g.lock || toT === undefined) { g.lock = false; return { locked: false }; } // target gone: the stick steers
+  if (Math.hypot(mx, my) > TOUCH_FACE) {
+    const off = Math.abs(wrapA(Math.atan2(my, mx) - toT));
+    g.chase = off < (g.chase ? STRAFE_LOCK.chaseOut : STRAFE_LOCK.chaseIn);
+  } else g.chase = false;
+  return g.chase ? { locked: false } : { aim: toT, locked: true };
 }

@@ -15,6 +15,9 @@ import { gunSpec, lockTime } from '../sim/step';
 import { convoyLead } from '../ai/pilot';
 
 const COMMS_SECONDS = 14;
+/** A new target: its bracket closes in from this many times its size over `NEW_TARGET_S` seconds. */
+const NEW_TARGET_GROW = 2.6, NEW_TARGET_S = 0.45;
+let lastTgt: number | undefined, tgtSince = 0;
 const TOUCH_PAD_H = 150;
 
 function bracket(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, col: string): void {
@@ -104,6 +107,11 @@ export function drawMarkers(v: View, g: Game, p: Ship): void {
   if (!t) return;
   const [tx, ty] = toScreen(v, t.x, t.y), r = markerR(t) * z + 4, col = t.team ? C.ho : C.fr;
   if (tx > -r && tx < W + r && ty > -r && ty < H + r) {
+    // a new target: the bracket snaps in from wide so you see it change
+    const now = performance.now() / 1000;
+    if (p.tgt !== lastTgt) { lastTgt = p.tgt; tgtSince = now; }
+    const k = Math.min(1, (now - tgtSince) / NEW_TARGET_S);
+    if (k < 1) { ctx.globalAlpha = 1 - k; bracket(ctx, tx, ty, r * (1 + (NEW_TARGET_GROW - 1) * (1 - k) ** 2), col); ctx.globalAlpha = 1; }
     bracket(ctx, tx, ty, r, col);
     if (dist(p, t) < 1100) {
       const L = lead(p, t, gunSpec(p).speed), [lx, ly] = toScreen(v, L.x, L.y);

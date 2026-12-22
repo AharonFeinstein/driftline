@@ -10,11 +10,11 @@ import { qrSvg } from './ui/qr';
 import { canScan, scanQR } from './ui/scan';
 import { hostileTargets, isCapital, targetOf } from './sim/targets';
 import { aimSteered, buildCommand, inputMode, type Scheme } from './input/command';
-import { ASSIST, assist, newAssist } from './input/assist';
+import { ASSIST, assist, gunsAim, newAssist, newGuns } from './input/assist';
 import { attachKeyboard, attachPointer, attachSticks, attachTouch, keys, pad, pollGamepad, ptr, touch } from './input/devices';
-import { cl, lead } from './sim/math';
+import { cl } from './sim/math';
 import { predictPath } from './sim/flight';
-import { gunSpec, STEP } from './sim/step';
+import { STEP } from './sim/step';
 import type { Command, Ship, SimEvent } from './sim/types';
 import { Fx } from './render/fx';
 import { notePartHits } from './render/parts';
@@ -373,19 +373,14 @@ function buzz(ev: SimEvent[]): void {
 
 document.addEventListener('visibilitychange', () => { if (document.hidden && running && game.mode !== 'coop') pause(); });
 
-/** Phones: while Guns is held the nose stays on the target (or where it pointed), and the stick strafes. */
-let gunsHeading: number | undefined;
+/** Phones, Guns held: lock on only to a target near the nose; then the stick chases (toward it) or strafes. */
+const guns = newGuns();
 let gunsLocked = false;
+const phoneGuns = () => touch.active && !pad.active && !!keys.Space;
 function strafeAim(p: Ship): number | undefined {
-  gunsLocked = false;
-  if (!touch.active || pad.active || !keys.Space) { gunsHeading = undefined; return undefined; }
-  const t = targetOf(game.world, p.tgt);
-  if (t && Math.hypot(t.x - p.x, t.y - p.y) < STRAFE_LOCK.range) {
-    const L = lead(p, t, gunSpec(p).speed);
-    gunsLocked = true;
-    return (gunsHeading = Math.atan2(L.y - p.y, L.x - p.x));
-  }
-  return (gunsHeading ??= p.a);
+  const r = gunsAim(guns, game.world, p, phoneGuns(), touch.mx, touch.my);
+  gunsLocked = r.locked;
+  return r.aim;
 }
 
 function tick(): void {
@@ -396,7 +391,7 @@ function tick(): void {
   if (pending.tgt !== undefined) helper.manual = pending.tgt; // tapped or the Target button: keep it
   if (p && touch.active && !pad.active) {
     const heading = Math.hypot(touch.mx, touch.my) > 0.35 ? Math.atan2(touch.my, touch.mx) : p.a;
-    assist(helper, game.world, p, cmd, heading, STEP, gunsLocked);
+    assist(helper, game.world, p, cmd, heading, STEP, phoneGuns());
   }
   pending = {};
   dodgeReq = false;

@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-17 (Breakwater: convoy escort mission, co-op or solo; fleet jump-in)_
+_Last updated: 2026-12-22 (phone Guns: lock only ahead, chase or strafe by stick)_
 
 ## Where the game is
 
@@ -14,8 +14,9 @@ narrated intro played as live engine scenes. Published as an installable web app
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
   (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
 - **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
-  phones: floating Move stick + Guns/Missile, hold Guns to strafe-lock (nose turns to the target at 0.55x
-  rate, `STRAFE_LOCK`), gimbal 18 deg, phone assists (`src/input/assist.ts`).
+  phones: floating Move stick + Guns/Missile; holding Guns locks only on a target within ~40 deg of the nose,
+  then stick toward it = chase, sideways/away/centred = strafe (nose on it at 0.55x rate) (`STRAFE_LOCK`);
+  auto-target only ahead (~60 deg) and never switches while firing; gimbal 18 deg (`src/input/assist.ts`).
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
   Pace 15% slower than before (`PACE`, turn rates unchanged); kills easier (`KILL`: Heron guns +25%, enemies weaker).
   Shields are graded (`SHIELD_LEAK`): the fuller the shield the more of a hit it stops; hits light the shell up
@@ -87,6 +88,7 @@ narrated intro played as live engine scenes. Published as an installable web app
 3. Co-op: owner plays Breakwater (difficulty, pacing, the jump-in) and Endless on phones with 3-4 players.
    Then: rejoin after a dropped connection, more than 4 pilots, the other missions in co-op.
 
+5. Later (owner): try opt-in tilt-to-slide on phones (stick steers the nose, tilt slides; calibrate at start).
 4. On hold (owner): `dev` branch + second site and dev co-op server; plan in docs/HISTORY.md ("dev and main").
 
 ## Engineering backlog (from the 2026-12-16 review)
