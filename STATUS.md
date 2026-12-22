@@ -14,7 +14,7 @@ narrated intro played as live engine scenes. Published as an installable web app
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
   (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
 - **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
-  phones: floating Move stick (nose follows it) + Guns/Missile; nothing turns the nose for you: hold Guns and
+  phones: floating Move stick (nose follows it) + Guns/Missile (Missile at the far right, so Guns has room to drag right); nothing turns the nose for you: hold Guns and
   drag the thumb to slide that way on screen (`SLIDE`); auto-target only ahead (~60 deg), never switches while
   firing; guns swivel up to 24 deg onto the current target (`GIMBAL`, `src/input/assist.ts`).
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
