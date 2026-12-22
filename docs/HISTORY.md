@@ -798,3 +798,18 @@ the actual target". Built (all in `AIM_HELP`, input/assist.ts `aimHelp`, client-
   (re-recorded). Balance unchanged by convergence: Ore Lane 10/16, Lifeline 5/12 both before and after.
 - also: a pod's HUD shield read NaN% (0/0); fixed. `npm run shot -- --pause` opens the pause card.
 
+### Update button for the installed app (2026-12-22)
+Owner wanted an easier way to update from the phone. The installed app often resumes from the background instead of
+reloading, so it kept an old build. The build now writes `version.json` ({id, version}; vite.config.ts) and the page
+checks it 3 s after opening, on coming back to the front, and every 5 min (`app/update.ts`; skipped in dev, file:// and
+frames). A different id shows "Update to build N" at the top of any card (menu, pause, debrief), hidden in flight so a
+reload never drops a game; a tap reloads (the page is network-first in sw.js; sw.js never caches version.json).
+
+### Snap with the stick let go (2026-12-22)
+Owner: "just barely missing target, and not moving at all and it wasnt turning me at all". Snap only ran while the
+stick was pushed; with it let go the nose just held. Now with the stick let go the nose is the pointer: a target whose
+centre or lead point is within the snap zone of the nose gets snapped onto (nose turns to the lead and keeps tracking
+while it stays in the zone). Pointing at the lead point also counts with the stick pushed (before, a fast crosser whose
+lead was outside the zone around its centre dropped the snap). Far targets get at least `snapMin` 0.012 rad per level
+(level 3: ~2 deg).
+

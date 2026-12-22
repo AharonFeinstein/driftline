@@ -411,14 +411,15 @@ export const AVOID = { ahead: 0.9, margin: 70 };
  * - steady: small stick moves are smoothed (this fraction per step); moves bigger than `jump` (rad per step)
  *   pass straight through, so a flick is never slowed.
  * - snap: if the stick points at the target (an enemy fighter or a picked part, in gun range), within its size
- *   plus `snapPad` m per level, the nose aims at the lead point instead, so bolts meet it. Stays on until the
- *   stick is `snapKeep` x the zone away (no flicker); never wider than `snapMax` rad.
+ *   plus `snapPad` m per level (at least `snapMin` rad per level, for far targets), the nose aims at the lead
+ *   point instead, so bolts meet it. Pointing at the lead point counts too, and with the stick let go the nose is
+ *   the pointer. Stays on until `snapKeep` x the zone away (no flicker); never wider than `snapMax` rad.
  * - friction: within `frictionZone` x the snap zone (or the same size around the target when snap is 0), small
  *   stick moves are followed `frictionPer` less per level, so the aim holds on target.
  */
 export const AIM_HELP = {
   steady: 0.4, jump: 0.3,
-  snapPad: 20, snapKeep: 1.25, snapMax: 0.35,
+  snapPad: 20, snapMin: 0.012, snapKeep: 1.25, snapMax: 0.35,
   frictionZone: 2, frictionPer: 0.15,
   /** defaults for the pause-card levels (0 = off) */
   snap: 3, friction: 2,

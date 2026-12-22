@@ -112,19 +112,33 @@ function aimable(p: Ship, t: Target | undefined): t is Target {
 export function snapZone(p: Ship, t: Target, level: number): number {
   if (level <= 0) return 0;
   const d = Math.max(1, Math.hypot(t.x - p.x, t.y - p.y));
-  return Math.min(AIM_HELP.snapMax, Math.atan((t.r + level * AIM_HELP.snapPad) / d));
+  return Math.min(AIM_HELP.snapMax, Math.max(level * AIM_HELP.snapMin, Math.atan((t.r + level * AIM_HELP.snapPad) / d)));
 }
 
 /**
  * Phone aim help (after buildCommand and assist): the nose still only goes where the Move stick points, but the
- * stick angle is steadied, held a little on target (friction), and if it points at the target the nose aims at the
- * target's lead point instead (snap) so the bolts meet it. Sets `c.turn`. See AIM_HELP in tuning.ts.
+ * stick angle is steadied, held a little on target (friction), and if it points at the target (or at its lead
+ * point) the nose aims at the lead point instead (snap) so the bolts meet it. With the stick let go, the nose is the
+ * pointer: a target that is nearly on the nose is still snapped onto, so you can sit still and fire. Sets `c.turn`.
+ * See AIM_HELP in tuning.ts.
  */
 export function aimHelp(st: AssistState, w: World, p: Ship, c: Command, stick: [number, number], lv: AimLevels): void {
-  if (Math.hypot(stick[0], stick[1]) <= TOUCH_FACE) { st.aimA = undefined; st.snapped = false; return; }
-  const raw = Math.atan2(stick[1], stick[0]);
   const t = targetOf(w, c.tgt ?? p.tgt), on = aimable(p, t) ? t : undefined;
   const ta = on ? Math.atan2(on.y - p.y, on.x - p.x) : 0;
+  const la = on ? (() => { const L = lead(p, on, gunSpec(p).speed); return Math.atan2(L.y - p.y, L.x - p.x); })() : 0;
+  /** snapped onto the target if `pointer` is within the zone of it or of its lead point */
+  const snap = (pointer: number): boolean => {
+    const zone = on ? snapZone(p, on, lv.snap) : 0;
+    const off = Math.min(Math.abs(wrapA(pointer - ta)), Math.abs(wrapA(pointer - la)));
+    return (st.snapped = zone > 0 && off < zone * (st.snapped ? AIM_HELP.snapKeep : 1));
+  };
+  if (Math.hypot(stick[0], stick[1]) <= TOUCH_FACE) {
+    // stick let go: the nose holds, unless the target is nearly on it
+    st.aimA = undefined;
+    if (snap(p.a)) c.turn = turnToward(p, la);
+    return;
+  }
+  const raw = Math.atan2(stick[1], stick[0]);
   // steady: small moves smoothed, big ones straight through; friction slows small moves near the target
   if (st.aimA === undefined) st.aimA = raw;
   const d = wrapA(raw - st.aimA);
@@ -137,14 +151,5 @@ export function aimHelp(st: AssistState, w: World, p: Ship, c: Command, stick: [
     }
     st.aimA = wrapA(st.aimA + d * k);
   }
-  let aim = st.aimA;
-  // snap: pointing at the target aims the nose at its lead point
-  const zone = on ? snapZone(p, on, lv.snap) : 0;
-  const off = on ? Math.abs(wrapA(st.aimA - ta)) : Infinity;
-  st.snapped = zone > 0 && off < zone * (st.snapped ? AIM_HELP.snapKeep : 1);
-  if (st.snapped && on) {
-    const L = lead(p, on, gunSpec(p).speed);
-    aim = Math.atan2(L.y - p.y, L.x - p.x);
-  }
-  c.turn = turnToward(p, aim);
+  c.turn = turnToward(p, snap(st.aimA) ? la : st.aimA);
 }

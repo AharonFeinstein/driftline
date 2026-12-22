@@ -143,3 +143,7 @@ body.cine #pad { display: none; }
 .coop-pilots li span { font: 400 13px Inter, system-ui, sans-serif; opacity: .7; }
 .coop-in { display: block; width: 7.5em; margin: 6px auto 16px; padding: 8px 12px; font: 600 40px/1 "Chakra Petch", sans-serif; letter-spacing: .2em; text-align: center; text-transform: uppercase; color: var(--fr); background: rgba(20, 34, 54, .9); border: 1px solid rgba(63, 224, 192, .45); border-radius: 10px; }
 .coop-cam { display: block; width: 100%; max-height: 55vh; object-fit: cover; border-radius: 10px; background: #000; margin: 0 0 14px; }
+
+/* a new build is out (app/update.ts): shown over any card, hidden in flight */
+#upd { position: fixed; z-index: 30; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 18px; border: 1px solid var(--fr); background: rgba(9, 30, 34, .95); color: var(--ink); font: 600 14px "Chakra Petch", sans-serif; }
+#ov[hidden] ~ #upd { display: none; }

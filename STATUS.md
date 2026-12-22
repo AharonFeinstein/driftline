@@ -8,14 +8,14 @@ _Last updated: 2026-12-22 (phone aim help replaces slide and gimbal)_
 ## Where the game is
 
 Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening Post, Breakwater) / Skirmish / Co-op (host picks Endless or Breakwater), plus a
-narrated intro played as live engine scenes. Published as an installable web app on GitHub Pages. The claude.ai artifact
+narrated intro played as live engine scenes. Published as an installable web app on GitHub Pages; an "Update to build N" button shows on any card when a newer build is out (`app/update.ts`, `version.json`). The claude.ai artifact
 (slug `a418fb71-...`) is no longer updated (owner, 2026-12-16); the post-push republish hook is removed.
 
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
   (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
 - **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
   phones: floating Move stick (nose follows it) + Guns/Missile; no slide, no gimbal. Aim help (`AIM_HELP`, input/assist.ts
-  `aimHelp`): steadied stick; stick on the target snaps the nose to its lead point; friction on target; levels 0-5 for
+  `aimHelp`): steadied stick; stick (or, let go, the nose) on the target snaps the nose to its lead point; friction on target; levels 0-5 for
   snap (default 3) and friction (2) on the phone pause card. Target bracket goes bright white when bolts fired now would
   hit (all devices); lead marker desktop only. Wing guns converge at the target's range (`CONVERGE`). Auto-target only
   ahead (~60 deg), never switches while firing.

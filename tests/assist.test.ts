@@ -59,6 +59,23 @@ describe('phone aim help', () => {
       expect(Math.abs(p.a - dir)).toBeLessThan(0.03);
     }
   });
+  it('stick let go: a target just off the nose is snapped onto (sit still and fire); one well off is left alone', () => {
+    for (const [ty, snaps] of [[30, true], [300, false]] as const) {
+      const { w, p, t } = setup(ty); t.vy = 0;
+      const st = newAssist(), c: Command = {};
+      for (let i = 0; i < 90; i++) { aimHelp(st, w, p, c, [0, 0], { snap: 3, friction: 0 }); p.a += cl(c.turn ?? 0, -1, 1) * 0.05; }
+      const ta = Math.atan2(t.y - p.y, t.x - p.x);
+      if (snaps) expect(Math.abs(p.a - ta)).toBeLessThan(0.01);
+      else expect(p.a).toBe(0);
+    }
+  });
+  it('stays snapped on a fast crossing target even when its lead is outside the zone around the target', () => {
+    const { w, p, t } = setup(0); t.vy = 320;
+    const st = newAssist(), c: Command = {};
+    for (let i = 0; i < 60; i++) { aimHelp(st, w, p, c, at(t.x - p.x, t.y - p.y), { snap: 3, friction: 0 }); p.a += cl(c.turn ?? 0, -1, 1) * 0.05; }
+    for (let i = 0; i < 60; i++) { aimHelp(st, w, p, c, [0, 0], { snap: 3, friction: 0 }); p.a += cl(c.turn ?? 0, -1, 1) * 0.05; }
+    expect(st.snapped).toBe(true);
+  });
   it('never snaps onto a whole capital ship', () => {
     const w = arena();
     const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'); p.ai = false;

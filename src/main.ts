@@ -33,6 +33,7 @@ import { drawHint, tutorialHint } from './ui/tutorialHint';
 import { contextButtons, drawSticks } from './ui/touchPad';
 import * as save from './app/save';
 import { installShotHook } from './app/shotHook';
+import { watchForUpdate } from './app/update';
 
 declare global {
   interface Window {
@@ -602,6 +603,7 @@ else boot(window.claude?.hot?.data ?? null);
 if ('serviceWorker' in navigator && window.top === window && location.protocol !== 'file:' && !import.meta.env.DEV) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
+watchForUpdate();
 // dev server: drop any offline worker and cache an earlier build left on this origin (it serves stale files)
 if ('serviceWorker' in navigator && import.meta.env.DEV) {
   navigator.serviceWorker.getRegistrations().then((rs) => {
