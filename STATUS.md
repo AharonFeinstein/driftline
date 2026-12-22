@@ -16,7 +16,7 @@ narrated intro played as live engine scenes. Published as an installable web app
 - **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
   phones: floating Move stick (nose follows it) + Guns/Missile; no slide, no gimbal. Aim help (`AIM_HELP`, input/assist.ts
   `aimHelp`): steadied stick; stick (or, let go, the nose) on the target snaps the nose to its lead point; friction on target; levels 0-5 for
-  snap (default 3) and friction (2) on the phone pause card. Target bracket goes bright white when bolts fired now would
+  snap (default 3) and friction (default 0, off) on the phone pause card; only a still thumb is smoothed. Target bracket goes bright white when bolts fired now would
   hit (all devices); lead marker desktop only. Wing guns converge at the target's range (`CONVERGE`). Auto-target only
   ahead (~60 deg), never switches while firing.
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.

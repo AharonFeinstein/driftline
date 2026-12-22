@@ -91,14 +91,21 @@ describe('phone aim help', () => {
       const st = newAssist(), c: Command = {};
       let worst = 0;
       for (let i = 0; i < 120; i++) {
-        const j = (i % 2 ? 1 : -1) * 0.06; // thumb shaking +-3.4 deg each frame
+        const j = (i % 2 ? 1 : -1) * 0.01; // thumb trembling +-0.6 deg each frame
         aimHelp(st, w, p, c, [Math.cos(j), Math.sin(j)], { snap: 0, friction });
         if (i > 20) worst = Math.max(worst, Math.abs(st.aimA!));
       }
       return worst;
     };
-    expect(wobble(0)).toBeLessThan(0.03);
+    expect(wobble(0)).toBeLessThan(0.006);
     expect(wobble(5)).toBeLessThan(wobble(0) * 0.6);
+  });
+  it('a thumb sweeping round is followed with about a frame of lag (only a still thumb is smoothed)', () => {
+    const { w, p } = setup(0);
+    const st = newAssist(), c: Command = {};
+    let a = 1;
+    for (let i = 0; i < 60; i++) { a += 0.02; aimHelp(st, w, p, c, [Math.cos(a), Math.sin(a)], { snap: 0, friction: 0 }); }
+    expect(Math.abs(a - st.aimA!)).toBeLessThan(0.03);
   });
   it('a big flick of the stick is followed at once', () => {
     const { w, p } = setup(0);

@@ -144,7 +144,8 @@ export function aimHelp(st: AssistState, w: World, p: Ship, c: Command, stick: [
   const d = wrapA(raw - st.aimA);
   if (Math.abs(d) > AIM_HELP.jump) st.aimA = raw;
   else {
-    let k = AIM_HELP.steady;
+    // a still thumb is smoothed (jitter), a moving one followed: full follow at `moving` rad per step
+    let k = AIM_HELP.steady + (1 - AIM_HELP.steady) * Math.min(1, Math.abs(d) / AIM_HELP.moving);
     if (on && lv.friction > 0) {
       const fz = AIM_HELP.frictionZone * snapZone(p, on, lv.snap > 0 ? lv.snap : AIM_HELP.snap);
       if (Math.abs(wrapA(raw - ta)) < fz && Math.abs(d) < fz) k *= Math.max(0.1, 1 - lv.friction * AIM_HELP.frictionPer);

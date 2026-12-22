@@ -813,3 +813,9 @@ while it stays in the zone). Pointing at the lead point also counts with the sti
 lead was outside the zone around its centre dropped the snap). Far targets get at least `snapMin` 0.012 rad per level
 (level 3: ~2 deg).
 
+### Stick felt less responsive (2026-12-22)
+Owner: "in general i feel like the stick is less responsive". The steady filter followed every stick change at 0.4 per
+step (about 5 frames to settle) and friction (default 2) slowed it further near the target. Now only a nearly still
+thumb is smoothed: k = 0.4 rising to 1 as the change reaches `moving` 0.03 rad per step (a sweeping thumb lags about a
+frame, ~1 deg). Friction default 0 (off; the owner was least sure of it), still on the pause card.
+

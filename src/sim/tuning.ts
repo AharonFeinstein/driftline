@@ -408,8 +408,9 @@ export const AVOID = { ahead: 0.9, margin: 70 };
 /**
  * Phone aim help (owner, 2026-12-22: replaced the Guns slide and gimballed guns). The nose still only goes where
  * the stick points; these make a thumb precise. The pilot sets `snap` and `friction` levels 0-5 on the pause card.
- * - steady: small stick moves are smoothed (this fraction per step); moves bigger than `jump` (rad per step)
- *   pass straight through, so a flick is never slowed.
+ * - steady: only a nearly still thumb is smoothed (`steady` of the change per step, for jitter); the faster the
+ *   thumb moves, the less: at `moving` rad per step or more it is followed exactly (owner: "the stick is less
+ *   responsive" with plain smoothing). Moves bigger than `jump` per step always pass straight through.
  * - snap: if the stick points at the target (an enemy fighter or a picked part, in gun range), within its size
  *   plus `snapPad` m per level (at least `snapMin` rad per level, for far targets), the nose aims at the lead
  *   point instead, so bolts meet it. Pointing at the lead point counts too, and with the stick let go the nose is
@@ -418,9 +419,9 @@ export const AVOID = { ahead: 0.9, margin: 70 };
  *   stick moves are followed `frictionPer` less per level, so the aim holds on target.
  */
 export const AIM_HELP = {
-  steady: 0.4, jump: 0.3,
+  steady: 0.4, moving: 0.03, jump: 0.3,
   snapPad: 20, snapMin: 0.012, snapKeep: 1.25, snapMax: 0.35,
   frictionZone: 2, frictionPer: 0.15,
   /** defaults for the pause-card levels (0 = off) */
-  snap: 3, friction: 2,
+  snap: 3, friction: 0,
 };
