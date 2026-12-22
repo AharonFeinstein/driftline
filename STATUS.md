@@ -15,7 +15,7 @@ narrated intro played as live engine scenes. Published as an installable web app
   (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
 - **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
   phones: floating Move stick + Guns/Missile; holding Guns locks only on a target within ~40 deg of the nose,
-  then stick toward it = chase, sideways/away/centred = strafe (nose on it at 0.55x rate) (`STRAFE_LOCK`);
+  then stick toward it = chase, sideways/away/centred = strafe (nose on it at 0.55x rate); lets go past ~70 deg (`STRAFE_LOCK`);
   auto-target only ahead (~60 deg) and never switches while firing; gimbal 18 deg (`src/input/assist.ts`).
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
   Pace 15% slower than before (`PACE`, turn rates unchanged); kills easier (`KILL`: Heron guns +25%, enemies weaker).

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { assist, ASSIST, gunsAim, newAssist, newGuns, pickTarget } from '../src/input/assist';
 import { STEP, step } from '../src/sim/step';
+import { turnToward } from '../src/sim/flight';
+import { cl, wrapA } from '../src/sim/math';
+import { STRAFE_LOCK } from '../src/sim/tuning';
 import type { Command, Shot } from '../src/sim/types';
 import { createWorld, spawnShip } from '../src/sim/world';
 
@@ -142,19 +145,41 @@ describe('phone Guns: lock, chase or strafe', () => {
     expect(gunsAim(g, w, p, true, Math.cos(toT + 0.8), Math.sin(toT + 0.8)).locked).toBe(true);
   });
 
-  it('a lock lasts the press: the target turning away keeps it; letting go and the target dying end it', () => {
+  it('a lock lets go when the target gets well off the nose, when you let go of Guns, or when it dies', () => {
     const { w, p, t } = setup(900, 0);
     const g = newGuns();
     expect(gunsAim(g, w, p, true, 0, 0).locked).toBe(true);
-    t.x = -500; t.y = 400; // now behind you: still locked (you chose it)
+    t.x = 700; t.y = 500; // ~35 deg off: still locked
     expect(gunsAim(g, w, p, true, 0, 0).locked).toBe(true);
+    t.x = -500; t.y = 400; // flew past, now behind you: let go, and stays let go this press
+    expect(gunsAim(g, w, p, true, 0, 0)).toEqual({ locked: false });
+    t.x = 900; t.y = 0;
+    expect(gunsAim(g, w, p, true, 0, 0).locked).toBe(false);
     gunsAim(g, w, p, false, 0, 0);
+    t.x = -500; t.y = 400;
     expect(gunsAim(g, w, p, true, 0, 0).locked).toBe(false); // new press, target behind: no lock
     t.x = 900; t.y = 0;
     gunsAim(g, w, p, false, 0, 0);
     expect(gunsAim(g, w, p, true, 0, 0).locked).toBe(true);
     t.dead = true;
     expect(gunsAim(g, w, p, true, 0, 0).locked).toBe(false);
+  });
+
+  it('a target flying past you while you hold Guns and push forward does not turn you round', () => {
+    const w = arena();
+    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'); p.ai = false;
+    const t = spawnShip(w, 'raider', 1, 900, 60, Math.PI, 'them'); t.ai = false;
+    t.vx = -260; p.vx = 150; p.tgt = t.id;
+    const g = newGuns();
+    let worst = 0;
+    for (let i = 0; i < 360; i++) {
+      const r = gunsAim(g, w, p, true, 1, 0);
+      const aim = r.aim ?? 0; // no lock: the stick (straight ahead) steers
+      const c: Command = { turn: cl(turnToward(p, aim), -STRAFE_LOCK.turn, STRAFE_LOCK.turn) };
+      step(w, { [p.id]: c, [t.id]: {} }, STEP);
+      worst = Math.max(worst, Math.abs(wrapA(p.a)));
+    }
+    expect(worst).toBeLessThan(STRAFE_LOCK.release + 0.2); // was 179 deg
   });
 
   it('auto-target only picks enemies ahead of where you are heading', () => {

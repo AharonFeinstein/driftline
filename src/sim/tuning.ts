@@ -410,6 +410,9 @@ export const STRAFE_LOCK = {
   turn: 0.55,
   /** pressing Guns locks on only if the target's aim point is this close to the nose (rad, ~40 deg) */
   grab: 0.7,
+  /** the lock lets go (until Guns is pressed again) once the aim point is this far off the nose (rad, ~70 deg):
+   *  a target flying past you used to drag the nose round 180 deg */
+  release: 1.2,
   /** while locked, a stick pushed within `chaseIn` of the target chases it (the nose follows the stick, the
    *  gimbal aims); it goes back to strafing (nose on the target) once pushed past `chaseOut` */
   chaseIn: 0.7,

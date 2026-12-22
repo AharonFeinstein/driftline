@@ -770,3 +770,6 @@ and the stick then only slid the ship.
 - Auto-target only picks within `ASSIST.cone` (1.05 rad, ~60 deg) of the steering direction and never switches
   while Guns is held. A new target's bracket closes in from 2.6x size (hud.ts) so the change is visible.
 - Not done: an "aim help" strength setting; tilt to slide (owner's idea, unsure; see the chat of this date).
+- Same day, owner: "at times it seems that it turns my ship 180 degrees around". A lock lasted the whole press, so
+  a target flying past dragged the nose round (simulated: 179 deg with the stick pushed forward). The lock now lets
+  go once the aim point is over `STRAFE_LOCK.release` (1.2 rad, ~70 deg) off the nose, until the next press.

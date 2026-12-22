@@ -98,7 +98,8 @@ export const newGuns = (): GunsState => ({ held: false, lock: false, chase: fals
 
 /**
  * Guns on a phone. Pressing Guns locks on only when the target is already near the nose (`STRAFE_LOCK.grab`),
- * so firing never swings you round to something you weren't facing. While locked, the stick decides:
+ * so firing never swings you round to something you weren't facing, and lets go if the target gets well off the
+ * nose (`release`: it flew past you). While locked, the stick decides:
  * pushed toward the target = chase (the nose follows the stick, the gimbal aims); pushed sideways or away
  * (or let go) = strafe (the nose stays on the target's aim point, the stick slides the ship).
  * Returns the angle to hold the nose on (undefined: the stick steers) and whether the strafe lock is on.
@@ -116,7 +117,8 @@ export function gunsAim(g: GunsState, w: World, p: Ship, held: boolean, mx: numb
     g.chase = false;
     g.lock = toT !== undefined && Math.abs(wrapA(toT - p.a)) < STRAFE_LOCK.grab;
   }
-  if (!g.lock || toT === undefined) { g.lock = false; return { locked: false }; } // target gone: the stick steers
+  // target gone, or it got well off the nose (flew past you): the stick steers until the next press
+  if (!g.lock || toT === undefined || Math.abs(wrapA(toT - p.a)) > STRAFE_LOCK.release) { g.lock = false; return { locked: false }; }
   if (Math.hypot(mx, my) > TOUCH_FACE) {
     const off = Math.abs(wrapA(Math.atan2(my, mx) - toT));
     g.chase = off < (g.chase ? STRAFE_LOCK.chaseOut : STRAFE_LOCK.chaseIn);
