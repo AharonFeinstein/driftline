@@ -2,7 +2,7 @@
 import type { Game } from '../game/campaign';
 import { missionDef } from '../game/campaign';
 import { CONTROL } from '../game/chatter';
-import { isCapital, isHauler, targetOf, type Target } from '../sim/targets';
+import { firstInLine, isCapital, isHauler, targetOf, type Target } from '../sim/targets';
 import { cl, dist, lead, TAU } from '../sim/math';
 import { type Box, clearSpot, inside, overlaps } from './edge';
 import { BEAM, DODGE, SHIPS } from '../sim/tuning';
@@ -29,10 +29,11 @@ function card(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 /** The bracket turns this colour and weight when bolts fired now would hit the target. */
 const ON_TARGET = { col: '#f4fbff', width: 3 };
 
-/** Bolts fired now along the nose would meet the target (its lead point is on the line of fire, in range). */
+/** Bolts fired now along the nose would meet the target (its lead point is on the line of fire, in range; a capital's part: no other part is in the way). */
 export function onTarget(p: Ship, t: Target): boolean {
   const G = gunSpec(p), L = lead(p, t, G.speed), dx = L.x - p.x, dy = L.y - p.y;
   const ca = Math.cos(p.a), sa = Math.sin(p.a), along = dx * ca + dy * sa;
+  if (t.sub) return firstInLine(t.ship, { x: p.x, y: p.y, vx: p.vx + ca * G.speed, vy: p.vy + sa * G.speed }, G.life)?.id === t.id;
   return along > 0 && along < G.speed * G.life && Math.abs(dy * ca - dx * sa) < t.r + 4;
 }
 

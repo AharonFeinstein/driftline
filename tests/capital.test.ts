@@ -282,6 +282,35 @@ describe('hitting subsystems you have not targeted', () => {
     expect(SHIPS.destroyer.hull - d.hull).toBeCloseTo(30, 5);
   });
 
+  /** A pilot hangs still at `deg` off the bow, `dist` m from the shield generator, and fires at it for a second. What was hit? */
+  const shoot = (deg: number, dist: number, ai = false, aside = 0) => {
+    const w = arena(), d = destroyer(w), a = (deg * Math.PI) / 180;
+    d.ai = false;
+    for (const x of d.subs!) x.cd = 1e6;
+    const [gx, gy] = subPos(d, part(d, 'shieldgen'));
+    const p = spawnShip(w, 'fighter', 0, gx + Math.cos(a) * dist + aside, gy + Math.sin(a) * dist, a + Math.PI, 'P');
+    p.ai = ai;
+    p.tgt = d.id;
+    const { x, y } = p;
+    for (let i = 0; i < 130; i++) {
+      Object.assign(p, { x, y, vx: 0, vy: 0, a: a + Math.PI, va: 0, wep: 100 });
+      step(w, { [p.id]: { fire: i < 60, tgt: d.id } }, 1 / 60);
+    }
+    return d.subs!.filter((s) => s.hp < s.max).map((s) => s.kind);
+  };
+
+  it("a pilot's bolts fly on over the deck to the first part in line, however far, without targeting it", () => {
+    for (const [deg, dist] of [[60, 700], [90, 700], [135, 600], [0, 300], [180, 400]]) expect(shoot(deg, dist), `${deg} deg, ${dist} m`).toEqual(['shieldgen']);
+    expect(shoot(0, 700)).toEqual(['beam']); // from ahead the beam cannon is in the way
+    expect(shoot(180, 750)).toEqual(['engine']);
+    expect(shoot(90, 1100)).toEqual([]); // out of range
+  });
+
+  it('with no part in line they still strike the plating, and AI pilots gain nothing', () => {
+    expect(shoot(90, 500, false, 110)).toEqual([]);
+    expect(shoot(90, 500, true)).toEqual([]);
+  });
+
   it('a bolt with no part in its path hits the plating after crossing a little of the deck', () => {
     const w = arena(), d = destroyer(w);
     for (const s of d.subs!) if (s.kind === 'turret') s.cd = 99;

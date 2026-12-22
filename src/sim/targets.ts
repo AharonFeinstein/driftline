@@ -61,6 +61,27 @@ export function hostileTargets(w: World, from: Ship): number[] {
   return out;
 }
 
+/**
+ * The first live part of a capital that a bolt at (x, y) with velocity (vx, vy) will pass over within `secs`, if any:
+ * the nearest one on its line, as seen from the ship (which may be moving).
+ */
+export function firstInLine(s: Ship, m: { x: number; y: number; vx: number; vy: number }, secs: number): Subsystem | undefined {
+  const vx = m.vx - s.vx, vy = m.vy - s.vy, v = Math.hypot(vx, vy);
+  if (!s.subs || v < 1) return undefined;
+  const ux = vx / v, uy = vy / v;
+  let best: Subsystem | undefined, near = v * secs;
+  for (const sub of s.subs) {
+    if (!subAlive(sub)) continue;
+    const [sx, sy] = subPos(s, sub), dx = sx - m.x, dy = sy - m.y, along = dx * ux + dy * uy, off = dx * uy - dy * ux, r = sub.r + PART_PAD;
+    if (Math.abs(off) >= r) continue;
+    const half = Math.sqrt(r * r - off * off), at = Math.max(0, along - half); // where it reaches the part's edge
+    if (along + half > 0 && at < near) { near = at; best = sub; }
+  }
+  return best;
+}
+/** A shot this close (m) to a part's edge still hits the part. */
+export const PART_PAD = 4;
+
 /** Ellipse value of a point against a capital hull: < 1 is inside. `pad` grows the ellipse. */
 export function hullValue(s: Ship, x: number, y: number, pad = 0): number {
   const k = SHIPS[s.kind], a = k.len! / 2 + pad, b = k.wid! / 2 + pad;

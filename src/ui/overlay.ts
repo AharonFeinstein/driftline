@@ -141,8 +141,9 @@ export class Overlay {
     const btn = (m: MenuItem) => `<button class="${m.id === next ? 'go' : 'alt'}" ${m.id === next ? 'id="go"' : ''} data-mission="${m.id}"><b>${done.has(m.id) ? '✓ ' : ''}${esc(m.title)}</b><span>${esc(m.blurb)}</span></button>`;
     this.render(`<h1>Driftline <span class="ver">${esc(__VERSION__)}</span></h1>
 <p>You're Kestrel, a fighter pilot for Halcyon Control. The Ashen Reach is choking the ore lanes over Thessaly, and now they've brought a destroyer.</p>
+${onIntro ? '<div class="row modes"><button class="alt" id="intro"><b>Intro story</b><span>How you ended up on the Halcyon (90 seconds)</span></button></div>' : ''}
 ${groups.map((g) => `<h2 class="sub">${esc(g)}</h2><div class="row modes">${list.filter((m) => m.group === g).map(btn).join('')}</div>`).join('')}
-<h2 class="sub">Free play</h2><div class="row modes"><button class="alt" id="alt"><b>Skirmish</b><span>Endless waves of raiders and bombers</span></button>${onCoop ? '<button class="alt" id="coop"><b>Co-op</b><span>Up to 4 pilots online: endless waves, rescue each other</span></button>' : ''}${onIntro ? '<button class="alt" id="intro"><b>The story so far</b><span>Replay the intro</span></button>' : ''}</div>
+<h2 class="sub">Free play</h2><div class="row modes"><button class="alt" id="alt"><b>Skirmish</b><span>Endless waves of raiders and bombers</span></button>${onCoop ? '<button class="alt" id="coop"><b>Co-op</b><span>Up to 4 pilots online: endless waves, rescue each other</span></button>' : ''}</div>
 ${FLIGHT_NOTE}${controlsHTML()}
 <p class="note">Prototype: placeholder ships, story and sound.</p>`, { alt: onSkirmish, ...(onIntro ? { intro: onIntro } : {}), ...(onCoop ? { coop: onCoop } : {}) });
     for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-mission]')) b.onclick = () => onPick(b.dataset.mission!);

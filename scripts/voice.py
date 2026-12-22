@@ -8,9 +8,35 @@ Clean speech only: the radio sound (band-limit, metallic ring, crunch, static, c
 in the game (src/audio/sound.ts, Sound.radio), so it can be tuned without re-recording.
 Removes recordings that are no longer in the list. Needs ffmpeg.
 """
-import json, os, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, tempfile
 import numpy as np, soundfile as sf
 from kokoro import KPipeline
+
+PAUSE = 0.16  # s of quiet before a pilot's name after a comma ("Good kill, Kestrel."); the voices often leave none
+SR = 24000
+
+def speak(pipe, l):
+    """The line as audio, with the pause before each name topped up at the quietest moment just before it."""
+    parts, cuts, off = [], [], 0
+    for r in pipe(l['text'], voice=l['voice'], speed=l['speed']):
+        toks = r.tokens or []
+        for p, t in zip(toks, toks[1:]):
+            if p.text == ',' and re.fullmatch('Kestrel|Wren|Merlin|Shrike', t.text) and t.start_ts is not None: cuts.append(off + int(t.start_ts * SR))
+        parts.append(np.asarray(r.audio)); off += len(parts[-1])
+    a, w = np.concatenate(parts), SR // 100
+    for c in reversed(cuts):
+        e = np.array([np.sqrt((a[j:j + w] ** 2).mean()) for j in range(0, len(a) - w, w)])
+        quiet, lo, hi = e < e.max() * 10 ** (-32 / 20), max(0, c // w - 14), min(len(e), c // w + 5)
+        k = m = n = lo + int(np.argmin(e[lo:hi]))
+        while m > 0 and quiet[m - 1]: m -= 1
+        while n + 1 < len(e) and quiet[n + 1]: n += 1
+        add = int(PAUSE * SR) - (n - m + 1) * w * int(quiet[k])
+        if add <= 0: continue
+        cut, f = k * w + w // 2, int(0.012 * SR)  # fade out and in, so a cut through a sound doesn't click
+        head, tail = a[:cut].copy(), a[cut:].copy()
+        head[-f:] *= np.linspace(1, 0, f); tail[:f] *= np.linspace(0, 1, f)
+        a = np.concatenate([head, np.zeros(add, a.dtype), tail])
+    return a
 
 root = os.path.join(os.path.dirname(__file__), '..')
 lines = json.load(open(os.path.join(root, 'scripts', 'voice-lines.json')))
@@ -26,9 +52,9 @@ pipes = {}  # one pipeline per language: the voice name's first letter (a = Amer
 for i, l in enumerate(todo):
     lang = l['voice'][0]
     if lang not in pipes: pipes[lang] = KPipeline(lang_code=lang, repo_id='hexgrad/Kokoro-82M')
-    audio = np.concatenate([a for _, _, a in pipes[lang](l['text'], voice=l['voice'], speed=l['speed'])])
+    audio = speak(pipes[lang], l)
     with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp: wav = tmp.name
-    sf.write(wav, audio, 24000)
+    sf.write(wav, audio, SR)
     # mono AAC at 22 kHz: the radio filter tops out near 3.5 kHz, so this loses nothing audible
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wav, '-af', 'loudnorm=I=-18:TP=-2', '-ar', '22050', '-ac', '1',
                     '-c:a', 'aac', '-b:a', '40k', os.path.join(outdir, l['key'] + '.m4a')], check=True)

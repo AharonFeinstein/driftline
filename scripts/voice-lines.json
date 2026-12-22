@@ -1,20 +1,20 @@
 [
  {
-  "key": "ba0aa66f",
+  "key": "01e475df",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
   "text": "Welcome to flight school, Kestrel. W A S D to fly. Head for the blue marker."
  },
  {
-  "key": "0dcf1182",
+  "key": "16b609da",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
   "text": "Welcome to flight school, Kestrel. Drag the left stick to fly. Head for the blue marker."
  },
  {
-  "key": "1eab6e6d",
+  "key": "ef65026d",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
@@ -112,7 +112,7 @@
   "text": "Last one: land on the Halcyon. Line up behind her stern, follow the lights onto the runway and slow right down on the deck. That is where you repair and rearm in a fight."
  },
  {
-  "key": "9c6b0672",
+  "key": "41b6bb2a",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
@@ -287,7 +287,7 @@
   "text": "She is toothless and dead in the water. Now finish her: everything you have on the hull. L3 brings your wing in."
  },
  {
-  "key": "4406abb7",
+  "key": "8b848177",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
@@ -329,7 +329,7 @@
   "text": "More fighters at the gate, and one of them is Vesk. Their ace. Watch yourself."
  },
  {
-  "key": "329a8ad8",
+  "key": "87d75ce0",
   "who": "Vesk",
   "voice": "bm_fable",
   "speed": 0.95,
@@ -357,14 +357,14 @@
   "text": "Shield generator down. Her hull is soft now."
  },
  {
-  "key": "b49d72d8",
+  "key": "d28304e0",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
   "text": "Cinderfall is breaking up. Outstanding, Kestrel."
  },
  {
-  "key": "32fd721c",
+  "key": "798408e4",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
@@ -378,7 +378,7 @@
   "text": "First hauler is through the gate."
  },
  {
-  "key": "a092753e",
+  "key": "2ae520d6",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
@@ -413,7 +413,7 @@
   "text": "Bombers, and they want the Wren. Stop them."
  },
  {
-  "key": "ac9a7445",
+  "key": "5f981195",
   "who": "Wren",
   "voice": "af_sarah",
   "speed": 1.05,
@@ -434,7 +434,7 @@
   "text": "Halcyon, we found something in the ring. A driftstone crystal, bigger than any ship. It lit up when we scanned it, and then the Reach was on us."
  },
  {
-  "key": "89374c92",
+  "key": "bd28790a",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
@@ -455,7 +455,7 @@
   "text": "We're taking a beating out here! We can't take much more."
  },
  {
-  "key": "2bde411a",
+  "key": "ff0ace42",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
@@ -721,28 +721,28 @@
   "text": "Kestrel, you're down. That one would have killed you out there. Shake it off and fly it again."
  },
  {
-  "key": "ca6ffd7f",
+  "key": "e28826cf",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
   "text": "Good kill, Kestrel."
  },
  {
-  "key": "e06aa609",
+  "key": "60179399",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
   "text": "Good kill, Wren."
  },
  {
-  "key": "98a8ee96",
+  "key": "ae33ed1e",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
   "text": "Good kill, Merlin."
  },
  {
-  "key": "3f2cf6cd",
+  "key": "075d0c0d",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
@@ -812,28 +812,28 @@
   "text": "Got him."
  },
  {
-  "key": "8eeba31f",
+  "key": "e5f4ca2f",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
   "text": "That one is mine, Kestrel."
  },
  {
-  "key": "6f070f29",
+  "key": "93fad179",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
   "text": "That one is mine, Wren."
  },
  {
-  "key": "f5058036",
+  "key": "36c4b57e",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
   "text": "That one is mine, Merlin."
  },
  {
-  "key": "c54e306d",
+  "key": "76e1b46d",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
@@ -861,28 +861,28 @@
   "text": "Weapons free."
  },
  {
-  "key": "21a71e4f",
+  "key": "8639fdff",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
   "text": "We will cover you, Kestrel."
  },
  {
-  "key": "024c1cd9",
+  "key": "5d63d189",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
   "text": "We will cover you, Wren."
  },
  {
-  "key": "664929c6",
+  "key": "4c3845ae",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
   "text": "We will cover you, Merlin."
  },
  {
-  "key": "fa992c5d",
+  "key": "f487097d",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
@@ -924,28 +924,28 @@
   "text": "Copy, coming back."
  },
  {
-  "key": "48327ca6",
+  "key": "e305c5ce",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
   "text": "On your wing, Kestrel."
  },
  {
-  "key": "b18c1822",
+  "key": "0f46c13a",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
   "text": "On your wing, Wren."
  },
  {
-  "key": "58a1e7a5",
+  "key": "82db6335",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
   "text": "On your wing, Merlin."
  },
  {
-  "key": "f9db0fa6",
+  "key": "24d1c0ce",
   "who": "Lark",
   "voice": "am_michael",
   "speed": 1.05,
@@ -1008,28 +1008,28 @@
   "text": "Got him."
  },
  {
-  "key": "b0f24977",
+  "key": "e73e12b7",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
   "text": "That one is mine, Kestrel."
  },
  {
-  "key": "61ca5521",
+  "key": "d9a4e3c1",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
   "text": "That one is mine, Wren."
  },
  {
-  "key": "6c96b7de",
+  "key": "859fd536",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
   "text": "That one is mine, Merlin."
  },
  {
-  "key": "a920dae5",
+  "key": "86f07ef5",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
@@ -1057,28 +1057,28 @@
   "text": "Weapons free."
  },
  {
-  "key": "b6e71d27",
+  "key": "67c23007",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
   "text": "We will cover you, Kestrel."
  },
  {
-  "key": "cff15991",
+  "key": "6e1e5491",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
   "text": "We will cover you, Wren."
  },
  {
-  "key": "9700326e",
+  "key": "adb4efa6",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
   "text": "We will cover you, Merlin."
  },
  {
-  "key": "2d142d55",
+  "key": "51e964c5",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
@@ -1120,28 +1120,28 @@
   "text": "Copy, coming back."
  },
  {
-  "key": "8456ae2e",
+  "key": "57e7d5e6",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
   "text": "On your wing, Kestrel."
  },
  {
-  "key": "ae194a8a",
+  "key": "11fb87d2",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
   "text": "On your wing, Wren."
  },
  {
-  "key": "f5cb9c7d",
+  "key": "f5df345d",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
   "text": "On your wing, Merlin."
  },
  {
-  "key": "c77c228e",
+  "key": "a87ed486",
   "who": "Vane",
   "voice": "af_bella",
   "speed": 1.05,
@@ -1260,56 +1260,56 @@
   "text": "But deep in Thessaly's rings, a giant driftstone crystal has begun to pulse. It seems to be sending a signal. But to where, or to whom, nobody knows."
  },
  {
-  "key": "a0fc38dd",
+  "key": "826db1fd",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
   "text": "Vesk is down! That was their ace, Kestrel. Outstanding."
  },
  {
-  "key": "76f3bc77",
+  "key": "139bedb7",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
   "text": "Vesk is down! That was their ace, Wren. Outstanding."
  },
  {
-  "key": "3ee6402a",
+  "key": "40599432",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
   "text": "Vesk is down! That was their ace, Merlin. Outstanding."
  },
  {
-  "key": "4607fa2b",
+  "key": "ef7a033b",
   "who": "Halcyon Control",
   "voice": "bm_george",
   "speed": 1.05,
   "text": "Vesk is down! That was their ace, Shrike. Outstanding."
  },
  {
-  "key": "77dff9b7",
+  "key": "8a235f77",
   "who": "Vesk",
   "voice": "bm_fable",
   "speed": 0.95,
   "text": "Not today. This is not over, Kestrel."
  },
  {
-  "key": "1f646961",
+  "key": "77aac281",
   "who": "Vesk",
   "voice": "bm_fable",
   "speed": 0.95,
   "text": "Not today. This is not over, Wren."
  },
  {
-  "key": "2d8b521e",
+  "key": "0fbe8bf6",
   "who": "Vesk",
   "voice": "bm_fable",
   "speed": 0.95,
   "text": "Not today. This is not over, Merlin."
  },
  {
-  "key": "9119d925",
+  "key": "5907c8b5",
   "who": "Vesk",
   "voice": "bm_fable",
   "speed": 0.95,

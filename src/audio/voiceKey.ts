@@ -21,8 +21,15 @@ export const VOICES: Record<string, { voice: string; speed?: number; plain?: boo
 };
 export const VOICED = new Set(Object.keys(VOICES));
 
+/**
+ * A pilot spoken to by name after a comma ("Good kill, Kestrel."): the voices run straight through that comma, so
+ * scripts/voice.py puts a short pause there (`PAUSE`). The mark in the key gave those recordings new file names, since
+ * browsers keep the old ones.
+ */
+const ADDRESSED = /, (Kestrel|Wren|Merlin|Shrike)\b/;
+
 export function voiceKey(who: string, text: string): string {
-  const s = who + '\n' + text;
+  const s = who + '\n' + text + (ADDRESSED.test(text) ? '\npause' : '');
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(16).padStart(8, '0');

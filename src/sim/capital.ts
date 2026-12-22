@@ -1,7 +1,7 @@
 // Capital ships: subsystems, damage routing, turrets, the beam cannon, hull collisions, repair bay.
 import { cl, lead, rnd, wrapA } from './math';
 import { BAY, BEAM, FLAK, HULL_BUMP, MISSILES, ROCK, SHIELD_LEAK, SHIPS, SUB_BLEED, TURRET, WEAPON_FX, type SubSpec } from './tuning';
-import { hitR, hullValue, isCapital, isPod, jumping, subAlive, subPos, targetOf } from './targets';
+import { hitR, hullValue, isCapital, isPod, jumping, PART_PAD, subAlive, subPos, targetOf } from './targets';
 import type { Rock, Ship, SimEvent, Subsystem, World } from './types';
 
 /**
@@ -53,7 +53,7 @@ export function hitCapital(s: Ship, x: number, y: number, dmg: number, src: numb
   for (const sub of s.subs ?? []) {
     if (!subAlive(sub)) continue;
     const [sx, sy] = subPos(s, sub);
-    if ((sx - x) ** 2 + (sy - y) ** 2 < (sub.r + 4) ** 2) {
+    if ((sx - x) ** 2 + (sy - y) ** 2 < (sub.r + PART_PAD) ** 2) {
       const d = dmg * (fx?.part ?? 1);
       damageSub(s, sub, d, src, ev);
       hurt(s, d * SUB_BLEED, src, ev, { x, y }, undefined, true);

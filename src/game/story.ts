@@ -1,4 +1,4 @@
-// The story so far: the intro shown before the first mission (and from the menu). Narrated, not over the
+// The intro story, shown before the first mission (and from the menu). Narrated, not over the
 // radio. Lines are recorded like the radio lines (tests/voice.test.ts lists them for scripts/voice.py).
 export const NARRATOR = 'Narrator';
 

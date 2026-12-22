@@ -8,8 +8,8 @@ import type { Game } from '../game/campaign';
 import { fly } from '../sim/flight';
 import { wrapA } from '../sim/math';
 import { gunSpec, shipCmd, STEP } from '../sim/step';
-import { hullValue, isCapital, isPod } from '../sim/targets';
-import { GUN_PORTS, SCOOP, SHIPS } from '../sim/tuning';
+import { firstInLine, hullValue, isCapital, isPod, PART_PAD, subPos } from '../sim/targets';
+import { GUN_PORTS, HULL_PEN, SCOOP, SHIPS } from '../sim/tuning';
 import type { Command, Loadout, Ship, Shot, SimEvent } from '../sim/types';
 import { byId } from '../sim/world';
 import { grow, type Link, type Msg, patch, sendFast, unpackEvents } from './protocol';
@@ -242,7 +242,7 @@ export class GuestNet {
     this.local = this.local.filter((m) => {
       m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt;
       if (m.life <= 0) return false;
-      return !ships.some((s) => s.team !== m.team && !isPod(s) && (isCapital(s) ? hullValue(s, m.x, m.y) < 1 : (s.x - m.x) ** 2 + (s.y - m.y) ** 2 < (SHIPS[s.kind].r + 2) ** 2));
+      return !ships.some((s) => s.team !== m.team && !isPod(s) && (isCapital(s) ? hullValue(s, m.x, m.y) < 1 && this.stops(s, m, dt) : (s.x - m.x) ** 2 + (s.y - m.y) ** 2 < (SHIPS[s.kind].r + 2) ** 2));
     });
     this.lcd -= dt;
     if (!cmd.fire || isPod(me) || this.lcd > 0) return;
@@ -258,6 +258,15 @@ export class GuestNet {
     me.wep -= G.cost;
     this.lcd = G.cd;
     ev.push({ t: 'fire', x, y, id: me.id, team: me.team, ...(me.gun ? { gun: me.gun } : {}) });
+  }
+
+  /** Does this bolt of ours, over a capital's deck, strike now? (The server's rule, sim/step.ts: on to the first part in line.) */
+  private stops(s: Ship, m: Shot, dt: number): boolean {
+    m.pen = (m.pen ?? 0) + Math.hypot(m.vx - s.vx, m.vy - s.vy) * dt;
+    const part = firstInLine(s, m, m.life);
+    if (!part) return m.pen >= HULL_PEN.bolt;
+    const [x, y] = subPos(s, part);
+    return (x - m.x) ** 2 + (y - m.y) ** 2 < (part.r + PART_PAD) ** 2;
   }
 
   close(): void { this.link.close(); }

@@ -3,7 +3,7 @@ import { fly } from './flight';
 import { runPods } from './pods';
 import { runJump } from './jump';
 import { cl, rnd, wrapA } from './math';
-import { hullValue, isCapital, isPod, jumping, subAlive, targetOf } from './targets';
+import { firstInLine, hullValue, isCapital, isPod, jumping, PART_PAD, subAlive, targetOf } from './targets';
 import { maxHull } from './world';
 import { ACE, DODGE, FLAK, FLARE, GUN, GUN_PORTS, GUNS, HULL_PEN, LAG_COMP, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
 import type { Command, Ship, Shot, SimEvent, World } from './types';
@@ -183,6 +183,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
   moveRocks(w, dt);
   collideRocks(w, ev);
 
+  const pilots = new Set(w.ships.filter((s) => !s.ai).map((s) => s.id));
   for (const m of w.shots) {
     m.life -= dt;
     if (m.k === 'm') {
@@ -222,9 +223,10 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
           if (!inside && !m.pen) continue;
           // over the deck: strike any live part under the shot, else fly on until the plating takes it
           const c = Math.cos(s.a), n = Math.sin(s.a);
-          const under = s.subs?.some((x) => subAlive(x) && (s.x + c * x.ox - n * x.oy - m.x) ** 2 + (s.y + n * x.ox + c * x.oy - m.y) ** 2 < (x.r + 4) ** 2);
+          const under = s.subs?.some((x) => subAlive(x) && (s.x + c * x.ox - n * x.oy - m.x) ** 2 + (s.y + n * x.ox + c * x.oy - m.y) ** 2 < (x.r + PART_PAD) ** 2);
+          const lined = !under && m.k === 'b' && pilots.has(m.o) && firstInLine(s, m, m.life) !== undefined;
           m.pen = (m.pen ?? 0) + Math.hypot(m.vx - s.vx, m.vy - s.vy) * dt;
-          if (under || !inside || m.pen >= (m.k === 'm' ? HULL_PEN.missile : m.tg >= 0 ? HULL_PEN.aimed : HULL_PEN.bolt)) {
+          if (under || (!lined && (!inside || m.pen >= (m.k === 'm' ? HULL_PEN.missile : m.tg >= 0 ? HULL_PEN.aimed : HULL_PEN.bolt)))) {
             hitCapital(s, m.x, m.y, m.dmg, m.o, ev, m.wp);
             m.life = 0;
           }

@@ -927,3 +927,20 @@ bar over the action, and no sound at all (scene events never reached sound.ts). 
   chord on the title (88 s). Next/Skip jump the music along.
 - Checked in headless Chromium: load order (also at 4 Mbit/s), scene sync within 0.1 s, calm -> battle -> boss -> calm, volume, pause. Loop joins measured (no
   more abrupt than the beats around them). Not heard by ear, not run on a phone.
+- Menu: "The story so far" moved from Free play to the top and renamed "Intro story" (owner).
+
+## Lined-up shots reach capital parts (2026-12-22)
+
+- Owner: "easier to hit subsystems, like especially the shield generator, you need to be almost on top of it ... if you are lined up with a subsystem and guns
+  are in range, it should hit whatever system is first in line". Cause: over the deck a bolt flew 40 m (160 m at a picked part) before striking plating, but the
+  destroyer is 1118 m long with the generator in the middle: untargeted, it couldn't be hit from any angle tried at 150-750 m; picked, not from bow or stern
+  until ~150 m (station: most angles).
+- Now a pilot's bolt with a live part on its line within its remaining flight goes on to the first one (`targets.ts firstInLine`). AI pilots keep the old rule
+  (balance unchanged: 10/16, 5/12). With no part in line it still strikes plating at 40 m, so strafing keeps tearing the hull. Co-op draws own bolts by the same
+  rule (they used to vanish at the hull's edge). The white bracket on a part means it's first in line.
+
+## A pause before "Kestrel" (2026-12-22)
+
+- Owner: "sometimes in dialog, there needs to be a comma before kestrel". The commas were written; the voices left 0-70 ms there in most lines. Other punctuation
+  didn't help every voice. `scripts/voice.py` now tops the gap up to 160 ms at the quietest spot before the name; 48 lines re-recorded under new keys
+  (`voiceKey.ts`, so browsers don't keep the old files). Measured, not heard by ear.

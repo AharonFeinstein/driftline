@@ -7,7 +7,7 @@ _Last updated: 2026-12-22 (smooth motion on 120 Hz screens)_
 
 ## Where the game is
 
-Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening Post, Breakwater) / Skirmish / Co-op (host picks Endless or Breakwater), plus a
+Vite + TypeScript. Menu: Intro story (top) / Training (3) / Missions (Ore Lane, Lifeline, Listening Post, Breakwater) / Skirmish / Co-op (host picks Endless or Breakwater), plus a
 narrated intro played as live engine scenes. Published as an installable web app on GitHub Pages; an "Update to build N" button shows on any card when a newer build is out (`app/update.ts`, `version.json`). The claude.ai artifact
 (slug `a418fb71-...`) is no longer updated (owner, 2026-12-16); the post-push republish hook is removed.
 
@@ -40,8 +40,8 @@ narrated intro played as live engine scenes. Published as an installable web app
   training). Co-op: the AI wing splits evenly between pilots (`wingOf`), each part takes its own pilot's orders.
 - **Capitals**: destroyer, carrier (fly onto its runway to repair: `BAY`), haulers, station; targetable subsystems, beam, turrets,
   fighters fly over hulls (no bumps); shield generator feeds a real shield that collapses when it dies (`SHIELDGEN`); shots cross the deck (`HULL_PEN`); breakable-ship visuals; camera pulls back near capitals.
-  Subsystem hits also hurt the hull (`SUB_BLEED`). Bolts hit the plating where they land unless fired at a
-  targeted part (`HULL_PEN`); the damaged art shows through wounds at the real hit spots and plates blow out as
+  Subsystem hits also hurt the hull (`SUB_BLEED`). A pilot's bolts fly on to the first live part
+  in line and in range (`firstInLine`), else hit the plating where they land (`HULL_PEN`); the damaged art shows through wounds at the real hit spots and plates blow out as
   the hull drops (scene.ts `addHit`), so a strafing run leaves a torn line.
 - **Asteroids** (`ROCK`): jagged generated rocks with a sunlit edge; each field drifts
   slowly as one (rocks wrap round inside it); glancing scrapes slide with no damage; rocks up to 140 m break into smaller pieces
@@ -72,7 +72,7 @@ narrated intro played as live engine scenes. Published as an installable web app
   Names: host Kestrel, then Wren, Merlin, Shrike; a "You are Wren" banner at start and "You're Wren" by the
   ping. Radio lines say `{you}` (chatter.ts `named()`): the pilot who did it, or every pilot for wave calls;
   voiced per callsign.
-- **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (96 lines).
+- **Audio**: synth sound from SimEvents; recorded Kokoro voices through a radio chain (193 lines; a short pause before a pilot's name).
 - **Music** (`audio/music.ts`, `mood.ts`): the owner's four Suno tracks: intro (cut to its scenes), calm, battle (enemy fighters near), boss (capital ship or ace
   near); they change on the beat, dip under voices, volume 0-5 on the pause card. 3.2 MB, never part of the page load: fetched one at a time after the first tap.
 - **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler; same with guns converging or not);

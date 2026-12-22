@@ -288,6 +288,9 @@ export const STANDOFF = { extra: 900 };
  * Plain bolts strike the plating close to where they land (`bolt`), so a strafing run walks its hits down
  * the hull. Bolts fired at a targeted part (`aimed`) fly on across the deck to reach it, even one in the
  * middle like the shield generator.
+ * A pilot's own bolts (not the AI's) do better: with a live part in line and in range they fly on over the deck, however
+ * far, and hit the first one (owner: "if you are lined up with a subsystem and guns are in range, it should hit whatever
+ * system is first in line"). With none in line they strike the plating as above, so strafing still tears up the hull.
  */
 export const HULL_PEN = { bolt: 40, aimed: 160, missile: 60 };
 
