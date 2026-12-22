@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-22 (intro movie rebuilt)_
+_Last updated: 2026-12-22 (smooth motion on 120 Hz screens)_
 
 ## Where the game is
 
@@ -17,6 +17,8 @@ narrated intro played as live engine scenes. Published as an installable web app
   people built the gates; the thing in the ring is a giant driftstone crystal sending a signal, nobody knows to whom (HISTORY "Story lines rewritten"). Breakwater still brings Vesk back if killed in Ore Lane.
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
   (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
+- **Smooth motion** (`render/smooth.ts`): the game steps at 60 Hz; every frame draws ships, shots and rocks moved on by the time
+  since the last step, so 120 Hz screens don't show a double image. Drawing only: the world is put back exactly.
 - **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
   phones: floating Move stick (nose follows it; first 20 px only turn, then speed on a curve: `TOUCH_STICK`) + Guns/Missile; no slide, no gimbal. Aim help (`AIM_HELP`, input/assist.ts
   `aimHelp`): steadied stick; stick (or, let go, the nose) on the target snaps the nose to its lead point; friction on target; levels 0-5 for

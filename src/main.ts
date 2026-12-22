@@ -16,6 +16,7 @@ import { predictPath } from './sim/flight';
 import { STEP } from './sim/step';
 import type { Command, Ship, SimEvent } from './sim/types';
 import { Fx } from './render/fx';
+import { Smooth } from './render/smooth';
 import { notePartHits } from './render/parts';
 import { drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
 import { clearScars, drawBays, drawTows, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
@@ -48,6 +49,10 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 const view = createView(el<HTMLCanvasElement>('c'));
 const overlay = new Overlay(el('ov'), el('ovb'));
 const fx = new Fx();
+/** ships and shots drawn between game steps (120 Hz screens) */
+const smooth = new Smooth();
+/** where the player's ship was last drawn on screen: the mouse aims from there */
+let drawnAt: [number, number] | undefined;
 const sound = new Sound();
 sound.lite = view.touch; // phones: bigger audio buffers, fewer sounds at once
 /** frame timing: `?perf` meter; phones lower the render scale when frames run slow */
@@ -108,6 +113,8 @@ function launch(mode: Mode, id = missionId): void {
   overShown = false;
   overPending = undefined;
   view.cam.init = false;
+  smooth.reset();
+  drawnAt = undefined;
   resume();
 }
 
@@ -247,6 +254,8 @@ function guestStart(): void {
   clearScars();
   overShown = false;
   view.cam.init = false;
+  smooth.reset();
+  drawnAt = undefined;
   youAt = performance.now();
   resume();
 }
@@ -380,7 +389,7 @@ const phoneGuns = () => touch.active && !pad.active && !!keys.Space;
 
 function tick(): void {
   const p = player(game);
-  const cmd: Command = p ? { ...buildCommand(p, toScreen(view, p.x, p.y), scheme, dodgeReq), ...pending } : {};
+  const cmd: Command = p ? { ...buildCommand(p, drawnAt ?? toScreen(view, p.x, p.y), scheme, dodgeReq), ...pending } : {};
   if (pending.tgt !== undefined) helper.manual = pending.tgt; // tapped or the Target button: keep it
   if (p && touch.active && !pad.active) {
     const heading = Math.hypot(touch.mx, touch.my) > 0.35 ? Math.atan2(touch.my, touch.mx) : p.a;
@@ -402,6 +411,7 @@ function tick(): void {
       meter?.(game, STEP, () => ({ ping: Math.round(guestNet!.ping), route: guestNet!.route(), bytes: guestNet!.lastBytes }));
     } else ev = [];
   } else ev = tickGame(game, cmd, STEP);
+  smooth.note(game.world);
   fx.fromEvents(ev, game.pid, view, game.world);
   notePartHits(ev, game.world);
   // shot down: cut whatever the radio was saying, so the call about it comes straight after
@@ -445,7 +455,7 @@ function frame(now: number): void {
     const t0 = performance.now();
     acc += dt;
     while (acc >= STEP) { tick(); acc -= STEP; }
-    fx.emit(game.world, game.pid);
+    smooth.during(game.world, acc, () => fx.emit(game.world, game.pid));
     perf.sim(performance.now() - t0);
   }
   const t1 = performance.now();
@@ -456,7 +466,7 @@ function frame(now: number): void {
     renderCine(view, cine, fx, now, dt);
     hear(view, cine, ev, (e, w, id) => sound.fromEvents(e, w, id));
     if (cine.t >= cine.dur) playIntro(cine.scene + 1); // the picture leads: each scene moves on when it's done
-  } else render(now, dt);
+  } else smooth.during(game.world, acc, () => render(now, dt));
   perf.draw(performance.now() - t1);
   if (perf.show) { const a = sound.stats(); perf.paint({ ships: game.world.ships.length, particles: fx.list.length, sounds: `${a.guns}g ${a.fx}fx ${a.engines}e ${a.missiles}m` }); }
   if (running) speakComms();
@@ -500,6 +510,7 @@ function capitalFocus(p: Ship): { x: number; y: number; r: number } | undefined 
 function render(now: number, dt: number): void {
   const p = player(game), w = game.world;
   updateCamera(view, p, dt, p ? capitalFocus(p) : undefined);
+  drawnAt = p && toScreen(view, p.x, p.y);
   drawSpace(view, now / 1000);
   drawPlanet(view, w.planet);
   drawDust(view, p ?? { vx: 0, vy: 0 });
@@ -508,7 +519,7 @@ function render(now: number, dt: number): void {
     const aimed = aimSteered(scheme);
     drawPrediction(view, predictPath(p, aimed ? { ...lastCmd, turn: 0 } : lastCmd, w.planet, PREDICT_SECONDS), p.assist, w.rocks, SHIPS[p.kind].r);
   }
-  drawRocks(view, w, running ? acc : 0);
+  drawRocks(view, w, acc);
   drawGate(view, jumpGate(game));
   // capitals under fighters, runway lights between
   for (const s of w.ships) if (isCapital(s)) drawShip(view, s, false);

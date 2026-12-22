@@ -126,6 +126,7 @@ function rockOf(seed: number) {
 /**
  * `lead`: seconds since the last sim step. The sim steps at a fixed 60 Hz but frames don't line up with it
  * (some frames get no step, some two), so rocks are drawn moved and turned on by `lead` to stay smooth.
+ * Ships and shots get the same from render/smooth.ts.
  */
 export function drawRocks(v: View, w: World, lead = 0): void {
   const { ctx, W, H } = v, z = v.cam.z, t = w.t + lead;

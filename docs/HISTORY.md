@@ -854,3 +854,15 @@ bar over the action, and no sound at all (scene events never reached sound.ts). 
 - Captions fade out once read; small Next/Skip in the corner. Scenes advance on scene time (`SCENE_SECS`), not a timer.
 - Music: synth pads, one mood per scene (`audio/score.ts`), one oscillator per note on phones.
 - Checked in Chromium at 1280x760: 60 fps in every scene, no errors, output peak about 0.8. Not heard by ear; not run on a real phone.
+
+## Smooth motion on desktop (2026-12-22)
+
+- Owner: "choppier on desktop than on mobile", "it has this blurry choppy look" (the game, not the intro). Measured in Chromium on the owner's
+  MacBook (120 Hz, 3024x1726): steady 120 fps, ~1.5 ms of drawing per frame, so not slow. But the sim steps at 60 Hz, so exactly half the frames
+  moved no ship while the camera moved every frame: at ~550 m/s the player's ship shook ~17 device px on every frame (a double image). 60 Hz phones hardly show it.
+- `render/smooth.ts`: after each step `note()` records how far every ship moved and turned (turrets too); each frame `during()` draws the world
+  carried on by `acc` at that pace, then restores the exact numbers (test). Carried forward rather than blended from the step before, so it adds
+  no control delay. More than 250 m in a step counts as a teleport. Rocks already did this (`lead`); they now also hold still on pause.
+  The mouse aims from where the ship was last drawn. Shake after: 0 px median in calm flight, only the camera shake from hits is left.
+- Not changed: engine particles are emitted per frame and their drag is per frame, so trails differ a little between 60 and 120 Hz.
+- Owner, after trying it on the MacBook: "its fixed".
