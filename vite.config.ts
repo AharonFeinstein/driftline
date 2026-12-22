@@ -21,5 +21,6 @@ export default defineConfig({
     __NET_VERSION__: JSON.stringify(netVersion()),
   },
   build: { target: 'es2022', assetsInlineLimit: 0 },
-  test: { environment: 'node', include: ['tests/**/*.test.ts'] },
+  // whole-game simulations take a few seconds locally and more on GitHub's runners (the deploy runs verify first)
+  test: { environment: 'node', include: ['tests/**/*.test.ts'], testTimeout: 20000 },
 });
