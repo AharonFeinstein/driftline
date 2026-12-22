@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-22 (phone aim help replaces slide and gimbal)_
+_Last updated: 2026-12-22 (intro movie rebuilt)_
 
 ## Where the game is
 
@@ -11,6 +11,10 @@ Vite + TypeScript. Menu: Training (3) / Missions (Ore Lane, Lifeline, Listening 
 narrated intro played as live engine scenes. Published as an installable web app on GitHub Pages; an "Update to build N" button shows on any card when a newer build is out (`app/update.ts`, `version.json`). The claude.ai artifact
 (slug `a418fb71-...`) is no longer updated (owner, 2026-12-16); the post-push republish hook is removed.
 
+- **Intro** (`ui/intro.ts`, ~87 s, 6 scenes): real sim and renderer, ships on rails, beats timed to the narration, a scripted
+  camera; scenery in `render/cine.ts` (Gemini gate and driftstone, painted sky and currents); first time with sound effects and music (`audio/score.ts`); ends on the title.
+- **Story**: you fly for the Compact, which owns Thessaly; the Ashen Reach is the rival nation it stopped selling driftstone to after a border war;
+  people built the gates; the thing in the ring is a giant driftstone crystal sending a signal, nobody knows to whom (HISTORY "Story lines rewritten"). Breakwater still brings Vesk back if killed in Ore Lane.
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
   (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
 - **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
@@ -83,6 +87,8 @@ narrated intro played as live engine scenes. Published as an installable web app
 
 ## Next
 
+0. Owner watches the new intro with sound (music level, phone smoothness). Missions still use the old circle gate (`drawGate`); the
+   intro's Gemini gate (`sprites/gate.webp`) could replace it.
 0. Owner plays the training missions (desktop + phone) and reads the debrief times/accuracy; tune.
 1. Owner feel notes on flight (turn rate, braking, cruise, camera) -> `tuning.ts` / `CAMERA`.
 2. Ore Lane fun/winnable? Then campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using

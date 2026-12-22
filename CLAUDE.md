@@ -85,8 +85,8 @@ src/input/        devices.ts (keyboard, mouse, touch, DualSense), command.ts (de
                   assist.ts (phone assists: auto-target, one-tap missile, auto-flares)
 src/render/       view.ts (canvas, camera, CAMERA), scene.ts (space, planet, ships, shots, scars, BOLT_LOOK),
                   shipArt.ts (sprite painting per kind/livery), parts.ts (capital subsystems), wreck.ts
-                  (break-up), fx.ts (particles from SimEvents), hud.ts (panels, radar, markers, phone HUD)
-src/audio/        sound.ts (synth from SimEvents), radio.ts (voice chain), voiceKey.ts (VOICES per speaker)
+                  (break-up), fx.ts (particles from SimEvents), cine.ts (intro scenery: gate, currents, sky, crystals), hud.ts (panels, radar, markers, phone HUD)
+src/audio/        sound.ts (synth from SimEvents), score.ts (intro music), radio.ts (voice chain), voiceKey.ts (VOICES per speaker)
 src/ui/           overlay.ts (menu/briefing/pause/debrief/co-op cards), qr.ts (QR encoder), scan.ts (camera QR), intro.ts (live intro scenes),
                   prompts.ts ({dodge}-style control names per device), tutorialHint.ts, touchPad.ts (phone buttons)
 src/app/          save.ts (ALL localStorage), shotHook.ts (?shot window.__driftline for screenshots)

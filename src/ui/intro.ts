@@ -1,311 +1,414 @@
-// The intro, played in the game engine: one live scene per narrated panel (src/game/story.ts), run by the
-// real simulation (ships fly routes, turrets and the beam fire on their own) and drawn by the real renderer,
-// with a scripted camera and a few cinematic extras (driftline currents, jump flashes, the ring signal).
+// The intro, played in the game engine: one live scene per narrated panel (src/game/story.ts), run by the real
+// simulation (bolts, beams, damage and explosions are the game's own) and drawn by the real renderer, over
+// scenery from render/cine.ts. Ships in the intro fly on rails (`Rail`: a position for every moment) so each shot
+// is framed the same every time, and beats are timed to the recorded narration.
 import { think } from '../ai/pilot';
 import { TAU } from '../sim/math';
 import { STEP, step } from '../sim/step';
+import { isCapital } from '../sim/targets';
 import { SHIPS } from '../sim/tuning';
-import type { Rock, Ship, ShipKind, SimEvent, Team, World } from '../sim/types';
+import type { Command, Rock, Ship, ShipKind, SimEvent, Team, World } from '../sim/types';
 import { createWorld, spawnShip } from '../sim/world';
-import { drawGlow } from '../render/draw';
-import { toScreen, type View } from '../render/view';
+import { type GateLook, drawBigGate, drawCurrent, drawCutter, drawGateSpill, drawSky, drawStone, drawTrail, drawWave, scatter, type Sky, warmGate } from '../render/cine';
+import { drawGlow, HUD_FONT } from '../render/draw';
+import type { Fx } from '../render/fx';
+import { drawBeams, drawDust, drawPlanet, drawRocks, drawShip, drawShots, drawSpace, drawVignette, showLabels } from '../render/scene';
+import { toScreen, updateCamera, type View } from '../render/view';
+
+/** Where a ship is at time `t` of its scene. Heading follows the path unless given. */
+interface Pose { x: number; y: number; a?: number; tf?: number; ab?: boolean }
+interface Rail { s: Ship; at: (t: number) => Pose; fire?: (t: number) => boolean; tgt?: number }
 
 export interface Cine {
   scene: number;
   w: World;
-  /** seconds since the scene started */
+  /** seconds since the scene started, and how long it runs */
   t: number;
+  dur: number;
   acc: number;
-  /** jump-in flashes: where and when */
-  flashes: { x: number; y: number; t: number; big?: boolean }[];
-  /** timed spawns still to happen */
+  rails: Rail[];
+  /** things still to happen */
   queue: { at: number; make: (c: Cine) => void }[];
-  /** ship the camera follows (by name), if any */
-  follow?: string;
+  /** sounds for the ears only (nothing drawn): gates opening and failing. Emptied by whoever plays them. */
+  cues: SimEvent[];
+  /** `door`: ships come out of it (so does any gate with a current): nothing of them shows until they pass its face */
+  gates: (GateLook & { on: (t: number) => number; current?: number; door?: boolean })[];
+  /** engine trails: recent engine positions per fighter */
+  trails: Map<number, [number, number][]>;
+  /** asteroids with a vein of driftstone (scenery: drawn, not in the sim) */
+  stones: { x: number; y: number; r: number; seed: number }[];
+  /** where the camera started this shot (the sky and far planet slide against it) */
+  ref?: { shot: number; x: number; y: number };
 }
+
+/** Scene lengths (s): the narration plus room for the picture to land. The recorded lines run 7.9, 8.3, 14.2, 7.7, 11.6, 9.1. */
+export const SCENE_SECS = [12, 11.5, 21.2, 12, 14, 16.2];
+/** Scene 2 is three shots: the gates going dark, raiders on a hauler, the Cinderfall arriving ("it has come for Thessaly"). */
+const CUTS = [10, 13.1];
+/** Scene 5: the thing in the ring pulses every `every` s from `from`; its wave runs out at `speed` m/s. Title at `title`. */
+const PULSE = { from: 1.3, every: 2.6, speed: 720, title: 10.3 };
+const FADE = { in: 0.7, out: 0.6, cut: 0.22 };
 
 const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
+/** 0 before `from`, 1 after `to`, eased between. */
+const ramp = (t: number, from: number, to: number) => ease((t - from) / (to - from));
+const find = (c: Cine, n: string) => c.w.ships.find((s) => s.name === n && !s.dead);
+const shotOf = (c: Cine) => (c.scene === 2 ? CUTS.filter((x) => c.t >= x).length : 0);
 
-/** A quiet world: the planet parked far away (or placed by the scene), no gravity. */
-function quietWorld(seed: number): World {
-  const w = createWorld(seed);
-  w.planet.gm = 0;
-  w.planet.x = 1e7;
-  return w;
-}
+/** A point fixed to a ship: `f` ahead, `r` to its right. */
+const on = (s: { x: number; y: number; a: number }, f: number, r: number): [number, number] =>
+  [s.x + Math.cos(s.a) * f - Math.sin(s.a) * r, s.y + Math.sin(s.a) * f + Math.cos(s.a) * r];
 
-/** An AI ship already moving along its route. */
-function flyer(w: World, kind: ShipKind, team: Team, x: number, y: number, a: number, name: string, route: [number, number][], speed: number): Ship {
-  const s = spawnShip(w, kind, team, x, y, a, name);
-  s.ai = true;
-  s.route = route;
-  s.wp = 0;
-  s.routeSpeed = speed;
-  s.vx = Math.cos(a) * speed;
-  s.vy = Math.sin(a) * speed;
+function put(c: Cine, kind: ShipKind, team: Team, name: string, at: Rail['at'], more: Partial<Rail> = {}): Ship {
+  const p = at(c.t), s = spawnShip(c.w, kind, team, p.x, p.y, p.a ?? 0, name);
+  s.ai = false;
+  for (const x of s.subs ?? []) x.cd = 1e6; // capital guns hold fire unless the scene says so
+  const r = { s, at, ...more };
+  c.rails.push(r);
+  ride(r, c.t);
   return s;
 }
 
-/** Deterministic scatter for scenery (not the sim's rnd: scenes must look the same every time). */
-function scatter(seed: number) {
-  let h = seed >>> 0;
-  return () => ((h = (Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9) >>> 0) / 4294967296);
+/** Put a railed ship where it belongs now, moving the way its path does. */
+function ride(r: Rail, t: number): void {
+  const { s } = r, p = r.at(t), q = r.at(t - STEP);
+  s.x = p.x; s.y = p.y;
+  s.vx = (p.x - q.x) / STEP; s.vy = (p.y - q.y) / STEP;
+  s.a = p.a ?? Math.atan2(s.vy, s.vx);
+  s.va = 0;
+  s.tf = p.tf ?? 0.8; s.ts = 0; s.abOn = !!p.ab;
 }
 
-const GATE1: [number, number] = [0, 0];
-const GATE3: [number, number] = [-2700, 150];
-const SIGNAL: [number, number] = [0, 0];
-const ANSWER_GATE: [number, number] = [2900, -1500];
+/** A point on Thessaly's rings as they are drawn (a tipped, flattened circle: scene.ts PLANET_ART). */
+function ringAt(th: number, d: number): [number, number] {
+  const x = Math.cos(th) * d, y = Math.sin(th) * d * 0.34, c = Math.cos(-0.32), n = Math.sin(-0.32);
+  return [x * c - y * n, x * n + y * c];
+}
+const MINE = ringAt(0.62, 2250), SEAM: [number, number] = [MINE[0] + 330, MINE[1] + 30];
+const DARK_Y = -40000, RAID_Y = 40000;
+const KESTREL = (t: number): [number, number] => [300 * t, 95 * Math.sin(t * 0.55)];
+const kestrelA = (t: number) => Math.atan2(95 * 0.55 * Math.cos(t * 0.55), 300);
 
 export function makeScene(i: number): Cine {
-  const c: Cine = { scene: i, w: quietWorld(11 + i), t: 0, acc: 0, flashes: [], queue: [] };
-  const w = c.w;
+  const w = createWorld(11 + i);
+  w.planet.gm = 0;
+  w.planet.x = 1e7;
+  const c: Cine = { scene: i, w, t: 0, dur: SCENE_SECS[i], acc: 0, rails: [], queue: [], cues: [], gates: [], trails: new Map(), stones: [] };
+  const gate = (x: number, y: number, r: number, on: (t: number) => number, more: Partial<Cine['gates'][number]> = {}) => c.gates.push({ x, y, r, power: on(0), on, ...more });
+  const boom = (x: number, y: number, phase: 'open' | 'in', kind: ShipKind, r: number): SimEvent => ({ t: 'jump', phase, x, y, a: 0, id: -1, kind, r });
+
   if (i === 0) {
-    // the driftlines: haulers ride a current out of a gate
-    for (let k = 0; k < 4; k++) {
-      c.queue.push({ at: 0.6 + k * 2.4, make: (c) => {
-        const y = (k % 2 ? 1 : -1) * (60 + k * 40);
-        flyer(c.w, 'freighter', 0, GATE1[0] + 40, GATE1[1] + y, 0, `Hauler ${k}`, [[9000, y * 1.6]], 150 + k * 10);
-        c.flashes.push({ x: GATE1[0] + 40, y: GATE1[1] + y, t: c.t, big: true });
-      } });
-    }
+    // riding the current, back up it to the gate it pours from, and the next hauler coming through
+    gate(0, 0, 440, () => 1, { current: 330 });
+    [[1750, -150, 150], [2380, 90, 165], [3050, -60, 150]].forEach(([x, y, v], k) =>
+      put(c, 'freighter', 0, `Hauler ${k}`, (t) => ({ x: x + v * t, y: y + 26 * Math.sin(t * 0.5 + k) })));
+    [[5.6, -40, 210], [8.6, 95, 210]].forEach(([at, y, v], k) => c.queue.push({ at, make: (c) => {
+      put(c, 'freighter', 0, `Late ${k}`, (t) => ({ x: -130 + v * (t - at), y: y + 14 * Math.sin(t * 0.5) }));
+      c.cues.push(boom(0, y, 'open', 'freighter', 122));
+    } }));
   } else if (i === 1) {
-    // Thessaly and its rings, haulers working the ore lanes
+    // a hauler cutting driftstone, then out to the whole seam: Thessaly's rings
     w.planet.x = 0; w.planet.y = 0; w.planet.r = 1500;
     const r = scatter(7), rocks: Rock[] = [];
-    for (let k = 0; k < 160; k++) {
-      const a = -0.9 + r() * 2.6, d = 2350 + r() * 700, s = 18 + r() * r() * 110;
-      rocks.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: s, seed: k + 1 });
+    const miners: [number, number, number][] = [[MINE[0], MINE[1], 0.09], [...ringAt(0.05, 2450), 1.2], [...ringAt(1.15, 2350), 2.6], [...ringAt(1.7, 2050), 2.9]];
+    for (let k = 0; k < 330; k++) {
+      const [x, y] = ringAt(-0.9 + r() * 3.6, 1790 + r() * 920), s = 7 + r() ** 3 * 58;
+      if (miners.every(([mx, my], n) => Math.hypot(x - mx, y - my) > s + (n ? 170 : 250)) && Math.hypot(x - SEAM[0], y - SEAM[1]) > s + 150) (k % 11 === 0 && s > 9 ? c.stones : rocks).push({ x, y, r: s, seed: k + 1 });
     }
     w.rocks = rocks;
-    for (let k = 0; k < 3; k++) {
-      const d = 2700 + (k - 1) * 120, route: [number, number][] = [];
-      for (let a = -0.7 + k * 0.25; a < 1.8; a += 0.12) route.push([Math.cos(a) * d, Math.sin(a) * d]);
-      const a0 = -0.7 + k * 0.25;
-      flyer(w, 'freighter', 0, route[0][0], route[0][1], a0 + Math.PI / 2, `Hauler ${k}`, route.slice(1), 90);
-    }
+    miners.forEach(([x, y, a], k) => put(c, 'freighter', 0, k ? `Miner ${k}` : 'Miner', (t) => ({ x: x + Math.cos(a) * 3 * t, y: y + Math.sin(a) * 3 * t, a, tf: 0.1 })));
   } else if (i === 2) {
-    // the Ashen Reach comes through the gate: a destroyer, its fighters, and a hauler in the way
-    const d = flyer(w, 'destroyer', 1, -1500, 150, 0, 'Cinderfall', [[9000, 150]], 55);
-    for (const s of d.subs ?? []) s.cd = s.kind === 'beam' ? 0.5 : 0.8;
-    c.flashes.push({ x: -1500, y: 150, t: 0, big: true });
-    const wingY = [-520, -380, 380, 520];
-    wingY.forEach((y, k) => flyer(w, k % 3 ? 'raider' : 'bomber', 1, -1300 - k * 60, 150 + y, 0, `Raider ${k}`, [[9000, 150 + y]], 55));
-    for (let k = 0; k < 4; k++) {
-      c.queue.push({ at: 1.4 + k * 1.3, make: (c) => {
-        const y = 150 + (k - 1.5) * 160;
-        flyer(c.w, 'raider', 1, GATE3[0], y, 0, `Late ${k}`, [[9000, y + (k - 1.5) * 300]], 330);
-        c.flashes.push({ x: GATE3[0], y, t: c.t });
-      } });
-    }
-    const h = flyer(w, 'freighter', 0, 900, 900, 0.15, 'Hauler', [[9000, 2000]], 35);
-    h.hull = 260;
+    // 1: the Reach's own gates, its fighters passing; then the gates fail, nearest last ("one by one its gates went dark")
+    const dies = (at: number) => (t: number) => (t < at ? 1 : t < at + 0.7 ? (Math.sin(t * 61) > 0 ? 0.75 : 0.15) * (1 - (t - at) / 0.7) : 0);
+    [[1290, -250, 130, 7.6], [820, -120, 210, 8.3], [0, 60, 400, 9]].forEach(([x, y, r, at]) => {
+      gate(x, DARK_Y + y, r, dies(at), { door: x === 0 });
+      c.queue.push({ at, make: (c) => { c.cues.push({ t: 'jump', phase: 'in', x, y: DARK_Y + y, a: 0, id: -1, kind: 'freighter', r: 122 }); } });
+    });
+    [[0, 0], [-110, -75], [-110, 75]].forEach(([dx, dy], k) => put(c, 'raider', 1, `Patrol ${k}`, (t) => ({ x: -300 + dx + 260 * t, y: DARK_Y + 40 + dy - 24 * t, tf: 0.9 })));
+    // 2: raiders tear into a hauler ("spending its last fuel on raids")
+    c.queue.push({ at: CUTS[0] - 0.1, make: (c) => {
+      const T0 = CUTS[0], h = put(c, 'freighter', 0, 'Prey', (t) => ({ x: 75 * (t - T0), y: RAID_Y, a: 0.05 }));
+      h.hull = 270;
+      [[-1050, -330, 0.32, 0], [-1250, 300, -0.26, 0.25], [-1700, -120, 0.08, 0.5]].forEach(([x, y, a, wait], k) =>
+        put(c, 'raider', 1, `Raider ${k}`, (t) => { const d = 520 * (t - T0 - wait * 0.4); return { x: x + Math.cos(a) * d, y: RAID_Y + y + Math.sin(a) * d, a, ab: true, tf: 1 }; },
+          { tgt: h.id, fire: (t) => t > T0 + 0.35 + wait && t < T0 + 2.6 }));
+    } });
+    // 3: the Cinderfall comes through ("and it has come for Thessaly")
+    gate(0, 0, 640, (t) => ramp(t, CUTS[1] - 0.3, CUTS[1] + 0.8), { hot: true, current: 420 });
+    c.queue.push({ at: CUTS[1], make: (c) => {
+      const T0 = CUTS[1], half = SHIPS.destroyer.len! / 2;
+      const d = put(c, 'destroyer', 1, 'Cinderfall', (t) => ({ x: -half - 40 + 175 * (t - T0), y: 40, a: 0 }));
+      const prey = put(c, 'freighter', 0, 'Prey 2', (t) => ({ x: 1720 + 60 * (t - T0), y: 400, a: 0.12 }));
+      prey.hull = 150;
+      const beam = d.subs!.find((x) => x.kind === 'beam')!;
+      c.queue.push({ at: T0 + 1.9, make: () => { beam.tgt = prey.id; beam.cd = 0; } });
+      for (let k = 0; k < 5; k++) {
+        const at = T0 + 1.2 + k * 0.75, y = [-330, 400, -430, 300, -250][k];
+        c.queue.push({ at, make: (c) => { put(c, k === 2 ? 'bomber' : 'raider', 1, `Escort ${k}`, (t) => ({ x: -40 + 330 * (t - at), y: y + (y > 0 ? 24 : -24) * (t - at), tf: 1 })); } });
+      }
+      c.cues.push(boom(0, 0, 'in', 'destroyer', SHIPS.destroyer.r));
+    } });
   } else if (i === 3) {
-    // the Halcyon: one old carrier, launching her fighters to cover a convoy
-    const a = -0.18;
-    const car = flyer(w, 'carrier', 0, 0, 0, a, 'Halcyon', [[Math.cos(a) * 20000, Math.sin(a) * 20000]], 70);
-    const len = SHIPS.carrier.len!;
-    for (let k = 0; k < 3; k++) flyer(w, 'freighter', 0, 2600 + k * 380, -900 - k * 120 + 300, a, `Hauler ${k}`, [[Math.cos(a) * 20000 + k * 300, Math.sin(a) * 20000]], 70);
+    // the Halcyon: along her runway as fighters launch, then out to the whole ship and the convoy she covers
+    const a = -0.16, car = { x: 0, y: 0, a };
+    const where = (t: number) => ({ x: Math.cos(a) * 60 * t, y: Math.sin(a) * 60 * t, a });
+    put(c, 'carrier', 0, 'Halcyon', (t) => ({ ...where(t), tf: 0.6 }));
+    Object.assign(car, where(0));
+    for (let k = 0; k < 3; k++) put(c, 'freighter', 0, `Hauler ${k}`, (t) => { const [x, y] = on(where(t), 1750 + k * 400, -520 + k * 90); return { x, y, a }; });
     for (let k = 0; k < 6; k++) {
-      c.queue.push({ at: 1.2 + k * 1.1, make: (c) => {
-        const bx = car.x + Math.cos(car.a) * len * 0.42, by = car.y + Math.sin(car.a) * len * 0.42;
-        const side = k % 2 ? 1 : -1, out = car.a + side * (0.35 + (k >> 1) * 0.12);
-        flyer(c.w, 'wing', 0, bx, by, car.a, `Wing ${k}`, [[bx + Math.cos(out) * 1500, by + Math.sin(out) * 1500], [bx + Math.cos(car.a) * 9000, by + Math.sin(car.a) * 9000 + side * 900]], 320);
-      } });
+      const at = 0.5 + k * 1.35, side = k % 2 ? 1 : -1;
+      c.queue.push({ at, make: (c) => { put(c, 'wing', 0, `Wing ${k}`, (t) => {
+        // a hard run down the deck, then off the bow and peeling out to one side
+        const u = Math.max(0, t - at), run = u < 2.3 ? 95 * u * u : 95 * 2.3 * 2.3 + 437 * (u - 2.3), f = -520 + run, out = Math.max(0, f - 760);
+        const [x, y] = on(where(t), f, side * (0.5 * out * out) / (out + 1100)), h = on(where(t), f + 5, side * (0.5 * (out + 5) ** 2) / (out + 1105));
+        return { x, y, a: out > 0 ? Math.atan2(h[1] - y, h[0] - x) : a, tf: 1, ab: u < 3.2 };
+      }); } });
     }
   } else if (i === 4) {
-    // Kestrel and her wing, flying an S through open space
-    const route: [number, number][] = [[1400, -320], [2800, 260], [4200, -240], [5600, 180], [7000, -100], [9000, 0]];
-    flyer(w, 'fighter', 0, 0, 0, -0.2, 'Kestrel', route, 280);
-    flyer(w, 'wing', 0, -150, -110, -0.2, 'Lark', route.map(([x, y]) => [x - 150, y - 110]), 280);
-    flyer(w, 'wing', 0, -150, 110, -0.2, 'Vane', route.map(([x, y]) => [x - 150, y + 110]), 280);
-    c.follow = 'Kestrel';
-    c.queue.push({ at: 5.5, make: (c) => {
-      for (let k = 0; k < 2; k++) flyer(c.w, 'raider', 1, 4400, -900 + k * 90, 2.2, `Raider ${k}`, [[-2000, 2400 + k * 90]], 420);
+    // you; then Lark and Vane slide in on your wing as they're named; then Venn's training drones
+    const k0 = put(c, 'fighter', 0, 'Kestrel', (t) => { const [x, y] = KESTREL(t); return { x, y, tf: 1, ab: t > 7.7 && t < 11.6 }; });
+    const wing = (n: string, side: number, from: number) => put(c, 'wing', 0, n, (t) => {
+      const u = ramp(t, from, from + 1.9), K = KESTREL(t), [x, y] = on({ x: K[0], y: K[1], a: kestrelA(t) }, lerp(-560, -82, u), side * lerp(330, 84, u) + side * ramp(t, 8, 10) * 25);
+      return { x, y, a: kestrelA(t) - side * 0.35 * Math.sin(Math.PI * u) * (u < 1 ? 1 : 0), tf: 1, ab: u > 0 && u < 0.8 };
+    });
+    const lark = wing('Lark', -1, 2.6), vane = wing('Vane', 1, 3.2), T = 7.7;
+    c.queue.push({ at: T, make: (c) => {
+      const raid = (n: string, side: number) => put(c, 'raider', 1, n, (t) => {
+        // cut across the nose from the side, then run for it straight ahead, jinking
+        const u = ramp(t, T, T + 1.7), K = KESTREL(t), a = kestrelA(t);
+        const [x, y] = on({ x: K[0], y: K[1], a }, lerp(620, side > 0 ? 330 : 420, u), side * lerp(-900, side > 0 ? 0 : 109, u) + 10 * Math.sin(t * 3 + side) * u);
+        return { x, y, a: a + side * 1.0 * (1 - u), tf: 1, ab: true };
+      });
+      const r0 = raid('Drone 1', 1), r1 = raid('Drone 2', -1);
+      r1.shield = 0; r1.hull = 30; // the wing's shots mostly miss a jinking ship: a few hits do it
+      for (const r of c.rails) {
+        if (r.s === k0) { r.tgt = r0.id; r.fire = (t) => t > T + 1.6 && !r0.dead; }
+        if (r.s === lark) { r.tgt = r1.id; r.fire = (t) => t > T + 2.4 && !r1.dead; }
+        if (r.s === vane) { r.tgt = r1.id; r.fire = (t) => t > T + 2.9 && !r1.dead; }
+      }
     } });
   } else {
-    // something deep in the ring answers the gates
-    w.planet.x = -5200; w.planet.y = 4200; w.planet.r = 2600;
+    // a giant driftstone crystal deep in the ring, pulsing: a signal running out into empty space
     const r = scatter(31), rocks: Rock[] = [];
-    for (let k = 0; k < 110; k++) {
-      const a = r() * TAU, d = 650 + r() * 2600, s = 25 + r() * r() * 160;
-      rocks.push({ x: SIGNAL[0] + Math.cos(a) * d, y: SIGNAL[1] + Math.sin(a) * d, r: s, seed: 300 + k });
+    for (let k = 0; k < 130; k++) {
+      const a = r() * TAU, d = 430 + r() * 1900, s = 12 + r() ** 2.4 * 120, x = Math.cos(a) * d, y = Math.sin(a) * d * 0.8;
+      if (Math.hypot(x + 560, y - 300) > s + 190 && d > s + 420) rocks.push({ x, y, r: s, seed: 300 + k });
     }
-    w.rocks = rocks.filter((k) => Math.hypot(k.x + 620, k.y - 420) > k.r + 180);
-    const wren = flyer(w, 'freighter', 0, -780, 520, -0.6, 'Wren', [[-620, 420]], 20);
-    wren.routeSpeed = 12;
+    w.rocks = rocks;
+    put(c, 'freighter', 0, 'Wren', (t) => ({ x: -640 + 9 * t, y: 345 - 5 * t, a: -0.5, tf: 0.15 }));
   }
   return c;
 }
 
-/** Advance a scene by real time (fixed sim steps). Returns the sim's events for effects. */
+/** Advance a scene by real time (fixed sim steps). Returns the sim's events for effects and sound. */
 export function stepScene(c: Cine, dt: number): SimEvent[] {
   c.acc += dt;
   const ev: SimEvent[] = [];
   while (c.acc >= STEP) {
     c.acc -= STEP;
     c.t += STEP;
-    for (const q of c.queue.filter((q) => q.at <= c.t)) q.make(c);
+    const due = c.queue.filter((q) => q.at <= c.t);
     c.queue = c.queue.filter((q) => q.at > c.t);
-    const cmds: Record<number, ReturnType<typeof think>> = {};
+    for (const q of due) q.make(c); // may queue more
+    const cmds: Record<number, Command> = {};
     for (const s of c.w.ships) if (s.ai) cmds[s.id] = think(c.w, s, undefined, STEP);
+    for (const r of c.rails) if (r.fire?.(c.t)) { cmds[r.s.id] = { fire: true, tgt: r.tgt }; r.s.wep = 100; }
     ev.push(...step(c.w, cmds, STEP));
+    for (const r of c.rails) if (!r.s.dead) ride(r, c.t);
+    for (const g of c.gates) g.power = g.on(c.t);
+    for (const s of c.w.ships) {
+      if (isCapital(s) || s.dead) continue;
+      const tr = c.trails.get(s.id) ?? [];
+      tr.push(on(s, -SHIPS[s.kind].r * 1.1, 0));
+      if (tr.length > 34) tr.shift();
+      c.trails.set(s.id, tr);
+    }
   }
   return ev;
 }
 
-/** The scripted camera for this moment of the scene. */
-export function sceneCamera(c: Cine, touch: boolean): { x: number; y: number; z: number } {
-  const t = c.t, k = touch ? 0.8 : 1;
-  const find = (n: string) => c.w.ships.find((s) => s.name === n);
+/** The scripted camera: what it looks at, and the zoom on a 1280 x 760 screen. */
+function sceneCamera(c: Cine): { x: number; y: number; z: number } {
+  const t = c.t;
   switch (c.scene) {
-    case 0: { const u = ease(t / 11); return { x: lerp(150, 1500, u), y: 0, z: k * lerp(0.95, 0.42, u) }; }
-    case 1: { const a = lerp(-0.35, 0.75, ease(t / 13)); return { x: Math.cos(a) * 2500, y: Math.sin(a) * 2500, z: k * lerp(0.28, 0.4, ease(t / 13)) }; }
+    case 0: { const u = ramp(t, 0.6, 7.6); return { x: lerp(2350, 640, u) - 14 * Math.max(0, t - 7), y: 0, z: lerp(1.05, 0.68, u) }; }
+    case 1: { const u = ramp(t, 1.7, 8.2); return { x: lerp(MINE[0] + 130, 560, u), y: lerp(MINE[1] + 5, 60, u) + 5 * t, z: 1.35 * (0.212 / 1.35) ** u }; }
     case 2: {
-      const d = find('Cinderfall'), u = ease(t / 14);
-      return { x: (d?.x ?? 0) + lerp(-300, 700, u), y: lerp(150, 450, u), z: k * lerp(0.42, 0.3, u) };
+      if (t < CUTS[0]) return { x: 560 + 4 * t, y: DARK_Y - 30, z: 0.65 + 0.005 * t };
+      if (t < CUTS[1]) { const u = t - CUTS[0]; return { x: 75 * u + 30, y: RAID_Y, z: 1.3 - 0.09 * u }; }
+      const u = ramp(t, CUTS[1], CUTS[1] + 7);
+      return { x: lerp(300, 960, u), y: lerp(20, 110, u), z: lerp(0.74, 0.47, u) };
     }
     case 3: {
-      const car = find('Halcyon'), u = ease(t / 10);
-      return { x: (car?.x ?? 0) + lerp(500, 1300, u), y: (car?.y ?? 0) + lerp(-60, -250, u), z: k * lerp(0.6, 0.28, u) };
+      const s = find(c, 'Halcyon')!, u = ramp(t, 1.4, 8.4), [x, y] = on(s, lerp(-210, 830, u), lerp(10, -110, u));
+      return { x, y, z: 1.55 * (0.37 / 1.55) ** u };
     }
     case 4: {
-      const s = find('Kestrel'), u = ease(t / 12);
-      return { x: (s?.x ?? 0) + (s?.vx ?? 0) * 0.5, y: (s?.y ?? 0) + (s?.vy ?? 0) * 0.5, z: k * lerp(1.25, 0.8, u) };
+      const [x, y] = KESTREL(t), u = ramp(t, 2.2, 4.6), f = ramp(t, 7.2, 9);
+      return { x: x + lerp(lerp(25, -25, u), 150, f), y: y * 0.85 + 24 * (u - f), z: lerp(lerp(3.6, 2.3, u), 1.55, f) };
     }
-    default: { const u = ease(t / 9); return { x: lerp(-700, 0, u), y: lerp(500, 0, u), z: k * lerp(0.3, 0.75, u) }; }
+    default: { const u = ramp(t, 0.5, 9); return { x: lerp(-330, 60, u), y: lerp(60, -10, u), z: lerp(0.95, 0.6, u) }; }
   }
 }
 
-/** Velocity for the dust streaks: what the camera is riding along with. */
-export function sceneDrift(c: Cine): { vx: number; vy: number } {
-  const s = c.follow ? c.w.ships.find((x) => x.name === c.follow) : undefined;
-  return s ? { vx: s.vx, vy: s.vy } : { vx: 0, vy: 0 };
+/** Backdrop of each scene (and shot): sky, and Thessaly parked far off at a place on the screen (fractions of it). */
+interface Back { sky: Sky; planet?: { x: number; y: number; r: number } }
+function backOf(c: Cine): Back {
+  switch (c.scene) {
+    case 0: return { sky: 'drift' };
+    case 1: return { sky: 'ice' };
+    case 2: return shotOf(c) === 2 ? { sky: 'ember', planet: { x: 0.8, y: 0.9, r: 0.62 } } : { sky: 'ember' };
+    case 3: return { sky: 'drift', planet: { x: 0.86, y: 0.12, r: 0.42 } };
+    case 4: return { sky: 'ice', planet: { x: 0.45, y: 1.32, r: 0.95 } };
+    default: return { sky: 'deep', planet: { x: 0.06, y: 1.05, r: 0.55 } };
+  }
 }
 
-/** Gates shown in this scene. */
-export function sceneGates(c: Cine): [number, number][] {
-  return c.scene === 0 ? [GATE1] : c.scene === 2 ? [GATE3] : c.scene === 5 ? [ANSWER_GATE] : [];
+/** Draw the scene: the game's renderer over the painted scenery, no HUD or labels. */
+export function renderCine(v: View, c: Cine, fx: Fx, now: number, dt: number): void {
+  const { ctx, W, H } = v, w = c.w, t = c.t, look = sceneCamera(c), back = backOf(c), shot = shotOf(c);
+  const k = Math.max(0.5, Math.min(2, Math.min(W / 1280, H / 640)));
+  updateCamera(v, undefined, dt); // only decays shake
+  v.cam.z = look.z * k; v.cam.x = look.x; v.cam.init = true;
+  v.cam.y = look.y + (H * (H < 500 ? 0.12 : 0.07)) / v.cam.z; // the picture sits a little high, clear of the caption
+  if (!c.ref) for (const g of c.gates) warmGate(!!g.hot); // first frame, still black
+  if (!c.ref || c.ref.shot !== shot) c.ref = { shot, x: look.x, y: look.y };
+  const dx = (look.x - c.ref.x) * v.cam.z, dy = (look.y - c.ref.y) * v.cam.z;
+  if (back.planet) {
+    const p = back.planet, P = w.planet, sx = p.x * W - dx * 0.045, sy = p.y * H - dy * 0.045;
+    P.r = (p.r * H) / v.cam.z;
+    P.x = v.cam.x + (sx - W / 2) / v.cam.z; P.y = v.cam.y + (sy - H / 2) / v.cam.z;
+  }
+  showLabels(false);
+  drawSpace(v, now / 1000);
+  drawSky(v, back.sky, dx, dy, now / 1000);
+  drawPlanet(v, w.planet);
+  const hero = find(c, 'Kestrel');
+  drawDust(v, hero ?? { vx: 0, vy: 0 });
+  for (const g of c.gates) if (g.current) drawCurrent(v, g, g.current, t);
+  for (const g of c.gates) drawBigGate(v, g, t);
+  // a ship still coming through a gate shows only what's past the gate's face, engine trail included
+  const doorOf = (s: Ship) => c.gates.find((g) => (g.current || g.door) && Math.abs(s.y - g.y) < g.r);
+  const pastDoor = (g: GateLook | undefined, draw: () => void): void => {
+    if (!g) { draw(); return; }
+    ctx.save(); ctx.beginPath(); ctx.rect(toScreen(v, g.x, 0)[0], 0, W * 2, H); ctx.clip();
+    draw();
+    ctx.restore();
+  };
+  for (const [id, pts] of c.trails) {
+    const s = w.ships.find((o) => o.id === id && !o.dead);
+    if (!s) { c.trails.delete(id); continue; }
+    pastDoor(doorOf(s), () => drawTrail(v, pts, SHIPS[s.kind].r * 0.8, s.team ? '255,120,70' : s === hero ? '255,205,130' : '110,215,255'));
+  }
+  if (c.scene === 5) drawAnswer(v, c);
+  drawRocks(v, w);
+  if (c.scene === 1) drawMining(v, c);
+  const ship = (s: Ship): void => {
+    const door = doorOf(s), reach = SHIPS[s.kind].len ? SHIPS[s.kind].len! / 2 : SHIPS[s.kind].r;
+    if (!door || s.x - reach > door.x) { drawShip(v, s, s === hero); return; }
+    pastDoor(door, () => drawShip(v, s, false));
+    if (s.x + reach > door.x) drawGateSpill(v, door, SHIPS[s.kind].wid ? SHIPS[s.kind].wid! / 2 : 30, s.y);
+  };
+  for (const s of w.ships) if (isCapital(s) && Math.abs(s.y - look.y) < 9000) ship(s);
+  drawShots(v, w);
+  for (const s of w.ships) if (!isCapital(s) && Math.abs(s.y - look.y) < 9000) ship(s);
+  drawBeams(v, w);
+  if (c.scene === 4) for (const [n, from, to] of TAGS) drawTag(v, find(c, n), n, Math.min(ramp(t, from, from + 0.5), 1 - ramp(t, to, to + 0.5)));
+  fx.draw(v, dt);
+  drawVignette(v);
+  if (c.scene === 5) drawTitle(v, t);
+  // fades: in, out, and a quick dip at each cut inside the scene
+  let dark = Math.max(1 - t / FADE.in, (t - (c.dur - FADE.out)) / FADE.out);
+  if (c.scene === 2) for (const at of CUTS) dark = Math.max(dark, 1 - Math.abs(t - at) / FADE.cut);
+  if (dark > 0) { ctx.fillStyle = `rgba(2,3,7,${Math.min(1, dark)})`; ctx.fillRect(0, 0, W, H); }
+  showLabels(true);
 }
 
-/** Ships the scene paints in the player's livery. */
-export const isHero = (s: Ship) => s.name === 'Kestrel';
+/** Names shown ahead of ships (above or below, phones cut them off) in the Kestrel scene: [ship, from, to] (s). */
+const TAGS: [string, number, number][] = [['Lark', 4.2, 7.5], ['Vane', 4.7, 7.5], ['Drone 1', 8.3, 13], ['Drone 2', 8.3, 13]];
+function drawTag(v: View, s: Ship | undefined, name: string, alpha: number): void {
+  if (!s || alpha <= 0) return;
+  const { ctx } = v, [x, y] = toScreen(v, s.x, s.y), off = SHIPS[s.kind].r * 1.7 * v.cam.z;
+  ctx.globalAlpha = alpha;
+  ctx.font = `600 15px ${HUD_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 5;
+  ctx.fillStyle = s.team ? '#ffb08a' : '#a8ecff';
+  ctx.fillText(name, x + off, y + 5);
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+}
 
-/** Extras under the ships: driftline currents, the ring signal. */
-export function drawUnder(v: View, c: Cine): void {
-  const { ctx } = v, z = v.cam.z, t = c.t;
-  if (c.scene === 0 || c.scene === 2) {
-    // the current: luminous ribbons flowing out of the gate, with motes riding them
-    const g = c.scene === 0 ? GATE1 : GATE3, hot = c.scene === 2;
+/** Cutting lasers, the glowing seam, and cut driftstone drifting to the hold. */
+function drawMining(v: View, c: Cine): void {
+  const t = c.t, m = find(c, 'Miner');
+  for (const r of c.stones) drawStone(v, 'driftstone', r.x, r.y, r.r * 1.25, r.seed, 0.35 + 0.3 * Math.sin(t * 1.4 + r.seed));
+  drawStone(v, 'driftstone', SEAM[0], SEAM[1], 118, 0.12 + t * 0.006, 0.4 + 0.25 * Math.sin(t * 2.1));
+  if (!m) return;
+  const [nx, ny] = on(m, 118, 0);
+  for (let k = 0; k < 6; k++) { // chunks on their way in
+    const u = (t * 0.16 + k / 6) % 1, side = Math.sin(k * 2.4) * 46;
+    drawStone(v, 'shard', lerp(SEAM[0] - 95, nx + 10, u), lerp(SEAM[1] + side, ny + side * 0.2, u), 9 + (k % 3) * 3, t * 0.7 + k, 0.8 * Math.sin(Math.PI * u));
+  }
+  drawCutter(v, nx, ny, SEAM[0] - 72, SEAM[1] + 14 * Math.sin(t * 0.9));
+}
+
+/** The thing in the ring: a giant driftstone cluster. Every pulse runs out through the rocks and away. */
+function drawAnswer(v: View, c: Cine): void {
+  const { ctx } = v, z = v.cam.z, t = c.t, since = t - PULSE.from, beat = since < 0 ? 0 : Math.exp(-(since % PULSE.every) * 1.5);
+  for (let n = 0; n <= Math.floor(since / PULSE.every); n++) {
+    const age = since - n * PULSE.every, R = 120 + age * PULSE.speed;
+    if (since < 0 || age > 3.4) continue;
+    drawWave(v, 0, 0, R, 0.75 * (1 - age / 3.4));
     ctx.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < 5; k++) {
-      const off = (k - 2) * 140, amp = 90 + k * 25, ph = k * 1.3;
-      const yAt = (x: number) => g[1] + off * (0.3 + Math.min(1, (x - g[0]) / 4000)) + Math.sin((x - g[0]) / 900 - t * 0.6 + ph) * amp * Math.min(1, (x - g[0]) / 1500);
-      ctx.strokeStyle = hot ? `rgba(255,110,80,${0.07 + k * 0.012})` : `rgba(120,180,255,${0.08 + k * 0.015})`;
-      ctx.lineWidth = Math.max(2, 46 * z);
-      ctx.beginPath();
-      for (let x = g[0]; x < g[0] + 9000; x += 120) {
-        const [sx, sy] = toScreen(v, x, yAt(x));
-        if (x === g[0]) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
-      }
-      ctx.stroke();
-      ctx.lineWidth = Math.max(1, 6 * z);
-      ctx.strokeStyle = hot ? 'rgba(255,170,140,.10)' : 'rgba(190,225,255,.12)';
-      ctx.stroke();
-      for (let m = 0; m < 14; m++) {
-        const x = g[0] + (((m * 650 + t * (260 + k * 40)) % 9000));
-        const [sx, sy] = toScreen(v, x, yAt(x));
-        drawGlow(ctx, hot ? '#ffb090' : '#bfe0ff', sx, sy, Math.max(2, 14 * z), 0.6);
-      }
+    for (const r of c.w.rocks ?? []) { // rocks flare as it passes
+      const d = Math.abs(Math.hypot(r.x, r.y) - R);
+      if (d > 170) continue;
+      const [x, y] = toScreen(v, r.x, r.y);
+      drawGlow(ctx, '#7fe8ff', x, y, r.r * 2.1 * z, (1 - d / 170) * 0.8 * (1 - age / 3.4));
     }
     ctx.globalCompositeOperation = 'source-over';
   }
-  if (c.scene === 5) drawSignal(v, c);
-}
-
-/** Extras over the ships: jump flashes, ore glints, and a fade in from black. */
-export function drawOver(v: View, c: Cine): void {
-  const { ctx } = v, z = v.cam.z;
-  ctx.globalCompositeOperation = 'lighter';
-  for (const f of c.flashes) {
-    const age = c.t - f.t;
-    if (age < 0 || age > 1.4) continue;
-    const [x, y] = toScreen(v, f.x, f.y), big = f.big ? 2.2 : 1;
-    drawGlow(ctx, '#cfe4ff', x, y, (60 + age * 260) * z * big, Math.max(0, 1 - age / 1.4));
-    ctx.strokeStyle = `rgba(200,225,255,${Math.max(0, 0.8 - age * 0.6)})`;
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(x, y, (30 + age * 520) * z * big, 0, TAU); ctx.stroke();
-  }
-  if (c.scene === 1) {
-    // driftstone: a few rocks glint blue as the light catches them
-    for (const r of c.w.rocks ?? []) {
-      if (r.seed % 7) continue;
-      const tw = Math.max(0, Math.sin(c.t * 1.3 + r.seed));
-      if (tw < 0.6) continue;
-      const [x, y] = toScreen(v, r.x, r.y);
-      drawGlow(ctx, '#7fe8ff', x + r.r * 0.3 * z, y - r.r * 0.2 * z, Math.max(3, r.r * 0.5 * z), (tw - 0.6) * 2);
-    }
-  }
-  ctx.globalCompositeOperation = 'source-over';
-  const fade = Math.max(0, 1 - c.t / 0.9);
-  if (fade > 0) { ctx.fillStyle = `rgba(4,6,12,${fade})`; ctx.fillRect(0, 0, v.W, v.H); }
-}
-
-/** The thing in the ring: a dark crystalline spire with glowing seams; every pulse goes out to the gate, which answers. */
-const PULSE = 2.6;
-function drawSignal(v: View, c: Cine): void {
-  const { ctx } = v, z = v.cam.z, t = c.t;
-  const [x, y] = toScreen(v, SIGNAL[0], SIGNAL[1]);
-  const R = 170 * z, beat = (t % PULSE) / PULSE;
-  // pulses: rings racing out toward the gate
-  ctx.globalCompositeOperation = 'lighter';
-  for (let n = 0; n < 3; n++) {
-    const age = ((t - n * PULSE) % (PULSE * 3)) / (PULSE * 3);
-    if (t < n * PULSE) continue;
-    ctx.strokeStyle = `rgba(150,240,255,${0.5 * (1 - age)})`;
-    ctx.lineWidth = Math.max(1.5, 10 * z * (1 - age));
-    ctx.beginPath(); ctx.arc(x, y, R + age * 3600 * z, 0, TAU); ctx.stroke();
-  }
-  drawGlow(ctx, '#8ff0ff', x, y, R * (2.2 + beat * 0.8), 0.35 + 0.4 * (1 - beat));
-  // the gate answers when a pulse reaches it
-  const dist = Math.hypot(ANSWER_GATE[0] - SIGNAL[0], ANSWER_GATE[1] - SIGNAL[1]);
-  const arrive = (dist / 3600) * PULSE * 3, since = ((t - arrive) % PULSE + PULSE) % PULSE;
-  if (t > arrive) {
-    const [gx, gy] = toScreen(v, ANSWER_GATE[0], ANSWER_GATE[1]);
-    drawGlow(ctx, '#bfffff', gx, gy, 300 * z * (1 + since), Math.max(0, 1 - since * 1.2));
-  }
-  // the Wren's scan, reaching for it
-  const wren = c.w.ships.find((s) => s.name === 'Wren');
+  // the Wren's survey beam sweeping over it
+  const wren = find(c, 'Wren');
   if (wren) {
-    const [wx, wy] = toScreen(v, wren.x, wren.y);
-    ctx.strokeStyle = `rgba(120,255,220,${0.25 + 0.2 * Math.sin(t * 5)})`;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([10, 8]);
-    ctx.lineDashOffset = -t * 60;
-    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(x, y); ctx.stroke();
-    ctx.setLineDash([]);
+    const [x, y] = toScreen(v, ...on(wren, 115, 0)), [tx, ty] = toScreen(v, 0, 0), a = Math.atan2(ty - y, tx - x) + 0.1 * Math.sin(t * 1.3), L = Math.hypot(tx - x, ty - y) * 1.15;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, L);
+    g.addColorStop(0, 'rgba(140,255,220,.13)'); g.addColorStop(1, 'rgba(140,255,220,0)');
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = g;
+    for (let h = 0.2; h > 0.01; h -= 0.024) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, L, a - h, a + h); ctx.closePath(); ctx.fill(); }
+    ctx.globalCompositeOperation = 'source-over';
   }
-  ctx.globalCompositeOperation = 'source-over';
-  // the spire: a dark six-sided crystal, seams lit from inside
+  drawStone(v, 'spire', 0, 0, 285, t * 0.02, 0.05 + beat);
+}
+
+/** The game's name over the last shot. */
+function drawTitle(v: View, t: number): void {
+  const u = ramp(t, PULSE.title, PULSE.title + 1.4);
+  if (u <= 0) return;
+  const { ctx, W, H } = v, size = Math.min(W * 0.085, H * 0.19), word = 'DRIFTLINE', gap = size * lerp(0.62, 0.34, u);
+  ctx.fillStyle = `rgba(2,4,9,${0.62 * u})`;
+  ctx.fillRect(0, 0, W, H);
+  ctx.font = `600 ${size}px ${HUD_FONT}`;
+  ctx.textAlign = 'left';
+  const ws = [...word].map((ch) => ctx.measureText(ch).width), total = ws.reduce((a, b) => a + b, 0) + gap * (word.length - 1);
   ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(t * 0.05);
-  const pts: [number, number][] = [];
-  for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU, d = k % 2 ? R * 0.78 : R; pts.push([Math.cos(a) * d, Math.sin(a) * d]); }
-  ctx.beginPath();
-  pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
-  ctx.closePath();
-  const g = ctx.createRadialGradient(-R * 0.3, -R * 0.3, R * 0.1, 0, 0, R);
-  g.addColorStop(0, '#1d2a33'); g.addColorStop(1, '#05080b');
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.strokeStyle = `rgba(140,240,255,${0.45 + 0.5 * (1 - beat)})`;
-  ctx.lineWidth = Math.max(1, 3 * z);
-  ctx.stroke();
-  ctx.beginPath();
-  for (const [px, py] of pts) { ctx.moveTo(0, 0); ctx.lineTo(px, py); }
-  ctx.strokeStyle = `rgba(140,240,255,${0.2 + 0.4 * (1 - beat)})`;
-  ctx.stroke();
+  ctx.shadowColor = `rgba(90,220,255,${0.9 * u})`; ctx.shadowBlur = size * 0.35;
+  ctx.fillStyle = `rgba(232,250,255,${u})`;
+  let x = (W - total) / 2;
+  [...word].forEach((ch, i) => { ctx.fillText(ch, x, H * 0.47); x += ws[i] + gap; });
   ctx.restore();
+}
+
+/** An ear at the camera: the sound code hears events relative to a ship, so give it an invisible one. */
+let ear: Ship | undefined;
+export function hear(v: View, c: Cine, ev: SimEvent[], play: (ev: SimEvent[], w: World, pid: number) => void): void {
+  const all = [...ev, ...c.cues.splice(0)];
+  if (!all.length) return;
+  ear ??= spawnShip(createWorld(1), 'fighter', 0, 0, 0, 0, 'ear');
+  ear.id = -7; ear.x = v.cam.x; ear.y = v.cam.y;
+  // a wide shot sees further than a pilot hears: bring what's on screen within earshot
+  const k = Math.min(1, v.cam.z * 0.8), e = ear;
+  play(all.map((o) => ('x' in o ? { ...o, x: e.x + (o.x - e.x) * k, y: e.y + (o.y - e.y) * k } : o)), { ...c.w, ships: [...c.w.ships, e] }, e.id);
 }

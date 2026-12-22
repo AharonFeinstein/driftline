@@ -51,7 +51,7 @@ export const LIFELINE: MissionDef = {
     { when: found(90), do: [{ t: 'objective', id: 'hold', state: 'done' }, { t: 'route', name: WREN, route: HOME, speed: 85 }, { t: 'nav', x: HOME[4][0], y: HOME[4][1], r: 400, label: 'Halcyon' },
       { t: 'say', who: WREN, text: 'Engines are lit! Heading for the Halcyon. Stay with us, Kestrel.' }] },
     { when: found(100), do: [{ t: 'spawn', group: 'ambush' }, { t: 'say', who: CONTROL, text: 'Gunship Harrow, coming round the field to cut you off.' }] },
-    { when: found(125), do: [{ t: 'say', who: WREN, text: 'Halcyon, we found something in the ring. A structure. It answered our scan, and then the Reach was on us.' },
+    { when: found(125), do: [{ t: 'say', who: WREN, text: 'Halcyon, we found something in the ring. A driftstone crystal, bigger than any ship. It lit up when we scanned it, and then the Reach was on us.' },
       { t: 'say', who: CONTROL, text: 'Save it for the debrief, Wren. Just fly.', delay: 9 }] },
     { when: { t: 'dead', name: 'Harrow' }, do: [{ t: 'objective', id: 'harrow', state: 'done' }, { t: 'say', who: 'Lark', text: 'Harrow is scrap. Nice shooting.' }] },
     { when: { t: 'hullBelow', name: WREN, frac: 0.5 }, do: [{ t: 'objective', id: 'unscathed', state: 'failed' }, { t: 'flag', name: 'scraped' },

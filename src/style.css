@@ -119,18 +119,26 @@ button.lo:disabled { opacity: .4; cursor: default; }
 .story .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(216,230,240,.22); }
 .story .dots i.on { background: var(--fr); }
 
-/* intro: captions along the bottom over the live scene */
+/* intro: captions low over the live scene; small controls in the corner, out of the picture's way */
 #ov.cine { background: none; backdrop-filter: none; place-items: end center; padding: 0; }
-#ov.cine .card { width: 100%; max-width: none; border: 0; border-radius: 0; background: linear-gradient(rgba(4,6,12,0), rgba(4,6,12,.78) 38%, rgba(4,6,12,.9)); padding: 56px 20px 22px; }
-#ov.cine .story .tale { font-size: clamp(16px, 2.2vw, 21px); margin: 8px auto 14px; text-shadow: 0 1px 8px #000; color: var(--ink); }
-#ov.cine .story h2.sub { margin: 0; }
-#ov.cine .story .dots { margin-bottom: 12px; }
+#ov.cine .card { position: relative; width: 100%; max-width: none; border: 0; border-radius: 0; background: linear-gradient(rgba(3,5,10,0), rgba(3,5,10,.6) 45%, rgba(3,5,10,.82)); padding: 60px 20px 58px; }
+#ov.cine .story { padding: 0; }
+#ov.cine .caption { opacity: 0; animation: cine-in .7s .25s ease-out forwards, cine-out .8s var(--hold) ease-in forwards; }
+#ov.cine .story .tale { font-size: clamp(16px, 1.7vw, 21px); line-height: 1.45; max-width: 40em; margin: 6px auto 0; text-shadow: 0 1px 3px #000, 0 0 14px #000; color: var(--ink); text-wrap: balance; }
+#ov.cine .story h2.sub { margin: 0; letter-spacing: .22em; text-shadow: 0 1px 6px #000; }
+#ov.cine .row { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: 14px; gap: 8px; }
+#ov.cine .story .dots { margin: 0 8px 0 0; gap: 6px; }
+#ov.cine .story .dots i { width: 6px; height: 6px; }
+#ov.cine .row button { min-width: 0; min-height: 0; padding: 7px 14px; font-size: 13px; border: 1px solid rgba(216,230,240,.22); background: rgba(6,10,18,.5); color: var(--ink); opacity: .75; }
+#ov.cine .row button:hover, #ov.cine .row button:focus-visible { opacity: 1; }
+@keyframes cine-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes cine-out { from { opacity: 1; } to { opacity: 0; } }
 body.cine #pad { display: none; }
 @media (max-height: 500px) {
-  #ov.cine .card { padding: 30px 14px 10px; }
-  #ov.cine .story .tale { font-size: 14px; margin: 4px auto 8px; }
-  #ov.cine .story .dots { margin-bottom: 6px; }
-  #ov.cine .story h2.sub { font-size: 12px; }
+  #ov.cine .card { padding: 34px 14px 40px; }
+  #ov.cine .story .tale { font-size: 14px; margin: 3px auto 0; }
+  #ov.cine .story h2.sub { font-size: 11px; }
+  #ov.cine .row { bottom: 6px; }
 }
 /* co-op host/join cards */
 .coop-code { font: 600 56px/1 "Chakra Petch", sans-serif; letter-spacing: .25em; color: var(--fr); text-align: center; margin: 8px 0 14px; user-select: all; -webkit-user-select: all; }

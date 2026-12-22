@@ -121,8 +121,10 @@ export class Overlay {
   /** One panel of the intro; Next (Enter) goes on, Skip ends it. */
   story(title: string, text: string, i: number, n: number, onNext: () => void, onSkip: () => void): void {
     const dots = Array.from({ length: n }, (_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
-    this.render(`<div class="story"><h2 class="sub">${esc(title)}</h2><p class="tale">${esc(text)}</p><div class="dots">${dots}</div>
-<div class="row"><button class="go" id="go">${i + 1 < n ? 'Next' : 'Begin'}</button><button class="alt" id="alt">Skip</button></div></div>`, { go: onNext, alt: onSkip });
+    // the caption leaves once it's been read (about 14 characters a second, as narrated), so the picture has the end
+    const hold = (1.8 + text.length / 18).toFixed(1);
+    this.render(`<div class="story"><div class="caption" style="--hold:${hold}s"><h2 class="sub">${esc(title)}</h2><p class="tale">${esc(text)}</p></div>
+<div class="row"><div class="dots">${dots}</div><button class="alt" id="go">${i + 1 < n ? 'Next' : 'Begin'}</button><button class="alt" id="alt">Skip</button></div></div>`, { go: onNext, alt: onSkip });
     this.root.classList.add('cine'); // a caption bar over the live scene, not a card in front of it
   }
 

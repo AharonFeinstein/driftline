@@ -1,6 +1,7 @@
 # Ship sprites: generated with Gemini from the concept sheets, keyed and packed for the game.
 #
 #   python scripts/sprites.py gen [name ...]   # Gemini -> shots/sprites-raw/<name>.png (needs GEMINI_API_KEY)
+#   python scripts/sprites.py gen scenery      # every intro gate / driftstone design (SCENERY), to pick from
 #   python scripts/sprites.py process [name ...]  # raw -> src/render/sprites/<name>.webp (alpha, cropped)
 #   (part-* sprites are the capital subsystems; they use the hull renders as style reference)
 #
@@ -8,7 +9,7 @@
 # shots/concepts/ (made with the same API, see docs/HISTORY.md). Every sprite faces +x (nose right),
 # top-down, on flat magenta that `process` keys out. Capitals come without turrets, beam, dome or engines:
 # the game draws those parts on top (render/parts.ts) where the sim has them.
-import base64, json, os, sys, urllib.request, concurrent.futures as cf
+import base64, getpass, json, os, sys, urllib.request, concurrent.futures as cf
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, 'shots', 'sprites-raw')
@@ -133,9 +134,53 @@ PLANETS = {
 }
 
 
+# Intro scenery (render/cine.ts): the jump gate, and driftstone from a small shard to the giant cluster in the ring.
+# Several designs of each to pick from: `gen` only writes them to shots/sprites-raw/.
+SCENE = ('Render ONE single object as a game sprite for an original 2D space game: photoreal, high-end 3D render, physically '
+         'based materials, crisp fine detail, strong light from the upper left with deep shadows, NOT hand painted, no '
+         'outlines, no cartoon look. Centred, nothing cropped. The background, including every gap and opening, is perfectly '
+         'flat solid pure magenta (#FF00FF): no shadow, no glow, no stars on it. No text. No purple or pink on the object. ')
+MEGA = ('Rich, believable megastructure detail at enormous scale: layered armour plating, recessed machinery, pipes, trusses, '
+        'gantries, rows of tiny lit windows and docking lights that show how huge it is. ')
+# keeps the layout guide's outline (asked for freely, Gemini kept the guide and built rings round it)
+GATE_SKIN = ('Edit the attached image. It shows two separate grey shapes on magenta: the two halves of a colossal space gate. Re-render '
+             'both as photoreal machinery. Keep their outlines, size and position the SAME, and make their ragged inner edges clean. Add '
+             'NOTHING outside the two shapes: no ring, no frame, no struts, no extra objects. Every magenta area stays magenta. ' + MEGA)
+GATE_FREE = ('A colossal space gate made of exactly TWO separate matching machines and nothing else, like a pair of open pincers: one hangs '
+             'at the top of the frame, a heavy curved crescent whose two horns sweep down to sharp tips; the other is its mirror image at the '
+             'bottom, horns sweeping up. Between them is a very large completely EMPTY gap, so their tips do not touch: magenta shows right '
+             'across the image from left to right through the middle. Seen in three-quarter view, so each crescent is thick and solid, with '
+             'its outer side visible on the left. The whole gate is tall and narrow and fits inside the frame with a margin all round. NOT a '
+             'ring, no portal, no energy, no beam. ' + MEGA)
+STONE = ('Driftstone: a dark smoky blue-black mineral, translucent like obsidian and deep glacier ice, with razor-sharp natural '
+         'crystal faces, internal fractures, and cold cyan light glowing from deep INSIDE the stone. The glow stays inside it. ')
+SCENERY = {
+    'gate-a': ('gate-layout', GATE_SKIN + 'Weathered gunmetal and pale silver armour, amber hazard lights, heavy industrial.', '1:1', '2K'),
+    'gate-b': ('gate-layout', GATE_SKIN + 'Dark graphite with polished chrome edges, exposed copper induction coils along the inner curve, small cool white lights.', '1:1', '2K'),
+    'gate-c': (None, GATE_FREE + 'Weathered gunmetal and pale silver armour, amber hazard lights, heavy industrial, emitter spikes along the inner curves.', '9:16', '2K'),
+    'gate-d': (None, GATE_FREE + 'Dark graphite with polished chrome edges, exposed copper induction coils along the inner curves, small cool white lights.', '9:16', '2K'),
+    # gate-c came out on dark red: the same picture on a background that can be keyed
+    'gate-c-key': ('raw:gate-c', 'Edit the attached image. Keep the two machines EXACTLY the same: same shape, size, position, colours, lighting and detail. Only replace the whole dark background, including the openings inside the crescents and the gap between them, with perfectly flat solid pure magenta (#FF00FF). No glow, no shadow, no gradient on it, no red tint left on the machines.', '9:16', '2K'),
+    'spire-a': (None, SCENE + STONE + 'A gigantic ancient crystal formation floating in space, seen from directly above: long uneven blades bursting out from a dense core, varied lengths, asymmetrical, smaller crystals crowding their roots, clearly natural yet unsettling.', '1:1', '2K'),
+    'spire-b': (None, SCENE + STONE + 'A gigantic alien monolith floating in space, seen from above at a slight angle: one enormous fractured crystal shard, split by deep glowing cracks, with broken slabs hovering close around it.', '1:1', '2K'),
+    'driftstone-a': (None, SCENE + STONE + 'An irregular, rough grey asteroid split open along one side, a thick vein of driftstone crystals growing out of the fissure. Most of it is plain rock. No round craters.', '1:1', '1K'),
+    'driftstone-b': (None, SCENE + STONE + 'An irregular, rough dark asteroid with several dense clusters of short driftstone crystals half buried in its surface, like a cut geode. Most of it is plain rock. No round craters.', '1:1', '1K'),
+    'shard': (None, SCENE + STONE + 'One small freshly broken chunk of driftstone, compact, a few sharp crystals on a rough broken base.', '1:1', '1K'),
+}
+
+# the designs in the game: sprite name -> (SCENERY design, output width px)
+PICKS = {'gate': ('gate-c-key', 720), 'spire': ('spire-a', 1200), 'driftstone': ('driftstone-a', 512), 'shard': ('shard', 160)}
+
+
 def gen(name: str) -> str:
     img = None
-    if name in PLANETS:
+    if name in SCENERY:
+        ref, prompt, aspect, size = SCENERY[name]
+        if ref:
+            raw = ref.startswith('raw:')
+            path = os.path.join(RAW, ref[4:] + '.png') if raw else os.path.join(ROOT, 'shots', 'concepts', ref + '.png')
+            img, mime, prompt = open(path, 'rb').read(), 'image/png', prompt if raw else SCENE + prompt
+    elif name in PLANETS:
         prompt, aspect, size = PLANETS[name][0], '1:1', '2K'
     elif name in ROCKS:
         prompt, aspect, size = ROCK + ROCKS[name], '1:1', '1K'
@@ -201,6 +246,26 @@ RING_HOLE = 0.31  # rings: blank everything inside this fraction of the frame (t
 
 def process(name: str) -> str:
     from PIL import Image
+    if name in PICKS:
+        design, ow = PICKS[name]
+        out = key(Image.open(os.path.join(RAW, design + '.png')).convert('RGB'))
+        out = out.crop(out.getchannel('A').point(lambda a: 255 if a > 40 else 0).getbbox())
+        # magenta light the render picked up from its background: pull red and blue down to green (amber and cyan don't move)
+        op = out.load()
+        for y in range(out.height):
+            for x in range(out.width):
+                r, g, b, al = op[x, y]
+                m = min(r, b) - g
+                if m > 4: op[x, y] = (r - m + 4, g, b - m + 4, al)
+        if name != 'gate':  # square, centred: these turn
+            side = max(out.size)
+            sq = Image.new('RGBA', (side, side))
+            sq.paste(out, ((side - out.width) // 2, (side - out.height) // 2))
+            out = sq
+        out = out.resize((ow, max(1, round(out.height * ow / out.width))), Image.LANCZOS)
+        path = os.path.join(OUT, name + '.webp')
+        out.save(path, 'WEBP', quality=84, method=6)
+        return f'{name}: {design} {out.width}x{out.height} {os.path.getsize(path) // 1024} KB'
     if name.startswith('fx-'):
         # effects stay on black (drawn additively); just size them
         src = Image.open(os.path.join(RAW, name + '.png')).convert('RGB')
@@ -311,7 +376,10 @@ def process(name: str) -> str:
 
 if __name__ == '__main__':
     cmd, names = sys.argv[1], sys.argv[2:] or list(SPECS) + list(PARTS) + [n + '-dmg' for n in DAMAGED] + list(ROCKS) + list(PLANETS)
+    if names == ['scenery']: names = list(SCENERY)
     if cmd == 'gen':
+        # not in the environment: ask, without showing or saving it
+        if not os.environ.get('GEMINI_API_KEY'): os.environ['GEMINI_API_KEY'] = getpass.getpass('Gemini API key (hidden, not saved): ').strip()
         with cf.ThreadPoolExecutor(5) as ex:
             for r in ex.map(gen, names): print(r, flush=True)
     else:

@@ -1,4 +1,4 @@
-// Training missions. Short, one skill per step, and you can't be destroyed (minHull). Each step is a
+// Training missions. Short, one skill per step, and your wingmen can't be destroyed (minHull); you can. Each step is a
 // `stage`, so the debrief can show how long each took: that's what we tune the controls against.
 // Control names in braces ({dodge}, {fire}...) are filled in for the player's device (src/ui/prompts.ts).
 import { BAY as BAY_SPEC, SHIPS } from '../../sim/tuning';
@@ -33,7 +33,7 @@ export const FLIGHT_SCHOOL: MissionDef = {
   training: true,
   briefing: [
     'A quiet patch of space near the carrier Halcyon. Follow the blue nav markers; Instructor Venn talks you through each step.',
-    "You can't be shot down in training. Take your time.",
+    'Nobody is shooting at you today. Take your time.',
   ],
   objectives: [
     { id: 'course', text: 'Fly the marker course', kind: 'primary' },
@@ -84,7 +84,7 @@ export const LIVE_FIRE: MissionDef = {
   training: true,
   briefing: [
     'Target drones first, then two pilots from the aggressor squadron who shoot back with training rounds.',
-    "You can't be shot down in training.",
+    'Training rounds still hurt: take enough of them and you will have to fly it again.',
   ],
   objectives: [
     { id: 'drones', text: 'Shoot down 3 drones', kind: 'primary' },
@@ -128,7 +128,7 @@ export const CAPITAL_DRILL: MissionDef = {
   training: true,
   briefing: [
     'The Old Ember is a retired Pyre-class destroyer the Reach left behind. Her guns still work. You will take her apart one system at a time.',
-    "You can't be shot down in training, and the Halcyon's runway is behind you if you want repairs.",
+    "She can shoot you down, so watch your hull. The Halcyon's runway is behind you if you need repairs.",
   ],
   objectives: [
     { id: 'shieldgen', text: 'Destroy the shield generator', kind: 'primary' },

@@ -825,3 +825,32 @@ to rise linearly from the 8 px dead zone (20 px = 22% cruise) while the nose onl
 (`TOUCH_STICK`, command.ts `touchSpeed`): no speed within 20 px of where the thumb landed (the nose still turns from
 ~15 px), then ((px - 20) / 44)^2 to cruise at 64 px: 32 px 7%, 40 px 21%, 48 px 40%, 56 px 67%. Gamepad unchanged.
 
+
+### Intro movie rebuilt (2026-12-22)
+Owner: "the graphics got better when we added the gemini ships, but alot of the rest of it is not great". Found: the gate was two
+thin circles, driftlines flat tubes, the thing in the ring a plain hexagon, empty black behind most shots, tiny fighters, a caption
+bar over the action, and no sound at all (scene events never reached sound.ts). Same story text, so no re-recording. Now:
+- Ships ride `Rail`s (a position for every moment) so framing never varies; guns, beam, damage and explosions are still the sim's.
+  `tests/intro.test.ts` checks the scripted kills still land (weapon/hull tuning can break them).
+- Scenes: up the current to the gate as a hauler comes through; a hauler cutting driftstone, out to all of Thessaly (rocks sit on the
+  rings as drawn, `ringAt`); three shots (gates fail one by one / raiders on a hauler / the Cinderfall comes through and beams a
+  hauler); fighters launching down Halcyon's runway; Kestrel close up, wing slides in, first kills; the crystal pulses, title.
+- **Story lines rewritten** (owner went through them scene by scene: "'ashen reach' is not something thats clear, is that an area, a faction", "same
+  with lark and vane", "'answered' seems weird"). The world, decided here: the player's nation is the **Compact**, and Thessaly belongs to it. The
+  **Ashen Reach** is the rival nation across the border. There is enough driftstone; the Compact stopped selling it to the Reach after a border war
+  three years ago, so the Reach's gates went dark and its fleet raids on its last fuel. **People built the gates** (owner: if they are of known
+  build, "its weird they would mysteriously react to the pulsing"). The thing in the ring is a giant driftstone crystal, pulsing like a signal,
+  and nobody knows to where or to whom (why the Reach listens to the deep ring). Dropped: it lighting dead gates. Ships can also jump without a gate (rifts), so never say "only" a gate can. The Halcyon is introduced as "an old Compact
+  carrier" (owner: "do we know what the halcyon is?"; a line on fighters launching from her deck was cut: "not needed"). Kestrel scene: the two
+  kills are training drones, with name tags on Lark, Vane and the drones. Scenes 3 and 6 are longer (intro ~87 s). Lifeline: "A driftstone crystal, bigger than any ship. It lit up when
+  we scanned it". Training briefings no longer say you can't be shot down.
+- **Gate and driftstone art by Gemini** (owner: "the gates themselves and the driftstone are the worst looking part"; both were code-painted
+  first). `SCENERY` / `PICKS` in sprites.py: `gate`, `spire` (the thing in the ring), `driftstone` (asteroid with a vein), `shard`. The key is in
+  the owner's `~/.zshrc`, which tool shells don't load: `zsh -ic 'export GEMINI_API_KEY; python3 scripts/sprites.py gen <name>'`. Given a layout
+  picture, Gemini kept it and built rings round it; a plain description of two separate crescents worked (gate-c), then a second edit put it on
+  magenta. Other designs are in `shots/sprites-raw/` (spire-b, driftstone-b).
+- Gate shape, before that art: first try (a clamped ring round a blue whirlpool) looked like Stargate, dropped (keep it original). Now two armoured
+  crescents holding open a curtain of light; ships are clipped at the curtain so they really come out of it.
+- Captions fade out once read; small Next/Skip in the corner. Scenes advance on scene time (`SCENE_SECS`), not a timer.
+- Music: synth pads, one mood per scene (`audio/score.ts`), one oscillator per note on phones.
+- Checked in Chromium at 1280x760: 60 fps in every scene, no errors, output peak about 0.8. Not heard by ear; not run on a real phone.

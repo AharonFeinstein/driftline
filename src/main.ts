@@ -18,7 +18,7 @@ import type { Command, Ship, SimEvent } from './sim/types';
 import { Fx } from './render/fx';
 import { notePartHits } from './render/parts';
 import { drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
-import { clearScars, drawBays, drawTows, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette, showLabels } from './render/scene';
+import { clearScars, drawBays, drawTows, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
 import { CAPITAL_FRAME, createView, toScreen, updateCamera, zoomBy } from './render/view';
 import { DEFAULT_LOADOUT, SHIPS } from './sim/tuning';
 import { Sound } from './audio/sound';
@@ -27,7 +27,7 @@ import { type Brief, type LoadoutPick, Overlay, type TrainingReport } from './ui
 import { MISSION_LIST, MISSIONS } from './game/missions';
 import { INTRO, NARRATOR } from './game/story';
 import { together } from './game/chatter';
-import { type Cine, drawOver, drawUnder, isHero, makeScene, sceneCamera, sceneDrift, sceneGates, stepScene } from './ui/intro';
+import { type Cine, hear, makeScene, renderCine, stepScene } from './ui/intro';
 import { deviceOf, prompt } from './ui/prompts';
 import { drawHint, tutorialHint } from './ui/tutorialHint';
 import { contextButtons, drawSticks } from './ui/touchPad';
@@ -252,12 +252,11 @@ function guestStart(): void {
 }
 
 /** The intro: narrated panels, shown once on a first visit (after a tap, so it can speak) and from the menu. */
-let introOn = false, introTimer = 0, cine: Cine | undefined;
+let introOn = false, cine: Cine | undefined;
 function playIntro(i: number): void {
   sound.start();
   sound.hush();
-  clearTimeout(introTimer);
-  if (i >= INTRO.length) { introOn = false; cine = undefined; document.body.classList.remove('cine'); fx.reset(); clearScars(); view.cam.init = false; save.markIntro(); menu(); return; }
+  if (i >= INTRO.length) { sound.score(); introOn = false; cine = undefined; document.body.classList.remove('cine'); fx.reset(); clearScars(); view.cam.init = false; save.markIntro(); menu(); return; }
   introOn = true;
   cine = makeScene(i);
   document.body.classList.add('cine');
@@ -265,9 +264,8 @@ function playIntro(i: number): void {
   clearScars();
   const p = INTRO[i];
   overlay.story(p.title, p.text, i, INTRO.length, () => playIntro(i + 1), () => playIntro(INTRO.length));
+  sound.score(i, cine.dur);
   sound.voice(NARRATOR, p.text);
-  // move on by itself once the line has had time to be heard (about 14 characters a second)
-  introTimer = window.setTimeout(() => playIntro(i + 1), 1800 + p.text.length * 62);
 }
 
 /** The option picked on each mission's briefing card (this session). */
@@ -455,7 +453,9 @@ function frame(now: number): void {
     const ev = stepScene(cine, dt);
     fx.fromEvents(ev, -1, view, cine.w);
     fx.emit(cine.w, -1);
-    renderCine(cine, now, dt);
+    renderCine(view, cine, fx, now, dt);
+    hear(view, cine, ev, (e, w, id) => sound.fromEvents(e, w, id));
+    if (cine.t >= cine.dur) playIntro(cine.scene + 1); // the picture leads: each scene moves on when it's done
   } else render(now, dt);
   perf.draw(performance.now() - t1);
   if (perf.show) { const a = sound.stats(); perf.paint({ ships: game.world.ships.length, particles: fx.list.length, sounds: `${a.guns}g ${a.fx}fx ${a.engines}e ${a.missiles}m` }); }
@@ -540,28 +540,6 @@ function render(now: number, dt: number): void {
   if (aimOn) drawCrosshair(view.ctx, ptr.x, ptr.y);
 }
 
-/** The intro's live scene: the real renderer, a scripted camera, no HUD or labels. */
-function renderCine(c: Cine, now: number, dt: number): void {
-  const w = c.w, cam = sceneCamera(c, view.touch);
-  updateCamera(view, undefined, dt); // only decays shake
-  view.cam.x = cam.x; view.cam.y = cam.y; view.cam.z = cam.z; view.cam.init = true;
-  showLabels(false);
-  drawSpace(view, now / 1000);
-  drawPlanet(view, w.planet);
-  drawDust(view, sceneDrift(c));
-  drawUnder(view, c);
-  drawRocks(view, w);
-  for (const g of sceneGates(c)) drawGate(view, g);
-  for (const s of w.ships) if (isCapital(s)) drawShip(view, s, false);
-  drawShots(view, w);
-  for (const s of w.ships) if (!isCapital(s)) drawShip(view, s, isHero(s));
-  drawBeams(view, w);
-  fx.draw(view, dt);
-  drawOver(view, c);
-  drawVignette(view);
-  showLabels(true);
-}
-
 if (new URLSearchParams(location.search).has('shot')) {
   installShotHook({
     game: () => game,
@@ -571,10 +549,13 @@ if (new URLSearchParams(location.search).has('shot')) {
     setLastCmd(c) { lastCmd = c; },
     render: () => render(performance.now(), 0),
     intro(i, secs) {
-      playIntro(i); clearTimeout(introTimer);
+      playIntro(i);
       if (!cine) return;
-      for (let t = 0; t < secs; t += 0.1) { const ev = stepScene(cine, 0.1); fx.fromEvents(ev, -1, view, cine.w); fx.emit(cine.w, -1); fx.draw(view, 0.1); }
-      renderCine(cine, performance.now(), 0);
+      for (let t = 0; t < secs - 1e-6; t += 1 / 30) { const ev = stepScene(cine, 1 / 30); fx.fromEvents(ev, -1, view, cine.w); fx.emit(cine.w, -1); fx.draw(view, 1 / 30); }
+      renderCine(view, cine, fx, performance.now(), 0);
+      // the caption fades in and out by the clock, which a screenshot doesn't wait for: show it while it would be up
+      const cap = document.querySelector<HTMLElement>('.caption');
+      if (cap && secs < parseFloat(cap.style.getPropertyValue('--hold'))) { cap.style.animation = 'none'; cap.style.opacity = '1'; }
     },
     brief: openBriefing,
     pause,
