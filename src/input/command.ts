@@ -8,9 +8,9 @@
 // - classic (phones, or N): ship-relative. W/S thrust, A/D turn, Q/E strafe.
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl } from '../sim/math';
-import { SHIPS } from '../sim/tuning';
+import { SHIPS, TOUCH_STICK } from '../sim/tuning';
 import type { Command, Ship } from '../sim/types';
-import { keys, pad, ptr, touch } from './devices';
+import { keys, pad, ptr, STICK_DEAD, STICK_R, touch } from './devices';
 
 export type Scheme = 'simple' | 'classic';
 
@@ -19,6 +19,16 @@ const FACE_MOVE = 0.35;
 
 /** Touch: below this stick throw the nose holds its heading (above it, the nose follows the stick). */
 export const TOUCH_FACE = 0.12;
+
+/**
+ * Phone Move stick: the speed (0-1 of cruise) for a push `m` (0-1, as touch.mx/my give it after the dead zone).
+ * None in the turn-only ring, then a curve up to cruise at the edge (TOUCH_STICK).
+ */
+export function touchSpeed(m: number): number {
+  const px = (STICK_DEAD + m * (1 - STICK_DEAD)) * STICK_R;
+  const k = (px - TOUCH_STICK.turnOnly) / (STICK_R - TOUCH_STICK.turnOnly);
+  return k <= 0 ? 0 : Math.min(1, k) ** TOUCH_STICK.curve;
+}
 
 export function inputMode(scheme: Scheme): string {
   if (pad.active) return 'Controller';
@@ -47,6 +57,8 @@ export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Sche
   };
   let mx = 0, my = 0;
   let aim: number | undefined;
+  /** how much of the stick's push becomes speed (phones: less for a short push, see touchSpeed) */
+  let speed = 1;
 
   if (scheme === 'simple' && ptr.on) {
     // ship-relative keys -> a wanted direction in the world
@@ -79,7 +91,9 @@ export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Sche
   if (touch.active) {
     if (touch.mx || touch.my) { mx = touch.mx; my = touch.my; }
     // the nose always points where the stick points (phone handling makes it come round fast)
-    if (Math.hypot(mx, my) > TOUCH_FACE) aim = Math.atan2(my, mx);
+    const tm = Math.hypot(mx, my);
+    if (tm > TOUCH_FACE) aim = Math.atan2(my, mx);
+    if (tm > 0) speed = touchSpeed(tm) / tm;
     c.agile = true;
   }
 
@@ -87,7 +101,8 @@ export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Sche
     const m = Math.hypot(mx, my);
     if (aim === undefined && m > FACE_MOVE) aim = Math.atan2(my, mx);
     c.turn = aim === undefined ? 0 : turnToward(p, aim);
-    if (m > 0) Object.assign(c, commandForVelocity(p, mx * SHIPS[p.kind].cruise, my * SHIPS[p.kind].cruise));
+    const v = SHIPS[p.kind].cruise * speed;
+    if (m > 0) Object.assign(c, commandForVelocity(p, mx * v, my * v));
     else { c.thrust = 0; c.strafe = 0; }
     if (dodge) c.dodge = m > 0.1 ? Math.atan2(my, mx) : p.a + Math.PI / 2;
   } else if (dodge) {

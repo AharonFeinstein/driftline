@@ -23,7 +23,7 @@ export const touch = {
 };
 /** Stick throw in CSS pixels: dragging this far is full deflection. */
 export const STICK_R = 64;
-const STICK_DEAD = 0.12;
+export const STICK_DEAD = 0.12;
 
 const GAME_KEYS = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
 

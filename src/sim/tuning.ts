@@ -404,7 +404,13 @@ export const WING_AUTO = { leash: 3500, protect: 1500, onLeader: 800, bomber: 40
 /** Look ahead this far (s) and keep this margin (m) from capital hulls. */
 export const AVOID = { ahead: 0.9, margin: 70 };
 
-// ---- Phone input (input/assist.ts aimHelp) ----
+// ---- Phone input (input/command.ts, input/assist.ts aimHelp) ----
+/**
+ * Phone Move stick, speed against push (owner, 2026-12-22: "make it easier to allow turning with less forward
+ * movement"). Within `turnOnly` px of where the thumb landed the nose turns but the ship doesn't speed up; past it
+ * the speed rises as ((push - turnOnly) / (edge - turnOnly)) ^ `curve`, reaching cruise at the stick edge (STICK_R).
+ */
+export const TOUCH_STICK = { turnOnly: 20, curve: 2 };
 /**
  * Phone aim help (owner, 2026-12-22: replaced the Guns slide and gimballed guns). The nose still only goes where
  * the stick points; these make a thumb precise. The pilot sets `snap` and `friction` levels 0-5 on the pause card.

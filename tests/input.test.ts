@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { buildCommand } from '../src/input/command';
+import { buildCommand, touchSpeed } from '../src/input/command';
+import { SHIPS } from '../src/sim/tuning';
 import { keys, pad, ptr, touch } from '../src/input/devices';
 import { fly, turnToward } from '../src/sim/flight';
 import { createWorld, spawnShip } from '../src/sim/world';
@@ -72,6 +73,20 @@ describe('touch: move stick + Guns / Missile buttons', () => {
     expect(s.vy).toBeGreaterThan(150);
     expect(Math.abs(s.vx)).toBeLessThan(40);
     expect(Math.cos(s.a - Math.PI / 2)).toBeGreaterThan(0.9); // nose now points down the screen
+    reset();
+  });
+
+  it('a short push turns the nose with almost no speed; a full push still reaches cruise', () => {
+    const short = fighter(0); // facing right
+    touch.active = true; touch.mx = 0; touch.my = 0.15; // ~19 px down
+    for (let t = 0; t < 1.5; t += 1 / 60) fly(short, buildCommand(short, SHIP_SCREEN, 'simple'), NO_GRAVITY, 1 / 60);
+    expect(Math.cos(short.a - Math.PI / 2)).toBeGreaterThan(0.9); // turned to point down
+    expect(Math.hypot(short.vx, short.vy)).toBeLessThan(15);
+    const full = fighter(0);
+    touch.mx = 1; touch.my = 0;
+    for (let t = 0; t < 4; t += 1 / 60) fly(full, buildCommand(full, SHIP_SCREEN, 'simple'), NO_GRAVITY, 1 / 60);
+    expect(full.vx).toBeGreaterThan(SHIPS.fighter.cruise * 0.9);
+    expect(touchSpeed(0.5)).toBeLessThan(0.3);
     reset();
   });
 

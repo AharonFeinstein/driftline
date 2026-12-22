@@ -819,3 +819,9 @@ step (about 5 frames to settle) and friction (default 2) slowed it further near 
 thumb is smoothed: k = 0.4 rising to 1 as the change reaches `moving` 0.03 rad per step (a sweeping thumb lags about a
 frame, ~1 deg). Friction default 0 (off; the owner was least sure of it), still on the pause card.
 
+### Phone stick: turn with less forward movement (2026-12-22)
+Owner: "how can we make it easier to allow turning with less forward movement, right now its not so easy". Speed used
+to rise linearly from the 8 px dead zone (20 px = 22% cruise) while the nose only turned from ~15 px. Now
+(`TOUCH_STICK`, command.ts `touchSpeed`): no speed within 20 px of where the thumb landed (the nose still turns from
+~15 px), then ((px - 20) / 44)^2 to cruise at 64 px: 32 px 7%, 40 px 21%, 48 px 40%, 56 px 67%. Gamepad unchanged.
+
