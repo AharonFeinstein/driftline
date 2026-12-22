@@ -2,10 +2,10 @@ import { collideHulls, collideRocks, hasLive, hitCapital, hitRock, hurt, moveRoc
 import { fly } from './flight';
 import { runPods } from './pods';
 import { runJump } from './jump';
-import { cl, lead, rnd, wrapA } from './math';
-import { hullValue, isCapital, isPod, jumping, subAlive, targetOf } from './targets';
+import { cl, rnd, wrapA } from './math';
+import { hullValue, isCapital, isPod, jumping, subAlive, targetOf, type Target } from './targets';
 import { maxHull } from './world';
-import { ACE, DODGE, FLAK, FLARE, GIMBAL, GUN, GUN_PORTS, GUNS, HULL_PEN, LAG_COMP, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
+import { ACE, CONVERGE, DODGE, FLAK, FLARE, GUN, GUN_PORTS, GUNS, HULL_PEN, LAG_COMP, MISSILE, MISSILES, SHIELD, SHIELDGEN, SHIPS, WEAPON_REGEN } from './tuning';
 import type { Command, Ship, Shot, SimEvent, World } from './types';
 
 /** What a ship can do with a command: an escape pod only steers (towed, it just follows its tug: runPods). */
@@ -65,6 +65,19 @@ function flakShell(w: World, m: Shot, ev: SimEvent[]): void {
   }
 }
 
+/**
+ * Heading for a bolt from a wing gun at (ox, oy): angled in so the two streams cross on the nose line at the
+ * target's range (an enemy near the nose, in gun range) or at CONVERGE.dist. Shared with the co-op guest.
+ */
+export function portAngle(s: Ship, t: Target | undefined, ox: number, oy: number, range: number): number {
+  let D = CONVERGE.dist;
+  if (t && t.team !== s.team) {
+    const dx = t.x - s.x, dy = t.y - s.y, d = Math.hypot(dx, dy);
+    if (d < range && Math.abs(wrapA(Math.atan2(dy, dx) - s.a)) < CONVERGE.cone) D = d;
+  }
+  return s.a + Math.atan2(-oy, Math.max(CONVERGE.min, D) - ox);
+}
+
 export function step(w: World, cmds: Record<number, Command>, dt: number): SimEvent[] {
   const ev: SimEvent[] = [];
   const P = w.planet;
@@ -115,16 +128,8 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
       const sc = k.r / 15, port = GUN_PORTS[s.kind];
       const ox = port ? port[0] : 10 * sc, oy = (s.gi++ % 2 ? 1 : -1) * (port ? port[1] : 5 * sc);
       const x = s.x + fx * ox - fy * oy, y = s.y + fy * ox + fx * oy;
-      let ba = s.a;
       const gt = targetOf(w, s.tgt), aimed = gt && gt.team !== s.team && gt.sub ? gt.id : -1;
-      // gimballed guns angle toward a fighter or a picked part; at a whole capital they fire along the nose,
-      // so sweeping the nose walks the hits down the hull
-      if (c.gimbal && gt && !(isCapital(gt.ship) && !gt.sub)) {
-        if (gt.team !== s.team) {
-          const L = lead(s, gt, G.speed), ga = Math.atan2(L.y - s.y, L.x - s.x);
-          if (Math.abs(wrapA(ga - s.a)) < GIMBAL.cone) ba = ga;
-        }
-      }
+      const ba = port ? portAngle(s, gt, ox, oy, G.speed * G.life) : s.a;
       for (let i = 0; i < G.n; i++) {
         const a = ba + (G.n > 1 ? (i / (G.n - 1) - 0.5) * G.spread * 2 + (rnd(w) - 0.5) * G.spread * 0.3 : 0);
         w.shots.push({ k: 'b', x, y, vx: s.vx + Math.cos(a) * G.speed, vy: s.vy + Math.sin(a) * G.speed, team: s.team, o: s.id, dmg: G.dmg, life: G.life, tg: aimed, ...(s.gun && s.gun !== 'pulse' ? { wp: s.gun } : {}), ...(s.lag ? { lag: s.lag } : {}) });

@@ -1,10 +1,12 @@
-// Phone pilot assists: auto-target, auto-fire, one-tap missiles, auto-flares. Client-side helpers that
-// only produce Command fields (tgt, fire, missile, cm, gimbal), so they work the same over the network.
+// Phone pilot assists: auto-target, auto-fire, one-tap missiles, auto-flares, aim help. Client-side helpers
+// that only produce Command fields (tgt, fire, missile, cm, turn), so they work the same over the network.
+import { turnToward } from '../sim/flight';
 import { lead, wrapA } from '../sim/math';
-import { isCapital, targetOf } from '../sim/targets';
-import { GIMBAL } from '../sim/tuning';
+import { isCapital, isPod, targetOf, type Target } from '../sim/targets';
+import { AIM_HELP } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { gunSpec } from '../sim/step';
+import { TOUCH_FACE } from './command';
 
 export const ASSIST = {
   /** auto-target: only enemies this close */
@@ -18,9 +20,10 @@ export const ASSIST = {
   /** re-check the auto target this often (s); switch only if the new one is this much better */
   every: 0.8,
   better: 0.7,
-  /** auto-fire: off for now (owner); when on, fires within this fraction of gun range */
+  /** auto-fire: off for now (owner); when on, fires within this fraction of gun range and this angle (rad) */
   autoFire: false,
   fireRange: 0.85,
+  fireCone: 0.1,
   /** one-tap missile stays armed this long waiting for a lock (s) */
   armFor: 8,
   /** auto-flare when a missile aimed at you is this close (m) */
@@ -34,9 +37,16 @@ export interface AssistState {
   next: number;
   /** seconds a tapped missile stays armed */
   armed: number;
+  /** aim help: the steadied stick angle, and whether the nose is snapped onto the target's lead */
+  aimA?: number;
+  snapped?: boolean;
 }
 
 export const newAssist = (): AssistState => ({ next: 0, armed: 0 });
+
+/** The pilot's aim-help levels, 0 (off) to 5 (pause card, saved). */
+export interface AimLevels { snap: number; friction: number }
+export const AIM_LEVEL_MAX = 5;
 
 function score(p: Ship, heading: number, t: { x: number; y: number }, capital: boolean): number {
   const d = Math.hypot(t.x - p.x, t.y - p.y), off = Math.abs(wrapA(Math.atan2(t.y - p.y, t.x - p.x) - heading));
@@ -61,7 +71,6 @@ export function pickTarget(w: World, p: Ship, heading: number): number | undefin
  * sim step.
  */
 export function assist(st: AssistState, w: World, p: Ship, c: Command, heading: number, dt: number, hold = false): void {
-  c.gimbal = true;
   // target: keep a hand-picked one while it lives; otherwise pick the best and re-check now and then
   if (st.manual !== undefined && !targetOf(w, st.manual)) st.manual = undefined;
   st.next -= dt;
@@ -75,11 +84,11 @@ export function assist(st: AssistState, w: World, p: Ship, c: Command, heading: 
     }
   }
   const t = targetOf(w, c.tgt ?? p.tgt);
-  // auto-fire: target in gun range and inside the gimbal cone
+  // auto-fire (off): target in gun range and nearly on the nose
   if (t) {
     const G = gunSpec(p), L = lead(p, t, G.speed), off = Math.abs(wrapA(Math.atan2(L.y - p.y, L.x - p.x) - p.a));
     const d = Math.hypot(t.x - p.x, t.y - p.y) - (t.sub ? 0 : t.r);
-    if (ASSIST.autoFire && off < GIMBAL.cone && d < G.speed * G.life * ASSIST.fireRange) c.fire = true;
+    if (ASSIST.autoFire && off < ASSIST.fireCone && d < G.speed * G.life * ASSIST.fireRange) c.fire = true;
   }
   // one-tap missile: hold the trigger for it until it launches (the sim fires once locked)
   if (st.armed > 0) {
@@ -91,3 +100,51 @@ export function assist(st: AssistState, w: World, p: Ship, c: Command, heading: 
   if (p.cms > 0 && w.shots.some((m) => m.k === 'm' && m.tg === p.id && Math.hypot(m.x - p.x, m.y - p.y) < ASSIST.flareAt)) c.cm = true;
 }
 
+
+/** Aim help works on enemy fighters and picked parts in gun range, never a whole capital (strafe that). */
+function aimable(p: Ship, t: Target | undefined): t is Target {
+  if (!t || t.team === p.team || isPod(t.ship) || (isCapital(t.ship) && !t.sub)) return false;
+  const G = gunSpec(p);
+  return Math.hypot(t.x - p.x, t.y - p.y) < G.speed * G.life;
+}
+
+/** Half-angle (rad) of the snap zone around a target at `level` (0 = none): its size plus `snapPad` m per level. */
+export function snapZone(p: Ship, t: Target, level: number): number {
+  if (level <= 0) return 0;
+  const d = Math.max(1, Math.hypot(t.x - p.x, t.y - p.y));
+  return Math.min(AIM_HELP.snapMax, Math.atan((t.r + level * AIM_HELP.snapPad) / d));
+}
+
+/**
+ * Phone aim help (after buildCommand and assist): the nose still only goes where the Move stick points, but the
+ * stick angle is steadied, held a little on target (friction), and if it points at the target the nose aims at the
+ * target's lead point instead (snap) so the bolts meet it. Sets `c.turn`. See AIM_HELP in tuning.ts.
+ */
+export function aimHelp(st: AssistState, w: World, p: Ship, c: Command, stick: [number, number], lv: AimLevels): void {
+  if (Math.hypot(stick[0], stick[1]) <= TOUCH_FACE) { st.aimA = undefined; st.snapped = false; return; }
+  const raw = Math.atan2(stick[1], stick[0]);
+  const t = targetOf(w, c.tgt ?? p.tgt), on = aimable(p, t) ? t : undefined;
+  const ta = on ? Math.atan2(on.y - p.y, on.x - p.x) : 0;
+  // steady: small moves smoothed, big ones straight through; friction slows small moves near the target
+  if (st.aimA === undefined) st.aimA = raw;
+  const d = wrapA(raw - st.aimA);
+  if (Math.abs(d) > AIM_HELP.jump) st.aimA = raw;
+  else {
+    let k = AIM_HELP.steady;
+    if (on && lv.friction > 0) {
+      const fz = AIM_HELP.frictionZone * snapZone(p, on, lv.snap > 0 ? lv.snap : AIM_HELP.snap);
+      if (Math.abs(wrapA(raw - ta)) < fz && Math.abs(d) < fz) k *= Math.max(0.1, 1 - lv.friction * AIM_HELP.frictionPer);
+    }
+    st.aimA = wrapA(st.aimA + d * k);
+  }
+  let aim = st.aimA;
+  // snap: pointing at the target aims the nose at its lead point
+  const zone = on ? snapZone(p, on, lv.snap) : 0;
+  const off = on ? Math.abs(wrapA(st.aimA - ta)) : Infinity;
+  st.snapped = zone > 0 && off < zone * (st.snapped ? AIM_HELP.snapKeep : 1);
+  if (st.snapped && on) {
+    const L = lead(p, on, gunSpec(p).speed);
+    aim = Math.atan2(L.y - p.y, L.x - p.x);
+  }
+  c.turn = turnToward(p, aim);
+}

@@ -46,6 +46,13 @@ export interface Info {
 
 export interface MenuItem { id: string; title: string; blurb: string; group: string }
 
+/** Phone aim help on the pause card: snap onto the target, friction on target (0 = off, 5 = strongest). */
+export interface AimPick { levels: { snap: number; friction: number }; onChange: (l: { snap: number; friction: number }) => void }
+const aimHTML = (l: AimPick['levels']) => `<h2 class="sub">Aim help</h2><div class="aimrow">
+<span>Snap onto target<small>stick on the enemy: the nose leads it for you</small></span><button class="alt" data-aim="snap" data-d="-1">−</button><b id="aim-snap">${l.snap}</b><button class="alt" data-aim="snap" data-d="1">+</button>
+<span>Friction<small>small thumb moves slow down on target</small></span><button class="alt" data-aim="friction" data-d="-1">−</button><b id="aim-friction">${l.friction}</b><button class="alt" data-aim="friction" data-d="1">+</button>
+</div><p class="note">0 is off, 5 is strongest.</p>`;
+
 /** Training debrief numbers (for tuning the controls). */
 export interface TrainingReport {
   device: string;
@@ -146,10 +153,17 @@ ${pick ? loadoutHTML(pick) : ''}
     }
   }
 
-  pause(info: Info, brief: Brief | undefined, onGo: () => void, onQuit: () => void): void {
+  pause(info: Info, brief: Brief | undefined, onGo: () => void, onQuit: () => void, aim?: AimPick): void {
     this.render(`<h1>Paused</h1>${brief ? `<h2 class="sub">${esc(brief.title)}</h2>${objectivesHTML(brief)}` : `<p>${info.wave ? `Wave ${info.wave}, score ${info.score}` : 'Wave 1 is on its way'}.</p>`}
-${FLIGHT_NOTE}${controlsHTML()}
+${FLIGHT_NOTE}${controlsHTML()}${aim ? aimHTML(aim.levels) : ''}
 <div class="row"><button class="go" id="go">Resume</button><button class="alt" id="alt">Main menu</button><span class="note">Enter also resumes. <span class="ver">${esc(__VERSION__)}</span></span></div>`, { go: onGo, alt: onQuit });
+    if (!aim) return;
+    for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-aim]')) b.onclick = () => {
+      const key = b.dataset.aim as keyof AimPick['levels'];
+      aim.levels[key] = Math.max(0, Math.min(5, aim.levels[key] + Number(b.dataset.d)));
+      this.body.querySelector(`#aim-${key}`)!.textContent = String(aim.levels[key]);
+      aim.onChange(aim.levels);
+    };
   }
 
   over(info: Info, debrief: (Brief & { won: boolean; text: string; report?: TrainingReport; next?: string }) | undefined, onGo: () => void, onMenu: () => void, onNext?: () => void): void {

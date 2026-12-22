@@ -30,6 +30,8 @@ export interface ShotHost {
   /** show intro panel i, advanced `secs` seconds */
   intro(i: number, secs: number): void;
   brief(id: string): void;
+  /** open the pause card */
+  pause(): void;
 }
 
 export function installShotHook(h: ShotHost): void {
@@ -56,6 +58,8 @@ export function installShotHook(h: ShotHost): void {
       h.render();
     },
     draw: () => h.render(),
+    /** open the pause card (on a touch page it shows the aim help levels) */
+    pause: () => h.pause(),
     /** move the player (screenshots of a specific spot) */
     place(x: number, y: number, a = 0) { const p = player(h.game()); if (p) { p.x = x; p.y = y; p.a = a; p.vx = p.vy = 0; } },
     /** hold the camera zoom (whole-planet shots) */

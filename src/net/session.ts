@@ -6,10 +6,10 @@
 // that much for its bolts, so a hit on its screen is a hit.
 import type { Game } from '../game/campaign';
 import { fly } from '../sim/flight';
-import { lead, wrapA } from '../sim/math';
-import { gunSpec, shipCmd, STEP } from '../sim/step';
+import { wrapA } from '../sim/math';
+import { gunSpec, portAngle, shipCmd, STEP } from '../sim/step';
 import { hullValue, isCapital, isPod, targetOf } from '../sim/targets';
-import { GIMBAL, GUN_PORTS, SCOOP, SHIPS } from '../sim/tuning';
+import { GUN_PORTS, SCOOP, SHIPS } from '../sim/tuning';
 import type { Command, Loadout, Ship, Shot, SimEvent } from '../sim/types';
 import { byId } from '../sim/world';
 import { grow, type Link, type Msg, patch, sendFast, unpackEvents } from './protocol';
@@ -251,12 +251,8 @@ export class GuestNet {
     const fx = Math.cos(me.a), fy = Math.sin(me.a), sc = SHIPS[me.kind].r / 15, port = GUN_PORTS[me.kind];
     const ox = port ? port[0] : 10 * sc, oy = (me.gi++ % 2 ? 1 : -1) * (port ? port[1] : 5 * sc);
     const x = me.x + this.offX + fx * ox - fy * oy, y = me.y + this.offY + fy * ox + fx * oy;
-    let ba = me.a;
     const gt = targetOf({ ships } as Game['world'], me.tgt);
-    if (cmd.gimbal && gt && gt.team !== me.team && !(isCapital(gt.ship) && !gt.sub)) {
-      const L = lead(me, gt, G.speed), ga = Math.atan2(L.y - me.y, L.x - me.x);
-      if (Math.abs(wrapA(ga - me.a)) < GIMBAL.cone) ba = ga;
-    }
+    const ba = port ? portAngle(me, gt, ox, oy, G.speed * G.life) : me.a;
     for (let i = 0; i < G.n; i++) {
       const a = ba + (G.n > 1 ? (i / (G.n - 1) - 0.5) * G.spread * 2 : 0);
       this.local.push({ k: 'b', x, y, vx: me.vx + Math.cos(a) * G.speed, vy: me.vy + Math.sin(a) * G.speed, team: me.team, o: me.id, dmg: G.dmg, life: G.life, tg: -1, ...(me.gun && me.gun !== 'pulse' ? { wp: me.gun } : {}) });

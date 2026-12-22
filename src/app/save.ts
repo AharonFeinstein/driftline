@@ -1,5 +1,5 @@
 // Everything the game keeps on this device (localStorage). Every read/write tolerates blocked storage.
-import { DEFAULT_LOADOUT, GUNS, MISSILES, UNLOCKS } from '../sim/tuning';
+import { AIM_HELP, DEFAULT_LOADOUT, GUNS, MISSILES, UNLOCKS } from '../sim/tuning';
 import type { Loadout } from '../sim/types';
 import { MISSIONS } from '../game/missions';
 
@@ -11,6 +11,7 @@ const KEY = {
   story: 'driftline-story',
   loadout: 'driftline-loadout',
   zoom: 'driftline-zoom',
+  aim: 'driftline-aim',
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -26,6 +27,14 @@ function write(key: string, value: unknown): void {
 /** The pilot's own camera zoom (pinch / wheel), 1 = as designed. */
 export const loadZoom = (): number => Number(read<unknown>(KEY.zoom, 1)) || 1;
 export const saveZoom = (z: number): void => write(KEY.zoom, Math.round(z * 1000) / 1000);
+
+/** Phone aim help levels (0-5 each), set on the pause card. */
+export function loadAim(): { snap: number; friction: number } {
+  const a = read<{ snap?: unknown; friction?: unknown }>(KEY.aim, {});
+  const lv = (v: unknown, d: number) => (typeof v === 'number' && v >= 0 && v <= 5 ? Math.round(v) : d);
+  return { snap: lv(a?.snap, AIM_HELP.snap), friction: lv(a?.friction, AIM_HELP.friction) };
+}
+export const saveAim = (a: { snap: number; friction: number }): void => write(KEY.aim, a);
 
 /** Best skirmish score. */
 export const loadBest = (): number => Number(read<unknown>(KEY.best, 0)) || 0;

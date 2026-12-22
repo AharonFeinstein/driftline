@@ -62,7 +62,7 @@ describe('simple controls (mouse aims, keys move relative to the ship)', () => {
 });
 
 describe('touch: move stick + Guns / Missile buttons', () => {
-  const reset = () => { touch.active = false; touch.mx = touch.my = touch.sx = touch.sy = 0; pad.active = false; ptr.on = false; for (const k in keys) keys[k] = false; };
+  const reset = () => { touch.active = false; touch.mx = touch.my = 0; pad.active = false; ptr.on = false; for (const k in keys) keys[k] = false; };
   beforeEach(reset);
 
   it('the stick moves the ship that way on screen and turns it to face that way', () => {
@@ -72,22 +72,6 @@ describe('touch: move stick + Guns / Missile buttons', () => {
     expect(s.vy).toBeGreaterThan(150);
     expect(Math.abs(s.vx)).toBeLessThan(40);
     expect(Math.cos(s.a - Math.PI / 2)).toBeGreaterThan(0.9); // nose now points down the screen
-    reset();
-  });
-
-  it('Guns dragged slides the ship that way on screen without turning the nose; with the stick it adds on', () => {
-    const s = fighter(0); // facing right
-    touch.active = true; touch.sx = 0; touch.sy = 1; // thumb dragged down
-    for (let t = 0; t < 1.5; t += 1 / 60) fly(s, buildCommand(s, SHIP_SCREEN, 'simple'), NO_GRAVITY, 1 / 60);
-    expect(Math.cos(s.a)).toBeGreaterThan(0.98); // nose didn't move
-    expect(s.vy).toBeGreaterThan(150); // sliding down the screen
-    expect(Math.abs(s.vx)).toBeLessThan(40);
-    const b = fighter(0);
-    touch.sx = -1; touch.sy = 0; // dragged back: backs off with the nose still forward
-    for (let t = 0; t < 1.5; t += 1 / 60) fly(b, buildCommand(b, SHIP_SCREEN, 'simple'), NO_GRAVITY, 1 / 60);
-    expect(Math.cos(b.a)).toBeGreaterThan(0.98);
-    expect(b.vx).toBeLessThan(-150);
-    touch.sx = touch.sy = 0;
     reset();
   });
 

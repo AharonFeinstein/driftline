@@ -8,7 +8,7 @@
 // - classic (phones, or N): ship-relative. W/S thrust, A/D turn, Q/E strafe.
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl } from '../sim/math';
-import { SHIPS, SLIDE } from '../sim/tuning';
+import { SHIPS } from '../sim/tuning';
 import type { Command, Ship } from '../sim/types';
 import { keys, pad, ptr, touch } from './devices';
 
@@ -36,8 +36,7 @@ export function aimSteered(scheme: Scheme): boolean {
  * Held controls -> command. `shipScreen` is the ship's position on screen, for mouse aim.
  * `dodge`: a dodge was pressed since the last step; it bursts the way you're moving
  * (or to the right of the nose if you're not moving).
- * Phones: holding Guns and dragging (`touch.sx/sy`) slides the ship that way on top of the Move stick, without
- * turning the nose.
+ * Phones: the nose follows the Move stick; input/assist.ts `aimHelp` then refines the turn (steadier, snaps on target).
  */
 export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Scheme, dodge = false): Command {
   const k = keys;
@@ -79,8 +78,7 @@ export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Sche
 
   if (touch.active) {
     if (touch.mx || touch.my) { mx = touch.mx; my = touch.my; }
-    // the nose always points where the stick points (phone handling makes it come round fast);
-    // gimballed guns (assist.ts) do the fine aiming
+    // the nose always points where the stick points (phone handling makes it come round fast)
     if (Math.hypot(mx, my) > TOUCH_FACE) aim = Math.atan2(my, mx);
     c.agile = true;
   }
@@ -89,11 +87,8 @@ export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Sche
     const m = Math.hypot(mx, my);
     if (aim === undefined && m > FACE_MOVE) aim = Math.atan2(my, mx);
     c.turn = aim === undefined ? 0 : turnToward(p, aim);
-    const sx = touch.active ? touch.sx : 0, sy = touch.active ? touch.sy : 0;
-    if (m > 0 || sx || sy) {
-      const cruise = SHIPS[p.kind].cruise, sl = cruise * SLIDE.speed;
-      Object.assign(c, commandForVelocity(p, mx * cruise + sx * sl, my * cruise + sy * sl));
-    } else { c.thrust = 0; c.strafe = 0; }
+    if (m > 0) Object.assign(c, commandForVelocity(p, mx * SHIPS[p.kind].cruise, my * SHIPS[p.kind].cruise));
+    else { c.thrust = 0; c.strafe = 0; }
     if (dodge) c.dodge = m > 0.1 ? Math.atan2(my, mx) : p.a + Math.PI / 2;
   } else if (dodge) {
     const th = c.thrust ?? 0, st = c.strafe ?? 0;

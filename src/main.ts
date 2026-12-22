@@ -10,7 +10,7 @@ import { qrSvg } from './ui/qr';
 import { canScan, scanQR } from './ui/scan';
 import { hostileTargets, isCapital, targetOf } from './sim/targets';
 import { aimSteered, buildCommand, inputMode, type Scheme } from './input/command';
-import { ASSIST, assist, newAssist } from './input/assist';
+import { aimHelp, ASSIST, assist, newAssist } from './input/assist';
 import { attachKeyboard, attachPointer, attachSticks, attachTouch, keys, pad, pollGamepad, ptr, touch } from './input/devices';
 import { predictPath } from './sim/flight';
 import { STEP } from './sim/step';
@@ -88,9 +88,13 @@ function resume(): void {
   (document.activeElement as HTMLElement | null)?.blur?.();
 }
 
+/** Phone aim help levels (pause card, saved on this device). */
+const aimLevels = save.loadAim();
+const aimPick = () => touch.active && !pad.active ? { levels: aimLevels, onChange: save.saveAim } : undefined;
+
 function pause(): void {
   if (game.mode !== 'coop') running = false; // co-op never stops: the other pilot is still flying
-  overlay.pause(info(), brief(), resume, menu);
+  overlay.pause(info(), brief(), resume, menu, aimPick());
 }
 
 function launch(mode: Mode, id = missionId): void {
@@ -382,6 +386,7 @@ function tick(): void {
   if (p && touch.active && !pad.active) {
     const heading = Math.hypot(touch.mx, touch.my) > 0.35 ? Math.atan2(touch.my, touch.mx) : p.a;
     assist(helper, game.world, p, cmd, heading, STEP, phoneGuns());
+    aimHelp(helper, game.world, p, cmd, [touch.mx, touch.my], aimLevels);
   }
   pending = {};
   dodgeReq = false;
@@ -571,6 +576,7 @@ if (new URLSearchParams(location.search).has('shot')) {
       renderCine(cine, performance.now(), 0);
     },
     brief: openBriefing,
+    pause,
   });
 }
 
@@ -583,7 +589,7 @@ function boot(d: unknown): void {
   const joinCode = cleanCode(location.search);
   if (joinCode) history.replaceState(null, '', location.pathname);
   if (joinCode && !new URLSearchParams(location.search).has('shot')) { save.markIntro(); openJoin(joinCode); }
-  else if (saved?.world && saved.mode && saved.mode !== 'coop') { game = saved; if (saved.mission) missionId = saved.mission.id; started = true; overlay.pause(info(), brief(), resume, menu); }
+  else if (saved?.world && saved.mode && saved.mode !== 'coop') { game = saved; if (saved.mission) missionId = saved.mission.id; started = true; overlay.pause(info(), brief(), resume, menu, aimPick()); }
   else if (!save.seenIntro() && !new URLSearchParams(location.search).has('shot')) overlay.title(() => playIntro(0), () => { save.markIntro(); menu(); });
   else menu();
   requestAnimationFrame(frame);

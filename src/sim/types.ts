@@ -216,8 +216,6 @@ export interface Command {
   thrust?: number;
   strafe?: number;
   fire?: boolean;
-  /** gimballed guns: bolts angle toward the target's lead point if it's within GIMBAL.cone of the nose */
-  gimbal?: boolean;
   /** phone handling: faster turning and harder acceleration (AGILE in tuning.ts) */
   agile?: boolean;
   missile?: boolean;

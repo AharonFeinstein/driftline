@@ -188,8 +188,12 @@ export const GUN = { speed: 950 * PACE, life: 0.9 / PACE, cost: 3 };
  * listed fire from (10, +-5) x their size (r / 15).
  */
 export const GUN_PORTS: Partial<Record<ShipKind, [number, number]>> = { fighter: [16, 14] };
-/** Gimballed guns (phones): how far off the nose bolts may angle to meet the target (rad). */
-export const GIMBAL = { cone: 0.42 }; // ~24 deg (was 18 while Guns locked the nose on)
+/**
+ * Gun convergence: ships with two GUN_PORTS angle them in so both streams cross on the nose line at `dist`, or
+ * at the target's range when an enemy target is within `cone` (rad) of the nose and in gun range; never nearer
+ * than `min` (m). Bolts still fly where the nose points; they just meet there.
+ */
+export const CONVERGE = { dist: 450, cone: 0.5, min: 150 };
 /**
  * Phone handling (Command.agile): on a phone the nose follows the stick, so it has to come round fast.
  * Multiplies max turn rate, angular acceleration and thruster acceleration.
@@ -400,10 +404,22 @@ export const WING_AUTO = { leash: 3500, protect: 1500, onLeader: 800, bomber: 40
 /** Look ahead this far (s) and keep this margin (m) from capital hulls. */
 export const AVOID = { ahead: 0.9, margin: 70 };
 
-// ---- Phone input (main.ts) ----
+// ---- Phone input (input/assist.ts aimHelp) ----
 /**
- * Holding Guns on a phone and dragging the thumb slides the ship that way on screen without turning it
- * (owner, 2026-12-22: replaced the Guns lock that turned the nose onto the target). `dead`/`full`: drag in CSS
- * px where the slide starts / is full; `speed`: full slide as a fraction of cruise speed.
+ * Phone aim help (owner, 2026-12-22: replaced the Guns slide and gimballed guns). The nose still only goes where
+ * the stick points; these make a thumb precise. The pilot sets `snap` and `friction` levels 0-5 on the pause card.
+ * - steady: small stick moves are smoothed (this fraction per step); moves bigger than `jump` (rad per step)
+ *   pass straight through, so a flick is never slowed.
+ * - snap: if the stick points at the target (an enemy fighter or a picked part, in gun range), within its size
+ *   plus `snapPad` m per level, the nose aims at the lead point instead, so bolts meet it. Stays on until the
+ *   stick is `snapKeep` x the zone away (no flicker); never wider than `snapMax` rad.
+ * - friction: within `frictionZone` x the snap zone (or the same size around the target when snap is 0), small
+ *   stick moves are followed `frictionPer` less per level, so the aim holds on target.
  */
-export const SLIDE = { dead: 15, full: 60, speed: 0.8 };
+export const AIM_HELP = {
+  steady: 0.4, jump: 0.3,
+  snapPad: 20, snapKeep: 1.25, snapMax: 0.35,
+  frictionZone: 2, frictionPer: 0.15,
+  /** defaults for the pause-card levels (0 = off) */
+  snap: 3, friction: 2,
+};

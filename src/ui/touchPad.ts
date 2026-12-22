@@ -12,7 +12,7 @@ const el = (id: string) => document.getElementById(id) as HTMLElement;
 
 /** Phone buttons the hints point at. Stick controls light up the Move stick instead (drawSticks). */
 const HINT_BUTTONS: Record<string, string[]> = {
-  fire: ['#pad .fire'], strafe: ['#pad .fire'], missile: ['#pad .mis'], boost: ['#pad [data-k="ShiftLeft"]'],
+  fire: ['#pad .fire'], strafe: ['#bDodge'], missile: ['#pad .mis'], boost: ['#pad [data-k="ShiftLeft"]'],
   dodge: ['#bDodge'], flare: ['#bFlare'], target: ['#pad [data-t="KeyT"]'],
   attack: ['#pad [data-menu="wing"]', '#wing [data-t="KeyC"]'], turrets: ['#pad [data-menu="wing"]', '#wing [data-t="KeyG"]'],
 };

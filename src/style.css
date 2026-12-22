@@ -28,6 +28,11 @@ button.alt:hover { background: rgba(216, 230, 240, .12); }
 .row.modes { margin: 4px 0 14px; align-items: stretch; }
 .row.modes button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; padding: 10px 20px; text-align: left; flex: 1 1 220px; }
 .row.modes button b { font-size: 18px; }
+.aimrow { display: grid; grid-template-columns: 1fr 44px 28px 44px; gap: 8px 10px; align-items: center; margin-bottom: 6px; }
+.aimrow span { display: flex; flex-direction: column; color: var(--ink); }
+.aimrow small { color: var(--ink2); font-size: 12px; }
+.aimrow button { padding: 0; height: 40px; font-size: 20px; }
+.aimrow b { text-align: center; font-size: 18px; }
 .row.modes button span { font: 400 13px Inter, system-ui, sans-serif; opacity: .8; }
 h2.sub { font: 600 15px "Chakra Petch", sans-serif; color: var(--fr); margin: 14px 0 6px; letter-spacing: .04em; text-transform: uppercase; }
 ul.obj { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; }
@@ -78,6 +83,8 @@ h1 .ver { font-size: 14px; font-weight: 400; color: var(--ink2); letter-spacing:
   #pad .menu { right: 50%; transform: translateX(50%); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 206px); }
 }
 body.touch #pad { display: block; }
+/* a card is up (pause, menus): hide the flight buttons so they can't sit over its buttons */
+body.touch #ov:not([hidden]) ~ #pad { display: none; }
 #rotate { display: none; position: fixed; inset: 0; z-index: 50; background: #05070d; color: var(--ink); align-items: center; justify-content: center; font: 600 18px "Chakra Petch", sans-serif; text-align: center; padding: 24px; }
 @media (pointer: coarse) and (orientation: portrait) { #rotate { display: flex; } }
 

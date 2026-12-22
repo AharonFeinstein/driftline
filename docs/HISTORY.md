@@ -779,3 +779,22 @@ and the stick then only slid the ship.
   left/right since the camera doesn't rotate), `SLIDE` dead 15 px, full at 60 px, 0.8x cruise, added to the Move
   stick's wanted velocity; the nose only ever follows the Move stick. Gimbal widened 18 -> 24 deg (0.32 -> 0.42) to
   make up for no lock. Coach line re-recorded. Next idea (owner): targeting modes (e.g. nearest fighter).
+
+### Slide and gimbal dropped; aim help instead (2026-12-22, later)
+Owner: the Guns drag-slide was "still not GREAT"; dropped sliding on phones. Wanted easier lining up that doesn't feel
+fake, without the gun swivel; the lead marker "really wasnt all that useful, usually i was just trying to line up with
+the actual target". Built (all in `AIM_HELP`, input/assist.ts `aimHelp`, client-side, only sets `Command.turn`):
+- steady: small stick moves follow at 0.4 per step, moves over 0.3 rad per step pass straight through.
+- snap: stick within the target's radius + 20 m per level (angle, max 0.35 rad) aims the nose at the lead point;
+  stays snapped to 1.25x the zone. Only enemy fighters / picked parts in gun range, never a whole capital or pod.
+- friction (owner least sure of it): within 2x the snap zone, small moves follow 15% less per level.
+- levels 0-5 for snap (default 3) and friction (default 2), saved (`driftline-aim`), on the phone pause card just above
+  Resume; the phone buttons now hide while any card is up (they covered its buttons).
+- bracket goes white and thicker when bolts fired now would hit (`onTarget` in hud.ts, all devices); lead marker hidden
+  on phones.
+- gun convergence (sim, `CONVERGE`): the Heron's two wing guns angle in to cross at the target's range (enemy within
+  0.5 rad of the nose and in gun range) or 450 m; mirrored by the co-op guest (`portAngle`).
+- removed: `SLIDE`, `GIMBAL`, `Command.gimbal`. Training's `{strafe}` on phones is now "tap Dodge to jump sideways"
+  (re-recorded). Balance unchanged by convergence: Ore Lane 10/16, Lifeline 5/12 both before and after.
+- also: a pod's HUD shield read NaN% (0/0); fixed. `npm run shot -- --pause` opens the pause card.
+

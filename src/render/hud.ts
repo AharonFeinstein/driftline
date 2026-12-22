@@ -20,10 +20,20 @@ const NEW_TARGET_GROW = 2.6, NEW_TARGET_S = 0.45;
 let lastTgt: number | undefined, tgtSince = 0;
 const TOUCH_PAD_H = 150;
 
-function bracket(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, col: string): void {
+/** The bracket turns this colour and weight when bolts fired now would hit the target. */
+const ON_TARGET = { col: '#f4fbff', width: 3 };
+
+/** Bolts fired now along the nose would meet the target (its lead point is on the line of fire, in range). */
+export function onTarget(p: Ship, t: Target): boolean {
+  const G = gunSpec(p), L = lead(p, t, G.speed), dx = L.x - p.x, dy = L.y - p.y;
+  const ca = Math.cos(p.a), sa = Math.sin(p.a), along = dx * ca + dy * sa;
+  return along > 0 && along < G.speed * G.life && Math.abs(dy * ca - dx * sa) < t.r + 4;
+}
+
+function bracket(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, col: string, width = 1.5): void {
   const c = Math.max(5, r * 0.4);
   ctx.strokeStyle = col;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = width;
   ctx.beginPath();
   for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     ctx.moveTo(x + sx * r, y + sy * (r - c));
@@ -112,8 +122,10 @@ export function drawMarkers(v: View, g: Game, p: Ship): void {
     if (p.tgt !== lastTgt) { lastTgt = p.tgt; tgtSince = now; }
     const k = Math.min(1, (now - tgtSince) / NEW_TARGET_S);
     if (k < 1) { ctx.globalAlpha = 1 - k; bracket(ctx, tx, ty, r * (1 + (NEW_TARGET_GROW - 1) * (1 - k) ** 2), col); ctx.globalAlpha = 1; }
-    bracket(ctx, tx, ty, r, col);
-    if (dist(p, t) < 1100) {
+    const hit = t.team !== p.team && onTarget(p, t);
+    bracket(ctx, tx, ty, r, hit ? ON_TARGET.col : col, hit ? ON_TARGET.width : 1.5);
+    // lead marker (desktop; on phones the aim help leads for you and the marker was clutter)
+    if (!v.touch && dist(p, t) < 1100) {
       const L = lead(p, t, gunSpec(p).speed), [lx, ly] = toScreen(v, L.x, L.y);
       ctx.strokeStyle = col;
       ctx.lineWidth = 1.5;
@@ -226,7 +238,7 @@ function drawPanels(v: View, g: Game, p: Ship, inputMode: string, W: number, H: 
   const ex = sx + Math.max(58 + bw + 44, 180), sw = ex - sx + 98;
   panel(ctx, sx, sy, sw, sh);
   bar(ctx, sx + 12, sy + 26, bw, p.hull / k.hull, p.hull < 40 ? C.ho : C.fr, 'Hull', Math.ceil(p.hull));
-  bar(ctx, sx + 12, sy + 46, bw, p.shield / k.shield, C.shield, 'Shield', Math.ceil(p.shield));
+  bar(ctx, sx + 12, sy + 46, bw, k.shield ? p.shield / k.shield : 0, C.shield, 'Shield', Math.ceil(p.shield));
   bar(ctx, sx + 12, sy + 66, bw, p.wep / 100, C.wep, 'Guns', Math.round(p.wep));
   bar(ctx, sx + 12, sy + 86, bw, p.ab / 100, C.eng, 'Burner', Math.round(p.ab));
   txt(ctx, `Missiles ${p.mis}   Flares ${p.cms}`, sx + 12, sy + 112, C.ink, 13);
@@ -342,7 +354,7 @@ function drawCompact(v: View, g: Game, p: Ship, dev: Device): void {
   };
   const low = p.hull / k.hull < 0.35;
   bar(by, 'H', p.hull / k.hull, low ? C.ho : C.fr);
-  bar(by + 13, 'S', p.shield / k.shield, C.shield);
+  bar(by + 13, 'S', k.shield ? p.shield / k.shield : 0, C.shield);
   txt(ctx, `Missiles ${p.mis}   Flares ${p.cms}`, W / 2, by + 34, p.mis ? '#ffc27a' : C.ho, 11, 'center', 600);
   // radar, objective under it, then the target
   ctx.shadowBlur = 0;

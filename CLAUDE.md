@@ -60,7 +60,7 @@ src/sim/          THE SIMULATION. Pure TypeScript, no DOM. Must stay runnable in
   types.ts        World, Ship, Shot, Command, SimEvent. All plain JSON-serialisable data.
   tuning.ts       every feel/balance number: SHIPS (classes, paths, subsystem layouts), FLIGHT, GUN, MISSILE,
                   TURRET, BEAM, BAY, DODGE, loadouts (GUNS, MISSILES, WEAPON_FX, UNLOCKS), ENEMY_AI, ACE,
-                  AI pilots (FORM, WING_AUTO, WING_CAPITAL, AVOID...), STRAFE_LOCK
+                  AI pilots (FORM, WING_AUTO, WING_CAPITAL, AVOID...), phone AIM_HELP
   flight.ts       fly(), turnToward(), commandForVelocity(), predictPath(), gravity()
   step.ts         step(world, cmds, dt) -> SimEvent[]: weapons, locks, missiles, flares, orders, damage
   capital.ts      subsystems, hit routing (shield gen), turrets, beam, hull/rock bumps, repair bay
