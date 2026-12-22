@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-22 (phone Guns: lock only ahead, chase or strafe by stick)_
+_Last updated: 2026-12-22 (phone Guns: drag to slide, no auto-turning)_
 
 ## Where the game is
 
@@ -14,9 +14,9 @@ narrated intro played as live engine scenes. Published as an installable web app
 - **Flight**: one mode, softened Newtonian (`FLIGHT.newtonian`); Heron interceptor; boost, dodge
   (`DODGE`; along a fast path it throws you ~77 deg off to one side); predicted path line; dust + parallax for motion cues. AI flies the assist controller.
 - **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
-  phones: floating Move stick + Guns/Missile; holding Guns locks only on a target within ~40 deg of the nose,
-  then stick toward it = chase, sideways/away/centred = strafe (nose on it at 0.55x rate); lets go past ~70 deg (`STRAFE_LOCK`);
-  auto-target only ahead (~60 deg) and never switches while firing; gimbal 18 deg (`src/input/assist.ts`).
+  phones: floating Move stick (nose follows it) + Guns/Missile; nothing turns the nose for you: hold Guns and
+  drag the thumb to slide that way on screen (`SLIDE`); auto-target only ahead (~60 deg), never switches while
+  firing; guns swivel up to 24 deg onto the current target (`GIMBAL`, `src/input/assist.ts`).
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
   Pace 15% slower than before (`PACE`, turn rates unchanged); kills easier (`KILL`: Heron guns +25%, enemies weaker).
   Shields are graded (`SHIELD_LEAK`): the fuller the shield the more of a hit it stops; hits light the shell up

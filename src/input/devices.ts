@@ -1,5 +1,6 @@
 // Raw device state, plus listeners that fill it. One-shot presses are sent to `onAction`
 // as key codes (gamepad buttons are mapped onto the same codes).
+import { SLIDE } from '../sim/tuning';
 
 export const keys: Record<string, boolean> = {};
 export const ptr = { x: 0, y: 0, on: false, b: [false, false, false] };
@@ -20,6 +21,8 @@ export const touch = {
   mv: undefined as Stick | undefined,
   am: undefined as Stick | undefined,
   mx: 0, my: 0,
+  /** Guns held and dragged: slide this way on screen (0-1 each, `SLIDE`) */
+  sx: 0, sy: 0,
 };
 /** Stick throw in CSS pixels: dragging this far is full deflection. */
 export const STICK_R = 64;
@@ -77,6 +80,9 @@ function optionAt(m: HTMLElement, x: number, y: number): HTMLButtonElement | und
   return undefined;
 }
 
+/** The Guns thumb being dragged to slide: where it landed. */
+let drag: { id: number; x: number; y: number } | undefined;
+
 export function attachTouch(root: HTMLElement, onAction: ActionFn): void {
   for (const b of root.querySelectorAll<HTMLButtonElement>('button')) {
     const k = b.dataset.k, t = b.dataset.t, menu = b.dataset.menu;
@@ -85,6 +91,7 @@ export function attachTouch(root: HTMLElement, onAction: ActionFn): void {
       touch.active = true;
       b.classList.add('on');
       if (k) keys[k] = true;
+      if (b.dataset.slide !== undefined) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { b.setPointerCapture(e.pointerId); } catch { /* ok */ } }
       if (t) onAction(t);
       if (menu) {
         const m = document.getElementById(menu)!;
@@ -93,6 +100,13 @@ export function attachTouch(root: HTMLElement, onAction: ActionFn): void {
         clearTimeout(menuTimer);
         if (open) { menuTimer = setTimeout(() => closeMenu(m), MENU_SECONDS * 1000); slide = { m, from: b, id: e.pointerId, moved: false }; try { b.setPointerCapture(e.pointerId); } catch { /* ok */ } }
       } else if (b.closest('.menu')) closeMenu(b.closest('.menu')!);
+    });
+    // Guns: drag the thumb to slide the ship (nothing for the first `SLIDE.dead` px, full at `SLIDE.full`)
+    if (b.dataset.slide !== undefined) b.addEventListener('pointermove', (e) => {
+      if (drag?.id !== e.pointerId) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y, d = Math.hypot(dx, dy);
+      const m = Math.min(1, Math.max(0, (d - SLIDE.dead) / (SLIDE.full - SLIDE.dead)));
+      touch.sx = d > 0 ? (dx / d) * m : 0; touch.sy = d > 0 ? (dy / d) * m : 0;
     });
     // slide from the menu button onto an order and let go to give it
     b.addEventListener('pointermove', (e) => {
@@ -110,7 +124,11 @@ export function attachTouch(root: HTMLElement, onAction: ActionFn): void {
       else if (m.querySelector('.sel')) closeMenu(m);
     });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) {
-      b.addEventListener(ev, () => { b.classList.remove('on'); if (k) keys[k] = false; });
+      b.addEventListener(ev, (e) => {
+        b.classList.remove('on');
+        if (k) keys[k] = false;
+        if (drag?.id === (e as PointerEvent).pointerId) { drag = undefined; touch.sx = touch.sy = 0; }
+      });
     }
   }
 }

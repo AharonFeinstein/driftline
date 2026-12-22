@@ -773,3 +773,9 @@ and the stick then only slid the ship.
 - Same day, owner: "at times it seems that it turns my ship 180 degrees around". A lock lasted the whole press, so
   a target flying past dragged the nose round (simulated: 179 deg with the stick pushed forward). The lock now lets
   go once the aim point is over `STRAFE_LOCK.release` (1.2 rad, ~70 deg) off the nose, until the next press.
+- Same day, owner: "still a bit weird, plus a bit harder to hit enemy ... no auto-turning or auto-strafing. Instead
+  the firing button when held also works as a joystick to slide". The Guns lock (`STRAFE_LOCK`, `gunsAim`) is gone:
+  holding Guns and dragging the thumb slides the ship that way on screen (any direction, chosen over the ship's
+  left/right since the camera doesn't rotate), `SLIDE` dead 15 px, full at 60 px, 0.8x cruise, added to the Move
+  stick's wanted velocity; the nose only ever follows the Move stick. Gimbal widened 18 -> 24 deg (0.32 -> 0.42) to
+  make up for no lock. Coach line re-recorded. Next idea (owner): targeting modes (e.g. nearest fighter).

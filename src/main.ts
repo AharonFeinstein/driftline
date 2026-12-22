@@ -10,9 +10,8 @@ import { qrSvg } from './ui/qr';
 import { canScan, scanQR } from './ui/scan';
 import { hostileTargets, isCapital, targetOf } from './sim/targets';
 import { aimSteered, buildCommand, inputMode, type Scheme } from './input/command';
-import { ASSIST, assist, gunsAim, newAssist, newGuns } from './input/assist';
+import { ASSIST, assist, newAssist } from './input/assist';
 import { attachKeyboard, attachPointer, attachSticks, attachTouch, keys, pad, pollGamepad, ptr, touch } from './input/devices';
-import { cl } from './sim/math';
 import { predictPath } from './sim/flight';
 import { STEP } from './sim/step';
 import type { Command, Ship, SimEvent } from './sim/types';
@@ -21,7 +20,7 @@ import { notePartHits } from './render/parts';
 import { drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
 import { clearScars, drawBays, drawTows, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette, showLabels } from './render/scene';
 import { CAPITAL_FRAME, createView, toScreen, updateCamera, zoomBy } from './render/view';
-import { DEFAULT_LOADOUT, SHIPS, STRAFE_LOCK } from './sim/tuning';
+import { DEFAULT_LOADOUT, SHIPS } from './sim/tuning';
 import { Sound } from './audio/sound';
 import { VOICED } from './audio/voiceKey';
 import { type Brief, type LoadoutPick, Overlay, type TrainingReport } from './ui/overlay';
@@ -373,21 +372,12 @@ function buzz(ev: SimEvent[]): void {
 
 document.addEventListener('visibilitychange', () => { if (document.hidden && running && game.mode !== 'coop') pause(); });
 
-/** Phones, Guns held: lock on only to a target near the nose; then the stick chases (toward it) or strafes. */
-const guns = newGuns();
-let gunsLocked = false;
+/** Phones: Guns is held (auto-target keeps its target meanwhile). */
 const phoneGuns = () => touch.active && !pad.active && !!keys.Space;
-function strafeAim(p: Ship): number | undefined {
-  const r = gunsAim(guns, game.world, p, phoneGuns(), touch.mx, touch.my);
-  gunsLocked = r.locked;
-  return r.aim;
-}
 
 function tick(): void {
   const p = player(game);
-  const cmd: Command = p ? { ...buildCommand(p, toScreen(view, p.x, p.y), scheme, dodgeReq, strafeAim(p)), ...pending } : {};
-  // the Guns lock swings the nose round at a capped rate (fly() ramps to it, so it still stops cleanly)
-  if (gunsLocked && cmd.turn !== undefined) cmd.turn = cl(cmd.turn, -STRAFE_LOCK.turn, STRAFE_LOCK.turn);
+  const cmd: Command = p ? { ...buildCommand(p, toScreen(view, p.x, p.y), scheme, dodgeReq), ...pending } : {};
   if (pending.tgt !== undefined) helper.manual = pending.tgt; // tapped or the Target button: keep it
   if (p && touch.active && !pad.active) {
     const heading = Math.hypot(touch.mx, touch.my) > 0.35 ? Math.atan2(touch.my, touch.mx) : p.a;

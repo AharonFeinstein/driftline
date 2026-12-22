@@ -189,7 +189,7 @@ export const GUN = { speed: 950 * PACE, life: 0.9 / PACE, cost: 3 };
  */
 export const GUN_PORTS: Partial<Record<ShipKind, [number, number]>> = { fighter: [16, 14] };
 /** Gimballed guns (phones): how far off the nose bolts may angle to meet the target (rad). */
-export const GIMBAL = { cone: 0.32 };
+export const GIMBAL = { cone: 0.42 }; // ~24 deg (was 18 while Guns locked the nose on)
 /**
  * Phone handling (Command.agile): on a phone the nose follows the stick, so it has to come round fast.
  * Multiplies max turn rate, angular acceleration and thruster acceleration.
@@ -402,19 +402,8 @@ export const AVOID = { ahead: 0.9, margin: 70 };
 
 // ---- Phone input (main.ts) ----
 /**
- * Holding Guns on a phone locks the nose on the target's lead point within `range`, turning at most `turn`
- * x the ship's turn rate (owner: the auto-turn toward enemies was too strong; was full rate).
+ * Holding Guns on a phone and dragging the thumb slides the ship that way on screen without turning it
+ * (owner, 2026-12-22: replaced the Guns lock that turned the nose onto the target). `dead`/`full`: drag in CSS
+ * px where the slide starts / is full; `speed`: full slide as a fraction of cruise speed.
  */
-export const STRAFE_LOCK = {
-  range: 1800,
-  turn: 0.55,
-  /** pressing Guns locks on only if the target's aim point is this close to the nose (rad, ~40 deg) */
-  grab: 0.7,
-  /** the lock lets go (until Guns is pressed again) once the aim point is this far off the nose (rad, ~70 deg):
-   *  a target flying past you used to drag the nose round 180 deg */
-  release: 1.2,
-  /** while locked, a stick pushed within `chaseIn` of the target chases it (the nose follows the stick, the
-   *  gimbal aims); it goes back to strafing (nose on the target) once pushed past `chaseOut` */
-  chaseIn: 0.7,
-  chaseOut: 0.95,
-};
+export const SLIDE = { dead: 15, full: 60, speed: 0.8 };
