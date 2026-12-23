@@ -65,6 +65,64 @@ describe('training missions', () => {
     expect(burnt / leg).toBeGreaterThan(0.5); // "burn most of the way"
   });
 
+  /** Flight school flown by a simple pilot at `cruise` m/s (or flat out): what was said and when, and how far the wingmen trailed. */
+  function school(speed: number) {
+    const g = newGame('mission', 3, 'tut-flight'), m = g.mission!, begun: { t: number; stage: string; who: string; text: string; chat?: number }[] = [], seen = new Set<object>();
+    const wing = g.world.ships.filter((s) => s.kind === 'wing');
+    let far = 0, near = Infinity, bumps = 0, sinceTurn = 0;
+    const tick = (c: Command) => {
+      for (const e of tickGame(g, c, STEP)) if (e.t === 'bump') bumps++;
+      const p = player(g)!;
+      sinceTurn = Math.abs(p.va) > 0.4 ? 0 : sinceTurn + STEP;
+      for (const s of wing) { const d = Math.hypot(s.x - p.x, s.y - p.y); near = Math.min(near, d); if (sinceTurn > 4) far = Math.max(far, d); }
+      for (const c of g.comms) if (!seen.has(c) && c.t <= g.world.t) { seen.add(c); begun.push({ t: g.world.t, stage: m.log.at(-1)!.name, who: c.who, text: c.text, chat: c.chat }); }
+    };
+    for (let t = 0; t < 300 && !g.over; t += STEP) {
+      const p = player(g)!, c: Command = {}, stage = m.log.at(-1)?.name;
+      if (m.nav) {
+        const dx = m.nav.x - p.x, dy = m.nav.y - p.y, d = Math.hypot(dx, dy), v = Math.hypot(p.vx, p.vy);
+        c.turn = turnToward(p, Math.atan2(dy, dx));
+        const stop = (stage === 'Brake' && d < 500) || (stage === 'Land' && d < 450);
+        c.thrust = stop ? (d > 25 && v < 60 ? 0.5 : 0) : v < speed ? 1 : 0.02;
+        c.ab = stage === 'Boost' && speed > 500;
+      }
+      if (stage === 'Dodge' && (p.dcd ?? 0) <= 0) c.dodge = p.a + Math.PI / 2;
+      tick(c);
+    }
+    for (let t = 0; t < 40; t += STEP) tick({});
+    return { g, m, begun, far, near, bumps };
+  }
+
+  it('Flight school: the wingmen stay with you, even flat out, and never run into you', () => {
+    for (const speed of [300, 1e9]) {
+      const { m, far, near, bumps } = school(speed);
+      console.log('WING', speed, 'furthest once settled', Math.round(far), 'closest', Math.round(near), 'bumps', bumps);
+      expect(m.status).toBe('won');
+      expect(far).toBeLessThan(500);
+      expect(near).toBeGreaterThan(30);
+      expect(bumps).toBe(0);
+    }
+  });
+
+  it('Flight school: the talk never starts over an instruction, whatever is left when one is due is dropped', () => {
+    for (const speed of [300, 1e9]) {
+      const { begun } = school(speed);
+      console.log('SAID ' + speed + '\n' + begun.map((b) => `${b.t.toFixed(1)} ${b.stage} ${b.who}: ${b.text}`).join('\n'));
+      // seconds of speech in each instruction, by how it starts
+      const secs: [string, number][] = [['Good. The next', 5.8], ['A long leg', 4.5], ['Last one', 8.4]];
+      for (const b of begun) {
+        const i = b.chat ? undefined : secs.find(([s]) => b.text.startsWith(s));
+        if (i) expect(begun.filter((o) => o.chat && o.t > b.t && o.t < b.t + i[1]).map((o) => o.text), b.text).toEqual([]);
+      }
+      // one line of talk at a time
+      const talk = begun.filter((b) => b.chat);
+      talk.slice(1).forEach((b, i) => expect(b.t).toBeGreaterThanOrEqual(talk[i].t + talk[i].chat! - 0.05));
+      // Kestrel's posting, the landing instruction and the whole of the ending are always heard
+      const all = begun.map((b) => b.text);
+      for (const s of ['I asked for the Resolute. Three times.', 'Last one: land on the Halcyon', 'has crossed the border', 'How soon can I fly?', 'Live fire is next']) expect(all.some((x) => x.includes(s)), s).toBe(true);
+    }
+  });
+
   it('Live fire steps from drones to the heavy drone to the dogfight', () => {
     const g = newGame('mission', 4, 'tut-guns');
     const m = g.mission!;

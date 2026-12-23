@@ -20,6 +20,11 @@ if (existsSync(vdir)) {
   html = html.replace('<script type="module">', `<script>window.__DRIFTLINE_VOICE=${JSON.stringify(voice)}</script><script type="module">`);
 }
 
+// pictures: embedded as data URLs by name (src/render/art.ts)
+const sdir = join(root, 'src', 'render', 'sprites');
+const art = Object.fromEntries(readdirSync(sdir).filter((f) => f.endsWith('.webp')).map((f) => [f.slice(0, -5), 'data:image/webp;base64,' + readFileSync(join(sdir, f)).toString('base64')]));
+html = html.replace('<script type="module">', `<script>window.__DRIFTLINE_ART=${JSON.stringify(art)}</script><script type="module">`);
+
 if (/src="\.\/assets|href="\.\/assets/.test(html)) throw new Error('inline.mjs: an asset reference was left un-inlined');
 mkdirSync(join(root, 'dist-single'), { recursive: true });
 writeFileSync(join(root, 'dist-single', 'index.html'), html);

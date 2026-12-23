@@ -1006,3 +1006,39 @@ at 17 ships also 8, so 19 it is. Waves 1-5 and 7 unchanged.
 ### No ring round your ship (2026-12-23)
 Owner: "i dont like the circle around the players ship". The white ring, nose pointer and glow (`drawOwnMark`, build 58 only) are gone. Kept: own ship drawn last,
 friendlies over it fade (`OVER`), wingmen go round it (`CLEAR`).
+
+## Runway wording and a quieter deck crew (2026-12-23)
+
+- Owner: "since you dont technically need to enter the runway from behind, we should change it to just come to a stop on the runway". Changed the runway label
+  and the Ore Lane briefing. Venn's Flight school landing line is changed in `docs/STORY-PLAN.md` only: it is voiced, and that script waits for approval.
+- Owner: the repair audio plays too often, "it should not play again until lets say 10 seconds has passed". Every drift off the landing stretch (or over
+  `BAY.maxRelSpeed`) and back counted as a new landing. The `bay` event now carries `again` within `BAY.quiet` (10 s) of the last moment of repair
+  (`Ship.bayT`, not sent to guests); the chime and the deck line skip those. Repairs and the tutorial's landing step still count every landing.
+
+## Flight school story (2026-12-23)
+
+- Script in `docs/STORY-PLAN.md`. Owner: dropped the used-callsign idea; Kestrel speaks, a man's voice (`am_fenrir`: median 128 Hz against Lark's 109; acted).
+  18 lines recorded.
+- Mission action `chat`: lines one after another, each with its length (`secs` = recording + 0.8 s; voice.test.ts checks). A stage starting drops lines not yet
+  begun, or with `carry` puts them behind the instruction (marker 1; the landing instruction). A line being said is finished, never cut off.
+- First plan was "flying off skips the talk". Not done: the hint says fly, so nearly everyone would have lost the opening. The talk goes on until the next
+  instruction is due. The landing instruction comes after the marker 4 talk or 1.7 km from the runway (2.4 km lost Kestrel's family line at 300 m/s).
+  Flat out (7 s legs) Vane's "And you got the Halcyon" and most of the marker 4 talk are still dropped.
+- The landing wins at once (progress saved, step times right); the end card waits for the talk (~33 s after landing) or a fresh press of fire.
+- Wingmen in formation: speed limit = the leader's + `FORM.catchUp` 160 m/s (`Command.pace`, AI only; it scales thrust too). Were 1-3 km behind flat out; now
+  within 140 m, never nearer than 59 m. Balance, idle player: Ore Lane 11/16 (was 10), Lifeline 5/12 (same).
+- Checked: tests, and the built page flown in headless Chromium (skip and full wait). Not heard by ear.
+
+## Loading by mission (2026-12-24)
+
+Owner: "how do we keep the game from taking too long to load ... only loads what it needs when it needs it", "also clean up levels that arent currently being played".
+
+- Before: all 44 pictures were data URLs inside the script (2.8 MB compressed, downloaded again on every update, ~80 MB unpacked, never freed); every voice line heard stayed unpacked in memory; the offline cache kept every old build's files.
+- Now each picture is a hashed file (`render/art.ts`). `needs.ts` works out a mission's pictures from its spawn groups: Flight school 0.48 MB, Live fire 0.24, Capital ships 0.83, Ore Lane 1.12, Lifeline 0.87, Listening Post 1.20,
+  Breakwater 1.19, endless 0.55. Script ~0.1 MB compressed. The intro loads one scene ahead, pictures and narration.
+- A picture that's drawn but not loaded is fetched on the spot, with the painted stand-in shown meanwhile. Launch waits for pictures only (bar after 0.15 s, flies anyway after 20 s); voice lines come after them, compressed
+  (~25 KB each), and are unpacked only while waiting to be said.
+- Freed when the next briefing opens (or a skirmish, co-op game or replay starts), not at the menu: the last mission is still drawn behind it. `?perf` in headless Chromium: Breakwater 39 MB, then Flight school 20 MB.
+- Offline: `scripts/files.mjs` lists the build's files; the page (`app/offline.ts`, 15 s after loading) deletes our cached files that aren't listed, only if the list is this same build's and the start page has been renewed.
+- 1.6 Mbit/s test: menu in 2.2 s; Breakwater launched at once flew after 6.9 s with the bar. A page left open across a deploy can miss a picture that changed (painted stand-in until it's updated).
+- `fx-rift.webp` isn't used by anything (the jump tear is drawn in code); it's no longer downloaded.

@@ -15,6 +15,8 @@ export const VOICES: Record<string, { voice: string; speed?: number; plain?: boo
   'Halcyon deck': { voice: 'bm_lewis' },
   Lark: { voice: 'am_michael', feel: 0.75 },
   Vane: { voice: 'af_bella', feel: 0.65 },
+  // the player, in Flight school (owner: a man's voice)
+  Kestrel: { voice: 'am_fenrir', feel: 0.6 },
   'Hauler Tamsin': { voice: 'am_adam' },
   'Hauler Brack': { voice: 'bm_daniel' },
   'Hauler Oriel': { voice: 'bf_isabella' },

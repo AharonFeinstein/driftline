@@ -18,6 +18,8 @@ export interface Msg {
   text: string;
   /** world time it appears */
   t: number;
+  /** radio talk (mission action `chat`): how long the line takes (s); dropped if an instruction is due before it begins */
+  chat?: number;
 }
 
 export type Mode = 'mission' | 'skirmish' | 'coop';
@@ -59,6 +61,19 @@ export const missionDef = (g: Game) => (g.mission ? MISSIONS[g.mission.id] : und
 export function say(g: Game, who: string, text: string, delay = 0): void {
   g.comms.push({ who, text, t: g.world.t + delay });
   if (g.comms.length > 12) g.comms.shift();
+}
+
+/** World time the radio talk (`chat` lines) is over, those still to come included; now if there is none. */
+export const chatEnd = (g: Game): number => g.comms.reduce((t, m) => (m.chat ? Math.max(t, m.t + m.chat) : t), g.world.t);
+
+/** Radio talk that hasn't begun: dropped, or (`carry`) put off until `carry` s after the line being said now. */
+function hushChat(g: Game, carry?: number): void {
+  const now = g.world.t, late = g.comms.filter((m) => m.chat && m.t > now);
+  if (!late.length) return;
+  g.comms = g.comms.filter((m) => !late.includes(m));
+  if (carry === undefined) return;
+  const shift = Math.max(0, chatEnd(g) + carry - late[0].t);
+  for (const m of late) { m.t += shift; g.comms.push(m); }
 }
 
 export function spawnWave(g: Game, n: number, base?: number, d0 = 1600): void {
@@ -433,6 +448,7 @@ function applyRules(g: Game, ev: SimEvent[]): void {
         // single player: ejected; a wingman is on the way (rescueRules)
       } else if (e.id === g.pid) {
         g.over = true;
+        hushChat(g);
         if (m && m.status === 'active') {
           const def = missionDef(g)!;
           m.status = 'lost'; m.endText = def.losePlayerText;
@@ -455,7 +471,7 @@ function applyRules(g: Game, ev: SimEvent[]): void {
     else if (e.t === 'beam' && e.phase === 'charge') {
       const tgt = w.ships.find((s) => s.subs?.some((x) => x.id === e.sub));
       if (tgt && tgt.team === 1) say(g, 'Warning', beamWarning(tgt.name));
-    } else if (e.t === 'bay' && e.id === g.pid) say(g, 'Halcyon deck', BAY_LINE);
+    } else if (e.t === 'bay' && e.id === g.pid && !e.again) say(g, 'Halcyon deck', BAY_LINE);
     else if (e.t === 'arrive') {
       if (m && e.group) m.arrived[e.group] = (m.arrived[e.group] ?? 0) + 1;
       g.score += 500;
@@ -478,6 +494,11 @@ function runMission(g: Game, ev: SimEvent[]): void {
     m.fired[i] = true;
     for (const a of tr.do) {
       if (a.t === 'say') say(g, a.who, a.text, a.delay ?? 0);
+      else if (a.t === 'chat') {
+        let at = Math.max(chatEnd(g), w.t + (a.after ?? 0));
+        for (const l of a.lines) { say(g, l.who, l.text, at - w.t); g.comms[g.comms.length - 1].chat = l.secs; at += l.secs; }
+      }
+      else if (a.t === 'hush') hushChat(g, a.carry);
       else if (a.t === 'spawn') {
         const ref = a.rel ? convoyLead(w, a.rel) ?? w.ships.find((s) => s.name === a.rel && !s.dead) : undefined;
         spawnGroup(w, def.groups[a.group] ?? [], { pilots: pilots(g), ev, frame: ref ? { x: ref.x, y: ref.y, a: ref.a } : undefined });
@@ -507,7 +528,7 @@ function runMission(g: Game, ev: SimEvent[]): void {
         const s = w.ships.find((x) => x.name === a.name);
         if (s) { s.route = a.route.map(([x, y]) => [x, y]); s.wp = 0; if (a.speed !== undefined) s.routeSpeed = a.speed; }
       }
-      else if (a.t === 'stage') { m.flags[a.name] = w.t; m.base = { ...m.count }; m.log.push({ name: a.name, t: w.t }); m.hint = undefined; }
+      else if (a.t === 'stage') { m.flags[a.name] = w.t; m.base = { ...m.count }; m.log.push({ name: a.name, t: w.t }); m.hint = undefined; hushChat(g, a.carry); }
       else if (a.t === 'win' || a.t === 'lose') {
         m.status = a.t === 'win' ? 'won' : 'lost';
         m.endText = a.text;

@@ -20,7 +20,39 @@ export const RADIO = {
   queue: 2,
 };
 
+/** Recordings fetched ahead for this mission, still compressed (~25 KB each; unpacked they'd be ~30 times that). */
+const bytes = new Map<string, Promise<ArrayBuffer | null>>();
+let waiting: string[] = [], fetching = 0;
+/** how many are fetched ahead at once */
+const AHEAD = 4;
+
+function fetchLine(key: string, priority: 'low' | 'high'): Promise<ArrayBuffer | null> {
+  const inline = window.__DRIFTLINE_VOICE?.[key];
+  if (inline) return Promise.resolve(Uint8Array.from(atob(inline), (c) => c.charCodeAt(0)).buffer);
+  return fetch(`./voice/${key}.m4a`, { priority } as RequestInit).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+}
+
+/** Fetch these recordings in the background, in this order, and let go of any others. A line not here is fetched when it's said. */
+export function keepVoices(keys: string[]): void {
+  if (window.__DRIFTLINE_VOICE) return; // the single-file build has them all
+  const keep = new Set(keys);
+  for (const k of bytes.keys()) if (!keep.has(k)) bytes.delete(k);
+  waiting = [...keep].filter((k) => !bytes.has(k));
+  pump();
+}
+function pump(): void {
+  while (fetching < AHEAD && waiting.length) {
+    const key = waiting.shift()!, p = fetchLine(key, 'low');
+    bytes.set(key, p);
+    fetching++;
+    void p.then((b) => { if (!b && bytes.get(key) === p) bytes.delete(key); fetching--; pump(); });
+  }
+}
+/** How many recordings are held (`?perf`). */
+export const voiceStats = (): string => `${bytes.size}`;
+
 export class Radio {
+  /** unpacked lines: only those waiting to be said */
   private cache = new Map<string, Promise<AudioBuffer | null>>();
   private queue: string[] = [];
   private busy = false;
@@ -32,11 +64,8 @@ export class Radio {
   private load(key: string): Promise<AudioBuffer | null> {
     let p = this.cache.get(key);
     if (!p) {
-      const inline = window.__DRIFTLINE_VOICE?.[key];
-      const bytes = inline
-        ? Promise.resolve(Uint8Array.from(atob(inline), (c) => c.charCodeAt(0)).buffer)
-        : fetch(`./voice/${key}.m4a`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))));
-      p = bytes.then((b) => this.ac.decodeAudioData(b)).catch(() => null);
+      // (a copy: decoding uses the bytes up)
+      p = (bytes.get(key) ?? fetchLine(key, 'high')).then((b) => (b ? this.ac.decodeAudioData(b.slice(0)) : null)).catch(() => null);
       this.cache.set(key, p);
     }
     return p;
@@ -47,7 +76,7 @@ export class Radio {
     const key = voiceKey(who, text);
     void this.load(key); // start fetching/decoding now
     this.queue.push((VOICES[who]?.plain ? '!' : '') + key);
-    while (this.queue.length > RADIO.queue) this.queue.shift();
+    while (this.queue.length > RADIO.queue) this.cache.delete(this.queue.shift()!.replace('!', ''));
     if (!this.busy) void this.next();
   }
 
@@ -67,6 +96,7 @@ export class Radio {
   /** Cut everything (pause, menu, mute). */
   stop(): void {
     this.queue = [];
+    this.cache.clear();
     this.live?.stop();
     this.live = null;
     this.busy = false;
@@ -78,6 +108,7 @@ export class Radio {
     this.busy = true;
     const plain = item.startsWith('!'), key = plain ? item.slice(1) : item;
     const buf = await this.load(key);
+    this.cache.delete(key);
     if (!this.busy) return; // stopped while loading
     if (!buf) { void this.next(); return; }
     const end = plain ? this.playPlain(buf) : this.play(buf);

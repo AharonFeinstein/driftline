@@ -16,12 +16,13 @@ export function formUp(s: Ship, leader: Ship): Command {
   const ox = -FORM.back * Math.max(1, Math.abs(s.slot)), oy = FORM.side * (s.slot || 1);
   const tx = leader.x + fx * ox - fy * oy, ty = leader.y + fy * ox + fx * oy;
   const ex = tx - s.x, ey = ty - s.y, e = Math.hypot(ex, ey);
-  const cruise = SHIPS[s.kind].cruise;
+  // a faster leader (yours is, flat out or boosting) isn't left to run off: match the speed, and some more to catch up
+  const cruise = SHIPS[s.kind].cruise, lv = Math.hypot(leader.vx, leader.vy), top = Math.max(cruise, lv > cruise * 0.8 ? lv + FORM.catchUp : 0);
   let vx = leader.vx + ex * FORM.gain, vy = leader.vy + ey * FORM.gain;
   const v = Math.hypot(vx, vy);
-  if (v > cruise) { vx *= cruise / v; vy *= cruise / v; }
-  const face = e > 250 ? Math.atan2(vy, vx) : leader.a;
-  return { turn: turnToward(s, face), ...commandForVelocity(s, vx, vy), ab: e > 700 };
+  if (v > top) { vx *= top / v; vy *= top / v; }
+  const face = e > 250 ? Math.atan2(vy, vx) : leader.a, pace = top / cruise;
+  return { turn: turnToward(s, face), ...commandForVelocity(s, vx, vy, pace), ab: e > 700 || (!!leader.abOn && pace > FLIGHT.afterburner.speed), ...(pace > 1 ? { pace } : {}) };
 }
 
 /**
@@ -227,10 +228,11 @@ function clearPilots(w: World, s: Ship, c: Command): Command {
     px += (mx / m) * k; py += (my / m) * k;
   }
   if (!px && !py) return c;
-  const cr = SHIPS[s.kind].cruise, fx = Math.cos(s.a), fy = Math.sin(s.a), f = (c.thrust ?? 0) * cr, l = (c.strafe ?? 0) * cr * FLIGHT.assistStrafe;
+  const cr = SHIPS[s.kind].cruise, top = cr * (c.pace ?? 1), fx = Math.cos(s.a), fy = Math.sin(s.a);
+  const f = (c.thrust ?? 0) * top, l = (c.strafe ?? 0) * top * FLIGHT.assistStrafe;
   const p = CLEAR.push * cr * 2; // half way in already gets the full push
   const n = Math.hypot(px, py), g = Math.min(p * n, CLEAR.push * cr) / n;
-  return { ...c, ...commandForVelocity(s, fx * f - fy * l + px * g, fy * f + fx * l + py * g) };
+  return { ...c, ...commandForVelocity(s, fx * f - fy * l + px * g, fy * f + fx * l + py * g, c.pace) };
 }
 
 /** If the ship is about to fly into a capital hull, steer the velocity out and away from it. */

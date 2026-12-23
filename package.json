@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "verify": "tsc --noEmit && vitest run",
-    "build": "tsc --noEmit && vite build && node scripts/inline.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/files.mjs && node scripts/inline.mjs",
     "preview": "vite preview",
     "shot": "node scripts/shot.mjs",
     "balance": "vitest run --config vitest.balance.config.ts --silent=false",

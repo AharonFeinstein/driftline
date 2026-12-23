@@ -17,7 +17,7 @@ export const ORE_LANE: MissionDef = {
   menu: { group: 'Missions', blurb: 'Escort a convoy past an enemy destroyer' },
   briefing: [
     'Three ore haulers are running the lane from the Thessaly mines to the jump gate. An Ashen Reach destroyer, the Cinderfall, has parked across their path.',
-    'Your wing flies escort. The carrier Halcyon follows the convoy but keeps out of the destroyer\'s reach: come in over her stern onto the runway and slow down on the deck to repair and rearm.',
+    'Your wing flies escort. The carrier Halcyon follows the convoy but keeps out of the destroyer\'s reach: come to a stop on her runway to repair and rearm.',
     "Cinderfall's beam cannon can cut a hauler in half. When you see its red warning line, the beam fires a few seconds later. Knock the cannon out, or keep the haulers moving through.",
   ],
   objectives: [

@@ -583,7 +583,7 @@ export function drawBays(v: View, w: World, pid: number): void {
     // label beside the threshold, upright whatever the carrier's heading
     const c = Math.cos(s.a), sn = Math.sin(s.a), lx = -A - 260, ly = hw + 45;
     const tx = x + (lx * c - ly * sn) * z, ty = y + (lx * sn + ly * c) * z;
-    const label = landed ? 'LANDED · REPAIRING' : onDeck ? 'ON DECK · slow down to land' : 'RUNWAY · fly in from the stern';
+    const label = landed ? 'LANDED · REPAIRING' : onDeck ? 'ON DECK · slow down to land' : 'RUNWAY · stop on the deck to repair';
     txt(ctx, label, tx, ty, C.fr, 12, 'center');
   }
 }

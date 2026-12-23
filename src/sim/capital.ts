@@ -310,9 +310,11 @@ export function runBay(w: World, c: Ship, dt: number, ev: SimEvent[]): void {
     if (s.dead || s.team !== c.team || isCapital(s)) continue;
     const lx = s.deck === c.id ? local(c, s.x, s.y)[0] : NaN;
     const inside = lx >= BAY.land[0] * A && lx <= BAY.land[1] * A && Math.hypot(s.vx - c.vx, s.vy - c.vy) < BAY.maxRelSpeed;
-    if (inside && !s.inBay) ev.push({ t: 'bay', id: s.id });
+    // drifting off the stretch and back on is the same landing: `again` keeps the deck crew from repeating themselves
+    if (inside && !s.inBay) ev.push({ t: 'bay', id: s.id, ...(w.t - (s.bayT ?? -Infinity) < BAY.quiet ? { again: true } : {}) });
     s.inBay = inside;
     if (!inside) continue;
+    s.bayT = w.t;
     const k = SHIPS[s.kind];
     s.hull = Math.min(k.hull, s.hull + BAY.hull * dt);
     s.shield = Math.min(k.shield, s.shield + BAY.shield * dt);

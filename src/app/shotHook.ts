@@ -10,6 +10,7 @@ import { makeAce, spawnShip } from '../sim/world';
 import type { Fx } from '../render/fx';
 import type { View } from '../render/view';
 import { ageScars } from '../render/scene';
+import { allArt, loadArt } from '../render/art';
 import type { Sound } from '../audio/sound';
 import { MISSIONS } from '../game/missions';
 import { spawnGroup } from '../game/mission';
@@ -39,7 +40,8 @@ export function installShotHook(h: ShotHost): void {
   /** co-op shots: draw as this pilot (players index) */
   let coopView = 0;
   const w = window as unknown as Record<string, unknown>;
-  w.GP = { state: true }; // what the WebKit helper waits for
+  // what the WebKit helper waits for: every picture loaded, so a shot never catches one missing
+  void loadArt(allArt()).ready.then(() => { w.GP = { state: true }; });
   const fxStep = (ev: SimEvent[]) => { const g = h.game(); h.fx.fromEvents(ev, g.pid, h.view, g.world); };
   w.__driftline = {
     game: () => h.game(),

@@ -42,6 +42,7 @@ const HINTS: Record<string, { keys: string; pad: string; touch: string; what: st
   boost: { keys: 'Shift', pad: 'L2', touch: 'Boost', what: 'Boost' },
   dodge: { keys: 'Q', pad: 'Circle', touch: 'Dodge', what: 'Dodge' },
   fire: { keys: 'Left click', pad: 'R2', touch: 'Guns', what: 'Fire' },
+  skip: { keys: 'Left click', pad: 'R2', touch: 'Guns', what: 'Continue' },
   missile: { keys: 'Hold right click', pad: 'Hold R1', touch: 'Missile', what: 'Missile' },
   strafe: { keys: 'A / D', pad: 'Left stick', touch: 'Dodge', what: 'Sidestep' },
   flare: { keys: 'X', pad: 'Square', touch: 'Flare', what: 'Flares' },

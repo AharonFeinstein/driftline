@@ -2,7 +2,8 @@
 // `stage`, so the debrief can show how long each took: that's what we tune the controls against.
 // Control names in braces ({dodge}, {fire}...) are filled in for the player's device (src/ui/prompts.ts).
 import { BAY as BAY_SPEC, SHIPS } from '../../sim/tuning';
-import type { MissionDef, SpawnSpec } from '../mission';
+import { CONTROL } from '../chatter';
+import type { ChatLine, MissionDef, SpawnSpec } from '../mission';
 
 const COACH = 'Instructor Venn';
 /** shot down in training: the coach calls it, then the debrief offers another go */
@@ -11,6 +12,8 @@ const DOWN = { who: COACH, text: "Kestrel, you're down. That one would have kill
 const TOUGH = 25;
 
 const kestrel = (x: number, y: number, a: number): SpawnSpec => ({ kind: 'fighter', team: 0, name: 'Kestrel', x, y, a, player: true });
+/** a line of radio talk (Action `chat`): `secs` is its recording plus 0.8 s for the radio's squelch and beep and a breath (tests/voice.test.ts checks it) */
+const line = (who: string, secs: number, text: string): ChatLine => ({ who, text, secs });
 const wing = (x: number, y: number, a: number): SpawnSpec[] => [
   { kind: 'wing', team: 0, name: 'Lark', x: x - 80, y: y - 80, a, slot: -1, minHull: TOUGH },
   { kind: 'wing', team: 0, name: 'Vane', x: x - 80, y: y + 80, a, slot: 1, minHull: TOUGH },
@@ -27,6 +30,28 @@ const A: [number, number] = [650, 2600];
 const B: [number, number] = [-3700, 200];
 const C: [number, number] = [3100, -1700];
 const D: [number, number] = [-3600, -900];
+
+const total = (ls: ChatLine[]): number => ls.reduce((t, l) => t + l.secs, 0);
+const LAUNCH = [
+  line(COACH, 4.8, 'Good morning, Kestrel. I hear you asked for a battle carrier.'),
+  line('Kestrel', 3.3, 'I asked for the Resolute. Three times.'),
+  line('Lark', 5.5, "Everybody asks for the Resolute! I'm Lark, on your left. That's Vane, on your right."),
+  line('Vane', 4.3, "And you got the Halcyon. She's older than all of us put together."),
+];
+const PAINT = [line('Vane', 3.4, "Roll toward me again and I'm sending you the bill for the paint.")];
+const ORE_LANE = [
+  line('Lark', 4.9, "Nice stop! That's the ore lane out there. Quietest run in the Republic!"),
+  line('Kestrel', 4.5, 'My family flies those haulers. I joined up to see anywhere else.'),
+  line('Vane', 3.6, "I've seen anywhere else. You'll miss the quiet."),
+  line(COACH, 4.3, "Quiet never lasts, Kestrel. That's why you're here."),
+];
+const ALARM = [
+  line('Vane', 2.7, 'Not bad at all, for a hauler kid.'),
+  line(CONTROL, 7.3, 'All pilots, the Reach destroyer Cinderfall has crossed the border. She is heading for the ore lane.'),
+  line('Lark', 3.7, 'So much for the quietest run in the Republic!'),
+  line('Kestrel', 3.8, 'My family is out on that lane. How soon can I fly?'),
+  line(COACH, 3.9, 'As soon as you can shoot. Live fire is next.'),
+];
 
 export const FLIGHT_SCHOOL: MissionDef = {
   id: 'tut-flight',
@@ -46,30 +71,45 @@ export const FLIGHT_SCHOOL: MissionDef = {
   groups: {
     start: [
       { kind: 'carrier', team: 0, name: 'Halcyon', x: CARRIER[0], y: CARRIER[1], a: 0 },
-      kestrel(-3350, 2600, 0),
+      kestrel(-3350, 2600, 0), ...wing(-3350, 2600, 0).map((x) => ({ ...x, mode: 'form' as const })),
     ],
   },
+  // the coach teaches; Lark, Vane and Kestrel talk in between (docs/STORY-PLAN.md), never over an instruction
   triggers: [
     { when: { t: 'time', at: 0 }, do: [{ t: 'stage', name: 'Move' }, { t: 'nav', x: A[0], y: A[1], r: 130, label: 'Marker 1' },
-      { t: 'hint', ctl: 'move' }, { t: 'say', who: COACH, text: 'Welcome to flight school, Kestrel. {move} to fly. Head for the blue marker.' }] },
+      { t: 'hint', ctl: 'move' }, { t: 'chat', lines: LAUNCH }] },
+    // (already at the marker by then: no need to say it)
+    { when: { t: 'all', of: [{ t: 'flag', name: 'Move', secs: total(LAUNCH) }, { t: 'not', of: { t: 'flag', name: 'Turn' } }] }, do: [
+      { t: 'say', who: COACH, text: 'Welcome to flight school, Kestrel. {move} to fly. Head for the blue marker.' }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Move' }, { t: 'near', x: A[0], y: A[1], r: 130 }] }, do: [
-      { t: 'stage', name: 'Turn' }, { t: 'nav', x: B[0], y: B[1], r: 130, label: 'Marker 2' },
-      { t: 'hint', ctl: 'aim' }, { t: 'say', who: COACH, text: 'Good. The next marker is behind you. {aim} to bring the nose round.' }] },
+      { t: 'stage', name: 'Turn', carry: 5.8 }, { t: 'nav', x: B[0], y: B[1], r: 130, label: 'Marker 2' },
+      { t: 'hint', ctl: 'aim' }, { t: 'say', who: COACH, text: 'Good. The next marker is behind you. {aim} to bring the nose round.' },
+      { t: 'chat', after: 5.8, lines: [line('Lark', 6, "The Halcyon's not so bad! The coffee is terrible, but the gravity works. Mostly!")] }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Turn' }, { t: 'near', x: B[0], y: B[1], r: 130 }] }, do: [
       { t: 'stage', name: 'Boost' }, { t: 'nav', x: C[0], y: C[1], r: 160, label: 'Marker 3' },
-      { t: 'hint', ctl: 'boost' }, { t: 'say', who: COACH, text: 'A long leg now. Hold {boost} to burn most of the way.' }] },
+      { t: 'hint', ctl: 'boost' }, { t: 'say', who: COACH, text: 'A long leg now. Hold {boost} to burn most of the way.' },
+      { t: 'chat', after: 4.7, lines: [line('Lark', 4.1, 'Race you there, Kestrel! Loser cleans the launch deck!'), line('Vane', 3.3, 'Nobody has ever cleaned that launch deck.')] }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Boost' }, { t: 'near', x: C[0], y: C[1], r: 160 }] }, do: [
       { t: 'stage', name: 'Dodge' }, { t: 'nav' }, { t: 'objective', id: 'course', state: 'done' },
       { t: 'hint', ctl: 'dodge', n: 2, act: 'dodge' }, { t: 'say', who: COACH, text: '{dodge} throws you sideways out of trouble. It costs a little boost fuel. Dodge twice.' }] },
+    // Vane's answer comes at once if the coach has finished, else after the next instruction
+    { when: { t: 'all', of: [{ t: 'flag', name: 'Dodge', secs: 6.5 }, { t: 'did', what: 'dodge', n: 2 }, { t: 'not', of: { t: 'flag', name: 'Brake' } }] }, do: [
+      { t: 'flag', name: 'paint' }, { t: 'chat', lines: PAINT }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Dodge' }, { t: 'did', what: 'dodge', n: 2 }] }, do: [
       { t: 'stage', name: 'Brake' }, { t: 'nav', x: D[0], y: D[1], r: 170, label: 'Marker 4' }, { t: 'objective', id: 'dodge', state: 'done' },
       { t: 'hint', ctl: 'brake' }, { t: 'say', who: COACH, text: 'Your ship keeps its momentum. {brake} and the retro thrusters brake you. Fly to the marker and come to a stop inside it.' }] },
+    { when: { t: 'all', of: [{ t: 'flag', name: 'Brake' }, { t: 'not', of: { t: 'flag', name: 'paint' } }] }, do: [{ t: 'chat', after: 12.6, lines: PAINT }] },
     { when: { t: 'all', of: [{ t: 'flag', name: 'Brake' }, { t: 'near', x: D[0], y: D[1], r: 170 }, { t: 'slow', below: 40 }] }, do: [
       { t: 'stage', name: 'Land' }, { t: 'objective', id: 'newton', state: 'done' }, { t: 'nav', x: BAY_AT[0], y: BAY_AT[1], r: 120, label: 'Halcyon runway' },
-      { t: 'say', who: COACH, text: 'Last one: land on the Halcyon. Line up behind her stern, follow the lights onto the runway and slow right down on the deck. That is where you repair and rearm in a fight.' }] },
+      { t: 'chat', lines: ORE_LANE }] },
+    // the landing instruction: when they've finished talking, or when the pilot is well on the way
+    { when: { t: 'all', of: [{ t: 'flag', name: 'Land' }, { t: 'any', of: [{ t: 'flag', name: 'Land', secs: total(ORE_LANE) }, { t: 'near', x: BAY_AT[0], y: BAY_AT[1], r: 1700 }] }] }, do: [
+      { t: 'hush', carry: 8.5 }, { t: 'say', who: COACH, text: 'Last one: land on the Halcyon. Fly over her runway and come to a stop on it. That is where you repair and rearm in a fight.' }] },
+    // won at once; the end card waits for the talk (main.ts), and the fire button skips it
     { when: { t: 'all', of: [{ t: 'flag', name: 'Land' }, { t: 'did', what: 'bay' }] }, do: [
-      { t: 'objective', id: 'dock', state: 'done' }, { t: 'nav' },
+      { t: 'hush' }, { t: 'objective', id: 'dock', state: 'done' }, { t: 'nav' },
       { t: 'say', who: COACH, text: 'Clean landing. That is flight school done, Kestrel.' },
+      { t: 'chat', after: 9, lines: ALARM },
       { t: 'win', text: 'Flight school complete. Next: live fire.' }] },
   ],
   losePlayerText: 'Training aborted: you were shot down.',

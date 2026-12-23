@@ -130,6 +130,21 @@ describe('capital ships', () => {
     expect(f.mis).toBeGreaterThanOrEqual(2);
   });
 
+  it('landing again within 10 s of the last repair is flagged, so the deck crew does not repeat itself', () => {
+    const w = arena();
+    const c = spawnShip(w, 'carrier', 0, 0, 0, 0, 'Halcyon');
+    const f = spawnShip(w, 'fighter', 0, 0, 0, 0, 'p');
+    const go = (x: number, secs: number) => {
+      f.x = x; f.y = 0; f.vx = f.vy = 0;
+      return run(w, secs, () => ({ [f.id]: {}, [c.id]: {} })).filter((e) => e.t === 'bay');
+    };
+    expect(go(0, 12)).toEqual([{ t: 'bay', id: f.id }]);
+    expect(go(-3000, 5)).toEqual([]);
+    expect(go(0, 1)).toEqual([{ t: 'bay', id: f.id, again: true }]);
+    expect(go(-3000, 10.5)).toEqual([]);
+    expect(go(0, 1)).toEqual([{ t: 'bay', id: f.id }]);
+  });
+
   it('a fighter crossing the carrier from the side passes over it, on the deck only over the runway', () => {
     const w = arena();
     const c = spawnShip(w, 'carrier', 0, 0, 0, 0, 'Halcyon');

@@ -5,15 +5,15 @@
 // Cosmetic only (randomness here is Math.random / seeded by part id, never the sim's).
 import { TAU } from '../sim/math';
 import { BEAM } from '../sim/tuning';
-import type { Ship, SimEvent, Subsystem, World } from '../sim/types';
-import { partArt } from './shipArt';
+import type { Ship, SimEvent, SubKind, Subsystem, World } from '../sim/types';
+import { artOf, watchArt } from './art';
 
 /**
  * Draw a generated part sprite centred on the part, `h` tall (world units; its round base is the full
  * height, so h = base diameter). False if the sprite isn't loaded: draw the procedural part instead.
  */
 function sprite(ctx: CanvasRenderingContext2D, name: string, h: number): number | false {
-  const im = partArt(name);
+  const im = artOf(name);
   if (!im) return false;
   const w = (h * im.width) / im.height;
   ctx.drawImage(im, -w / 2, -h / 2, w, h);
@@ -70,7 +70,7 @@ function turret(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, P: Pal,
   const r = p.r;
   // generated sprite: the whole turret turns; the beam's lens still glows at the barrel tip as it charges
   ctx.save(); ctx.rotate(la);
-  const tip = sprite(ctx, partSpriteName(p, enemy)!, r * 1.9);
+  const tip = sprite(ctx, partSpriteName(p.kind, enemy)!, r * 1.9);
   if (tip !== false) {
     if (beam && heat > 0) {
       ctx.globalCompositeOperation = 'lighter';
@@ -224,17 +224,18 @@ function mast(ctx: CanvasRenderingContext2D, p: Subsystem, P: Pal, lw: number, n
 }
 
 /** The sprite a part is drawn with (turret/beam/shield gen/engines/mast), or undefined when it has none. */
-function partSpriteName(p: Subsystem, enemy: boolean): string | undefined {
-  return p.kind === 'turret' ? (enemy ? 'part-turret-enemy' : 'part-turret-friend') : p.kind === 'beam' ? (enemy ? 'part-beam' : 'part-beam-friend')
-    : p.kind === 'flak' ? 'part-flak'
-    : p.kind === 'shieldgen' ? 'part-shieldgen' : p.kind === 'engine' ? 'part-engines' : p.kind === 'mast' ? 'part-mast' : undefined;
+export function partSpriteName(kind: SubKind, enemy: boolean): string | undefined {
+  return kind === 'turret' ? (enemy ? 'part-turret-enemy' : 'part-turret-friend') : kind === 'beam' ? (enemy ? 'part-beam' : 'part-beam-friend')
+    : kind === 'flak' ? 'part-flak'
+    : kind === 'shieldgen' ? 'part-shieldgen' : kind === 'engine' ? 'part-engines' : kind === 'mast' ? 'part-mast' : undefined;
 }
 /** Charred copies of the part sprites (dark, sooty, a little red heat left), made once each. */
 const charred = new Map<string, HTMLCanvasElement>();
+watchArt((name, freed) => { if (freed) charred.delete(name); });
 function charredArt(name: string): HTMLCanvasElement | undefined {
   const hit = charred.get(name);
   if (hit) return hit;
-  const im = partArt(name);
+  const im = artOf(name);
   if (!im) return undefined;
   const c = document.createElement('canvas');
   c.width = im.width; c.height = im.height;
@@ -253,7 +254,7 @@ function charredArt(name: string): HTMLCanvasElement | undefined {
  * (owner: the flat dark hexagons "don't look good").
  */
 function wreck(ctx: CanvasRenderingContext2D, p: Subsystem, la: number, lw: number, now: number, enemy: boolean, skipSprite: boolean): void {
-  const r = p.r, name = skipSprite ? undefined : partSpriteName(p, enemy), im = name ? charredArt(name) : undefined;
+  const r = p.r, name = skipSprite ? undefined : partSpriteName(p.kind, enemy), im = name ? charredArt(name) : undefined;
   if (im || skipSprite) {
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 1.5);
     g.addColorStop(0, 'rgba(8,5,4,.75)'); g.addColorStop(0.6, 'rgba(14,9,6,.4)'); g.addColorStop(1, 'rgba(0,0,0,0)');

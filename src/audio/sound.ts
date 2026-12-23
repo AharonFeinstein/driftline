@@ -570,7 +570,7 @@ export class Sound {
           break;
         }
         case 'bay':
-          if (e.id === pid) { this.tone(660, 660, 0.1, 0.04); setTimeout(() => this.tone(990, 990, 0.14, 0.04), 120); }
+          if (e.id === pid && !e.again) { this.tone(660, 660, 0.1, 0.04); setTimeout(() => this.tone(990, 990, 0.14, 0.04), 120); }
           break;
         case 'shd': {
           if (e.dmg >= 40) break;

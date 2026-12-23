@@ -1,5 +1,6 @@
 // Offline support for the installed app. The page itself is network-first (so a new build shows up as
-// soon as you're online); hashed assets, icons and fonts are cache-first.
+// soon as you're online); hashed assets, icons and fonts are cache-first. The page clears out older builds' files
+// (src/app/offline.ts).
 const CACHE = 'driftline-v1';
 const CORE = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
@@ -12,7 +13,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
-  if (new URL(req.url).pathname.endsWith('/version.json')) return; // always the network: it says if a new build is out
+  if (new URL(req.url).searchParams.has('t')) return; // asked for fresh (version.json, files.json): always the network
   const put = (res) => { if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; };
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(put).catch(() => caches.match(req).then((r) => r || caches.match('./'))));

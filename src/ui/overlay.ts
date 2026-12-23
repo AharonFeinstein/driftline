@@ -253,6 +253,14 @@ ${status ? `<p class="coop-status">${esc(status)}</p>` : ''}
     return this.body.querySelector<HTMLVideoElement>('video')!;
   }
 
+  /** The next flight's pictures are still arriving (slow connection): a bar, moved by the function returned. */
+  loading(title: string, onBack: () => void): (share: number) => void {
+    this.render(`<h1>${esc(title)}</h1><p>Getting your ships ready…</p><div class="bar" role="progressbar" aria-label="Loading"><i></i></div>
+<div class="row"><button class="alt" id="alt">Back</button></div>`, { alt: onBack });
+    const bar = this.body.querySelector<HTMLElement>('.bar i')!;
+    return (share) => { bar.style.width = `${Math.round(share * 100)}%`; };
+  }
+
   /** A plain message with one button (co-op: the host left, waiting for a relaunch). */
   message(title: string, text: string, button: string, onGo: () => void): void {
     this.render(`<h1>${esc(title)}</h1><p>${esc(text)}</p><div class="row"><button class="go" id="go">${esc(button)}</button></div>`, { go: onGo });

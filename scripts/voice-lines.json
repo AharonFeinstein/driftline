@@ -1,5 +1,36 @@
 [
  {
+  "key": "ba36a07c",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
+  "text": "Good morning, Kestrel. I hear you asked for a battle carrier."
+ },
+ {
+  "key": "383060b6",
+  "who": "Kestrel",
+  "voice": "am_fenrir",
+  "speed": 1.05,
+  "feel": 0.6,
+  "text": "I asked for the Resolute. Three times."
+ },
+ {
+  "key": "b00b1c14",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "feel": 0.75,
+  "text": "Everybody asks for the Resolute! I'm Lark, on your left. That's Vane, on your right."
+ },
+ {
+  "key": "ca9cecdd",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "feel": 0.65,
+  "text": "And you got the Halcyon. She's older than all of us put together."
+ },
+ {
   "key": "01e475df",
   "who": "Instructor Venn",
   "voice": "af_heart",
@@ -42,6 +73,14 @@
   "text": "Good. The next marker is behind you. Use the right stick to bring the nose round."
  },
  {
+  "key": "e4f6c4a1",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "feel": 0.75,
+  "text": "The Halcyon's not so bad! The coffee is terrible, but the gravity works. Mostly!"
+ },
+ {
   "key": "0e93e899",
   "who": "Instructor Venn",
   "voice": "af_heart",
@@ -61,6 +100,22 @@
   "voice": "af_heart",
   "speed": 1.05,
   "text": "A long leg now. Hold L2 to burn most of the way."
+ },
+ {
+  "key": "7fab683e",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "feel": 0.75,
+  "text": "Race you there, Kestrel! Loser cleans the launch deck!"
+ },
+ {
+  "key": "4c6ddca0",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "feel": 0.65,
+  "text": "Nobody has ever cleaned that launch deck."
  },
  {
   "key": "2dc92099",
@@ -84,6 +139,14 @@
   "text": "Circle throws you sideways out of trouble. It costs a little boost fuel. Dodge twice."
  },
  {
+  "key": "1c6fc07f",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "feel": 0.65,
+  "text": "Roll toward me again and I'm sending you the bill for the paint."
+ },
+ {
   "key": "f13989b4",
   "who": "Instructor Venn",
   "voice": "af_heart",
@@ -105,11 +168,42 @@
   "text": "Your ship keeps its momentum. Let go of the left stick and the retro thrusters brake you. Fly to the marker and come to a stop inside it."
  },
  {
-  "key": "9559efbf",
+  "key": "a017eff4",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "feel": 0.75,
+  "text": "Nice stop! That's the ore lane out there. Quietest run in the Republic!"
+ },
+ {
+  "key": "1bc4adff",
+  "who": "Kestrel",
+  "voice": "am_fenrir",
+  "speed": 1.05,
+  "feel": 0.6,
+  "text": "My family flies those haulers. I joined up to see anywhere else."
+ },
+ {
+  "key": "f6ddb0af",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "feel": 0.65,
+  "text": "I've seen anywhere else. You'll miss the quiet."
+ },
+ {
+  "key": "a8bb30ec",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
-  "text": "Last one: land on the Halcyon. Line up behind her stern, follow the lights onto the runway and slow right down on the deck. That is where you repair and rearm in a fight."
+  "text": "Quiet never lasts, Kestrel. That's why you're here."
+ },
+ {
+  "key": "d510cd6b",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
+  "text": "Last one: land on the Halcyon. Fly over her runway and come to a stop on it. That is where you repair and rearm in a fight."
  },
  {
   "key": "41b6bb2a",
@@ -117,6 +211,51 @@
   "voice": "af_heart",
   "speed": 1.05,
   "text": "Clean landing. That is flight school done, Kestrel."
+ },
+ {
+  "key": "1ac93e4d",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "feel": 0.65,
+  "text": "Not bad at all, for a hauler kid."
+ },
+ {
+  "key": "af89a0c5",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "All pilots, the Reach destroyer Cinderfall has crossed the border. She is heading for the ore lane."
+ },
+ {
+  "key": "bcc9356b",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "feel": 0.75,
+  "text": "So much for the quietest run in the Republic!"
+ },
+ {
+  "key": "7b11b8e0",
+  "who": "Kestrel",
+  "voice": "am_fenrir",
+  "speed": 1.05,
+  "feel": 0.6,
+  "text": "My family is out on that lane. How soon can I fly?"
+ },
+ {
+  "key": "fcf269f1",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
+  "text": "As soon as you can shoot. Live fire is next."
+ },
+ {
+  "key": "c0aad42f",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
+  "text": "Kestrel, you're down. That one would have killed you out there. Shake it off and fly it again."
  },
  {
   "key": "cd578e46",
@@ -721,13 +860,6 @@
   "text": "One transport left. Everything on that ship."
  },
  {
-  "key": "c0aad42f",
-  "who": "Instructor Venn",
-  "voice": "af_heart",
-  "speed": 1.05,
-  "text": "Kestrel, you're down. That one would have killed you out there. Shake it off and fly it again."
- },
- {
   "key": "e28826cf",
   "who": "Halcyon Control",
   "voice": "bm_george",
@@ -1295,48 +1427,6 @@
   "text": "Hull breach! We are breaking up!"
  },
  {
-  "key": "1fabd3da",
-  "who": "Narrator",
-  "voice": "bf_emma",
-  "speed": 0.95,
-  "text": "Between the stars run the driftlines: currents that carry a ship from one system to the next. We built the jump gates to open the way in."
- },
- {
-  "key": "977e91c6",
-  "who": "Narrator",
-  "voice": "bf_emma",
-  "speed": 0.95,
-  "text": "Every gate burns driftstone. Your nation, the Caldan Republic, mines enough of it to light gates across two hundred star systems."
- },
- {
-  "key": "89552f57",
-  "who": "Narrator",
-  "voice": "bf_emma",
-  "speed": 0.95,
-  "text": "Across the border lies a rival nation, the Ashen Reach. Three years ago, after a border war, the Republic stopped selling it driftstone, and one by one its gates went dark. Now its fleet is spending its last fuel on raids, and the whole border is burning."
- },
- {
-  "key": "8c2dafba",
-  "who": "Narrator",
-  "voice": "bf_emma",
-  "speed": 0.95,
-  "text": "The Republic's newest battle carriers hold the front line. Every new pilot hopes to be sent to one, and so did you. Instead, you got the Halcyon: an old carrier, guarding ore haulers in the asteroid belt around Thessaly. It is the quietest posting in the Republic."
- },
- {
-  "key": "f4a05ad3",
-  "who": "Narrator",
-  "voice": "bf_emma",
-  "speed": 0.95,
-  "text": "You are Kestrel, the newest fighter pilot aboard the Halcyon. Your wingmen, Lark and Vane, will fly beside you and follow your lead. Instructor Venn will finish your training. Out here, there should be plenty of time."
- },
- {
-  "key": "d99a8cd5",
-  "who": "Narrator",
-  "voice": "bf_emma",
-  "speed": 0.95,
-  "text": "But deep in Thessaly's rings, a giant driftstone crystal has begun to pulse. It seems to be sending a signal. But to where, or to whom, nobody knows."
- },
- {
   "key": "826db1fd",
   "who": "Halcyon Control",
   "voice": "bm_george",
@@ -1426,5 +1516,47 @@
   "voice": "bm_lewis",
   "speed": 1.05,
   "text": "You are down on the deck. Hold still, patching you up."
+ },
+ {
+  "key": "1fabd3da",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "Between the stars run the driftlines: currents that carry a ship from one system to the next. We built the jump gates to open the way in."
+ },
+ {
+  "key": "977e91c6",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "Every gate burns driftstone. Your nation, the Caldan Republic, mines enough of it to light gates across two hundred star systems."
+ },
+ {
+  "key": "89552f57",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "Across the border lies a rival nation, the Ashen Reach. Three years ago, after a border war, the Republic stopped selling it driftstone, and one by one its gates went dark. Now its fleet is spending its last fuel on raids, and the whole border is burning."
+ },
+ {
+  "key": "8c2dafba",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "The Republic's newest battle carriers hold the front line. Every new pilot hopes to be sent to one, and so did you. Instead, you got the Halcyon: an old carrier, guarding ore haulers in the asteroid belt around Thessaly. It is the quietest posting in the Republic."
+ },
+ {
+  "key": "f4a05ad3",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "You are Kestrel, the newest fighter pilot aboard the Halcyon. Your wingmen, Lark and Vane, will fly beside you and follow your lead. Instructor Venn will finish your training. Out here, there should be plenty of time."
+ },
+ {
+  "key": "d99a8cd5",
+  "who": "Narrator",
+  "voice": "bf_emma",
+  "speed": 0.95,
+  "text": "But deep in Thessaly's rings, a giant driftstone crystal has begun to pulse. It seems to be sending a signal. But to where, or to whom, nobody knows."
  }
 ]

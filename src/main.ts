@@ -1,6 +1,6 @@
 // Boot and the fixed-step loop. Wires devices -> command -> game -> renderer/audio.
 import './style.css';
-import { type Game, type Mode, missionDef, newGame, player, say, tickGame } from './game/campaign';
+import { chatEnd, type Game, type Mode, missionDef, newGame, player, say, tickGame } from './game/campaign';
 import { netDebug } from './app/netDebug';
 import { Perf } from './app/perf';
 import { connect } from './net/client';
@@ -15,7 +15,9 @@ import { attachKeyboard, attachPointer, attachSticks, attachTouch, keys, pad, po
 import { predictPath } from './sim/flight';
 import { STEP } from './sim/step';
 import type { Command, Ship, SimEvent } from './sim/types';
+import { type ArtLoad, artStats, keepArt, loadArt } from './render/art';
 import { Fx } from './render/fx';
+import { gameArt, introArt } from './render/needs';
 import { Smooth } from './render/smooth';
 import { notePartHits } from './render/parts';
 import { drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
@@ -23,8 +25,11 @@ import { clearScars, drawBays, drawTows, drawBeams, drawDust, drawGate, drawPlan
 import { CAPITAL_FRAME, createView, toScreen, updateCamera, zoomBy } from './render/view';
 import { DEFAULT_LOADOUT, SHIPS } from './sim/tuning';
 import { Sound } from './audio/sound';
-import { VOICED } from './audio/voiceKey';
+import { chatterLines, missionLines } from './audio/lines';
+import { keepVoices, voiceStats } from './audio/radio';
+import { VOICED, voiceKey } from './audio/voiceKey';
 import { type Brief, type LoadoutPick, Overlay, type TrainingReport } from './ui/overlay';
+import type { MissionDef } from './game/mission';
 import { MISSION_LIST, MISSIONS } from './game/missions';
 import { INTRO, NARRATOR } from './game/story';
 import { together } from './game/chatter';
@@ -35,6 +40,7 @@ import { drawHint, tutorialHint } from './ui/tutorialHint';
 import { contextButtons, drawSticks } from './ui/touchPad';
 import * as save from './app/save';
 import { installShotHook } from './app/shotHook';
+import { tidyOffline } from './app/offline';
 import { watchForUpdate } from './app/update';
 
 declare global {
@@ -66,11 +72,17 @@ let game: Game = newGame('mission', undefined, missionId);
 let running = false, started = false, overShown = false;
 /** The end card, once the game is over: shown at `at` (ms) or later, once the radio is quiet. */
 let overPending: { at: number; show: () => void } | undefined;
-/** End card timing (ms): at least `delay` after the win/loss, then when the radio is done, but never past `maxWait` more. */
+/**
+ * End card timing (ms): at least `delay` after the win/loss, then when the radio is done, but never past `maxWait` more.
+ * A mission can end on some radio talk (`chat` lines): the card waits for all of it, unless the pilot presses fire (`skipTalk`).
+ */
 const OVER = { delay: 3000, maxWait: 15000 };
 let scheme: Scheme = 'simple';
 const helper = newAssist();
 if (view.touch) document.body.classList.add('touch');
+/** the pilot skipped the talk after the end (a fresh press of fire, not one held since before) */
+let skipTalk = false, fireHeld = true;
+const talkLeft = () => !!overPending && !guestNet && chatEnd(game) > game.world.t;
 let pending: Command = {};
 let dodgeReq = false;
 let lastCmd: Command = {};
@@ -107,13 +119,49 @@ function pause(): void {
   overlay.pause(info(), brief(), resume, menu, musicPick(), aimPick());
 }
 
+// ------------------------------------------------------------------ loading: each mission fetches what it needs
+/** `show`: how long (ms) a wait goes unremarked; `most`: fly anyway after this (late pictures appear as they arrive). */
+const LOADING = { show: 150, most: 20000 };
+/** counts loads and waits, so a newer one (or going back) calls off the one before */
+let loadNo = 0, waitNo = 0;
+
+/** Start fetching what a mission (none: the endless modes) needs: its pictures, then its voice lines. */
+function preload(def: MissionDef | undefined, pilots = ['Kestrel']): ArtLoad {
+  const art = loadArt(gameArt(def)), no = ++loadNo;
+  void art.ready.then(() => {
+    if (no !== loadNo || sound.muted || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    keepVoices([...(def ? missionLines(def) : []), ...chatterLines(pilots)].filter(([who]) => VOICED.has(who)).map(([who, text]) => voiceKey(who, prompt(text, device()))));
+  });
+  return art;
+}
+
+/** Go on once these pictures are here; a wait long enough to notice shows a bar. */
+function whenLoaded(art: ArtLoad, title: string, go: () => void): void {
+  const no = ++waitNo, t0 = performance.now();
+  if (!art.left) { go(); return; }
+  let bar: ((share: number) => void) | undefined;
+  const timer = setInterval(() => {
+    const waited = performance.now() - t0;
+    if (no !== waitNo) { clearInterval(timer); return; }
+    if (!art.left || waited > LOADING.most) { clearInterval(timer); go(); return; }
+    if (waited > LOADING.show) (bar ??= overlay.loading(title, menu))(1 - art.left / art.total);
+  }, 50);
+}
+
 function launch(mode: Mode, id = missionId): void {
+  if (mode === 'coop') { openCoop(); return; }
+  sound.start(); // now, inside the tap: phones don't allow it later
+  const def = mode === 'mission' ? MISSIONS[id] : undefined;
+  whenLoaded(preload(def), def?.title ?? 'Skirmish', () => begin(mode, id));
+}
+
+function begin(mode: Mode, id: string): void {
   missionId = id;
   const train = mode === 'mission' && MISSIONS[id]?.training;
-  if (mode === 'coop') { openCoop(); return; }
   game = newGame(mode, (Date.now() % 2147483646) + 1, id, train ? DEFAULT_LOADOUT : save.loadout(), { choice: choices[id], known: save.storyKnown() });
   fx.reset();
   clearScars();
+  keepArt(gameArt(missionDef(game))); // the last mission's go
   overShown = false;
   overPending = undefined;
   view.cam.init = false;
@@ -123,6 +171,7 @@ function launch(mode: Mode, id = missionId): void {
 }
 
 function menu(): void {
+  waitNo++;
   leaveNet();
   running = false;
   started = false;
@@ -165,6 +214,7 @@ function lost(): void {
 function hostCoop(mission?: string): void {
   sound.start();
   const title = mission ? MISSIONS[mission].title : 'Endless';
+  preload(mission ? MISSIONS[mission] : undefined);
   let code = '';
   const status = (what: string) => overlay.hosting(undefined, undefined, undefined, what, openCoop, title);
   status('Reaching the game server…');
@@ -188,6 +238,7 @@ function showLobby(code: string, names: string[], you: number, mission?: string)
   const net = guestNet;
   if (started || !net) return;
   const title = mission ? MISSIONS[mission]?.title ?? 'Co-op' : 'Endless';
+  preload(mission ? MISSIONS[mission] : undefined, names);
   if (you === 0) { const url = coopUrl(code); overlay.hosting(code, qrSvg(url), url, 'Waiting for wingmates to join…', openCoop, title, names, () => net.launch()); }
   else overlay.waitingRoom(title, names, you, openCoop);
 }
@@ -254,8 +305,10 @@ function guestStart(): void {
   if (!s) return;
   game = s.game;
   missionId = '';
+  preload(missionDef(game), game.players?.map((p) => p.name)); // joined a game already flying: nothing fetched yet
   fx.reset();
   clearScars();
+  keepArt(gameArt(missionDef(game)));
   overShown = false;
   view.cam.init = false;
   smooth.reset();
@@ -268,9 +321,20 @@ function guestStart(): void {
 let introOn = false, cine: Cine | undefined;
 function playIntro(i: number): void {
   sound.start();
+  if (i === 0) whenLoaded(loadArt(introArt(0)), 'Driftline', () => playScene(0));
+  else playScene(i);
+}
+/** Fetch the narration of scene `i` and the one after it. */
+function narrate(i: number): void {
+  loadNo++; // a mission's lines still to be asked for would push these out
+  if (!sound.muted) keepVoices(INTRO.slice(i, i + 2).map((p) => voiceKey(NARRATOR, p.text)));
+}
+function playScene(i: number): void {
   sound.hush();
-  if (i >= INTRO.length) { sound.introMusic(); introOn = false; cine = undefined; document.body.classList.remove('cine'); fx.reset(); clearScars(); view.cam.init = false; save.markIntro(); menu(); return; }
+  if (i >= INTRO.length) { sound.introMusic(); introOn = false; cine = undefined; document.body.classList.remove('cine'); fx.reset(); clearScars(); view.cam.init = false; save.markIntro(); keepArt(gameArt(missionDef(game))); menu(); return; }
   introOn = true;
+  if (i + 1 < INTRO.length) loadArt(introArt(i + 1)); // the next scene's pictures (and words), while this one plays
+  narrate(i);
   cine = makeScene(i);
   document.body.classList.add('cine');
   fx.reset();
@@ -302,6 +366,8 @@ function openBriefing(id: string): void {
   game = newGame('mission', undefined, id, DEFAULT_LOADOUT, { choice: choices[id], known: save.storyKnown() });
   view.cam.init = false;
   const def = MISSIONS[id], ch = def?.choice;
+  preload(def);
+  keepArt(gameArt(def)); // the picture behind the card is this mission's already
   const choice = ch ? { title: ch.title, options: ch.options, current: game.mission?.choice ?? ch.options[0].id, onChange: (c: string) => { choices[id] = c; openBriefing(id); } } : undefined;
   overlay.briefing(brief()!, () => launch('mission', id), menu, def?.training ? undefined : loadoutPick(() => openBriefing(id)), choice);
 }
@@ -402,6 +468,8 @@ function tick(): void {
   pending = {};
   dodgeReq = false;
   lastCmd = { ...cmd, dodge: undefined };
+  if (talkLeft() && cmd.fire && !fireHeld) skipTalk = true;
+  fireHeld = !!cmd.fire;
   let ev: SimEvent[];
   if (guestNet) {
     // co-op: send the command; draw the picture built from the server's snapshots (see net/session.ts)
@@ -426,6 +494,7 @@ function tick(): void {
   }
   if (game.over && !overShown) {
     overShown = true;
+    skipTalk = false;
     best = Math.max(best, game.score);
     save.saveBest(best);
     const m = game.mission, b = brief();
@@ -471,9 +540,10 @@ function frame(now: number): void {
     if (cine.t >= cine.dur) playIntro(cine.scene + 1); // the picture leads: each scene moves on when it's done
   } else smooth.during(game.world, acc, () => render(now, dt));
   perf.draw(performance.now() - t1);
-  if (perf.show) { const a = sound.stats(); perf.paint({ ships: game.world.ships.length, particles: fx.list.length, sounds: `${a.guns}g ${a.fx}fx ${a.engines}e ${a.missiles}m, music ${sound.musicStats()}` }); }
+  if (perf.show) { const a = sound.stats(); perf.paint({ ships: game.world.ships.length, particles: fx.list.length, sounds: `${a.guns}g ${a.fx}fx ${a.engines}e ${a.missiles}m, music ${sound.musicStats()}, voice ${voiceStats()}`, art: artStats() }); }
   if (running) speakComms();
-  if (overPending && running && now >= overPending.at && (!sound.talking() || now > overPending.at + OVER.maxWait)) {
+  if (overPending && running && talkLeft() && !skipTalk) overPending.at = Math.max(overPending.at, now);
+  else if (overPending && running && (skipTalk || (now >= overPending.at && (!sound.talking() || now > overPending.at + OVER.maxWait)))) {
     const show = overPending.show;
     overPending = undefined;
     show();
@@ -536,7 +606,7 @@ function render(now: number, dt: number): void {
   drawBeams(view, w);
   fx.draw(view, running ? dt : 0);
   drawVignette(view);
-  const hint = tutorialHint(game, started);
+  const hint = talkLeft() ? { ctl: 'skip' } : tutorialHint(game, started);
   if (p) { drawMarkers(view, game, p); drawHUD(view, game, p, inputMode(scheme)); drawHint(view, p, hint, device()); }
   if (view.touch) {
     if (started && !game.over) drawSticks(view, hint);
@@ -581,6 +651,7 @@ if (new URLSearchParams(location.search).has('shot')) {
 
 window.claude?.hot?.snapshot?.(() => ({ game, best, build: __BUILD_ID__ }));
 function boot(d: unknown): void {
+  loadArt(gameArt(missionDef(game))); // behind the menu
   // only resume a save from this same build: an older save has older ships and rules baked into it
   const snap = d as { game?: Game; build?: string } | null;
   const saved = snap?.build === __BUILD_ID__ ? snap.game : undefined;
@@ -588,8 +659,8 @@ function boot(d: unknown): void {
   const joinCode = cleanCode(location.search);
   if (joinCode) history.replaceState(null, '', location.pathname);
   if (joinCode && !new URLSearchParams(location.search).has('shot')) { save.markIntro(); openJoin(joinCode); }
-  else if (saved?.world && saved.mode && saved.mode !== 'coop') { game = saved; if (saved.mission) missionId = saved.mission.id; started = true; overlay.pause(info(), brief(), resume, menu, musicPick(), aimPick()); }
-  else if (!save.seenIntro() && !new URLSearchParams(location.search).has('shot')) { if (!sound.muted) prefetchIntro(); overlay.title(() => playIntro(0), () => { save.markIntro(); menu(); }); }
+  else if (saved?.world && saved.mode && saved.mode !== 'coop') { game = saved; preload(missionDef(game)); if (saved.mission) missionId = saved.mission.id; started = true; overlay.pause(info(), brief(), resume, menu, musicPick(), aimPick()); }
+  else if (!save.seenIntro() && !new URLSearchParams(location.search).has('shot')) { if (!sound.muted) prefetchIntro(); loadArt(introArt(0)); narrate(0); overlay.title(() => playIntro(0), () => { save.markIntro(); menu(); }); }
   else menu();
   requestAnimationFrame(frame);
 }
@@ -600,6 +671,7 @@ else boot(window.claude?.hot?.data ?? null);
 // artifact), where there is no manifest or worker file to load.
 if ('serviceWorker' in navigator && window.top === window && location.protocol !== 'file:' && !import.meta.env.DEV) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
+  setTimeout(() => void tidyOffline(), 15000); // when the start-up rush is over
 }
 watchForUpdate();
 // dev server: drop any offline worker and cache an earlier build left on this origin (it serves stale files)

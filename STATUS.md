@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-23 (wingmen keep clear, phone stick is a throttle, closest-first targeting)_
+_Last updated: 2026-12-24 (loading by mission; Flight school story and voices)_
 
 ## Where the game is
 
@@ -41,7 +41,7 @@ narrated intro played as live engine scenes. Published as an installable web app
 - **Wing**: Lark and Vane, Auto by default (`WING_AUTO`); orders attack / form / disable / turrets / auto.
   Single player: shot down, you eject and a wingman brings your pod to Halcyon, twice a game (`RESCUE`; not
   training). Co-op: the AI wing splits evenly between pilots (`wingOf`), each part takes its own pilot's orders.
-- **Capitals**: destroyer, carrier (fly onto its runway to repair: `BAY`), haulers, station; targetable subsystems, beam, turrets,
+- **Capitals**: destroyer, carrier (stop on its runway, from any side, to repair: `BAY`; chime and deck line stay quiet for 10 s after a repair, `BAY.quiet`), haulers, station; targetable subsystems, beam, turrets,
   fighters fly over hulls (no bumps); shield generator feeds a real shield that collapses when it dies (`SHIELDGEN`); shots cross the deck (`HULL_PEN`); breakable-ship visuals; camera pulls back near capitals.
   Subsystem hits also hurt the hull (`SUB_BLEED`). A pilot's bolts fly on to the first live part
   in line and in range (`firstInLine`), else hit the plating where they land (`HULL_PEN`); the damaged art shows through wounds at the real hit spots and plates blow out as
@@ -80,11 +80,16 @@ narrated intro played as live engine scenes. Published as an installable web app
   Names: host Kestrel, then Wren, Merlin, Shrike; a "You are Wren" banner at start and "You're Wren" by the
   ping. Radio lines say `{you}` (chatter.ts `named()`): the pilot who did it, or every pilot for wave calls;
   voiced per callsign.
-- **Audio**: synth sound from SimEvents; recorded voices through a radio chain (195 lines; a short pause before a pilot's name). Kokoro, except Lark and Vane: acted with Chatterbox
+- **Radio talk** (mission action `chat`): timed lines that never start over an instruction; what is left waits behind it or is dropped. The end card waits for
+  talk after a win; fire skips it. Wingmen in formation match a faster leader (`FORM.catchUp`).
+- **Audio**: synth sound from SimEvents; recorded voices through a radio chain (212 lines; a short pause before a pilot's name). Kokoro, except Lark, Vane and Kestrel: acted with Chatterbox
   (`VOICES.feel`, `scripts/voice_acted.py`), each with their own lines (Lark excitable, Vane dry).
 - **Music** (`audio/music.ts`, `mood.ts`): the owner's four Suno tracks: intro (cut to its scenes), calm, battle (enemy fighters near), boss (capital ship or ace
   near); they change on the beat, dip under voices, volume 0-5 on the pause card. 3.2 MB, never part of the page load: fetched one at a time after the first tap.
-- **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 10/16 wins (always loses a hauler; same with guns converging or not);
+- **Loading** (`render/art.ts`, `render/needs.ts`, `audio/lines.ts`, `app/offline.ts`): the script is ~0.1 MB; each picture and voice line is its own file. A briefing fetches that mission's
+  pictures (0.2-1.2 MB, worked out from its ships), then its lines; Launch shows a bar if pictures are late. Opening the next mission frees what it doesn't use (`?perf` shows it). The intro
+  loads a scene ahead. Old builds' files leave the offline copy. Not offline: a mission never opened.
+- **Balance (`npm run balance`, idle invulnerable player)**: Ore Lane 11/16 wins (always loses a hauler; same with guns converging or not);
   Lifeline 5/12.
 
 ## Owner decisions (don't undo without asking)
@@ -111,7 +116,8 @@ narrated intro played as live engine scenes. Published as an installable web app
    intro's Gemini gate (`sprites/gate.webp`) could replace it.
 0. Working through the training missions with the owner. Flight school legs ~2x longer (4 / 5 / 7 / 6.7 / 4 km, 2026-12-22): owner to
    fly it. Then Live fire and Capital ships; read the debrief times/accuracy and tune.
-0. Saved for later (owner): wingmen, dialog and Kestrel's backstory in Flight school: `docs/STORY-PLAN.md`.
+0. Flight school story: "ok for now", owner will want to tweak it more later (2026-12-24; script in `docs/STORY-PLAN.md`). Then a few lines each for Live fire and Capital ships.
+0. Loading, later: fetch the next mission while flying this one; a "download everything" button for offline play.
 1. Owner feel notes on flight (turn rate, braking, cruise, camera) -> `tuning.ts` / `CAMERA`.
 2. Ore Lane fun/winnable? Then campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using
    the `approach`/`alarm` story keys.

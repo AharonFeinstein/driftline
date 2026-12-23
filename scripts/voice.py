@@ -50,6 +50,7 @@ for f in os.listdir(outdir):
 REFS = {
     'Lark': "Come on, stay with me! They're right behind us, and I am not losing this ship today. Ha! Did you see that? One down, and plenty more where that came from!",
     'Vane': "Watch your left! They're coming in fast, and there are too many of them. Hold on, I'm almost there. Yes! That's how it's done. Now, who's next?",
+    'Kestrel': "I know this place. I grew up out here, and I never thought I'd be back. Wait, what was that? Something just came through, and it's heading our way! All right, I'm going in.",
 }
 acted = {l['who']: l['voice'] for l in lines if l.get('feel')}
 for who, voice in acted.items():

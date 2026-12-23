@@ -124,6 +124,8 @@ export interface Ship extends Body {
   lag?: number;
   /** landed on a friendly carrier's runway this step (repairing) */
   inBay?: boolean;
+  /** world time it was last being repaired there */
+  bayT?: number;
   /** co-op: the callsign of the pilot this AI fighter flies with and takes orders from (unset: the whole team's) */
   wingOf?: string;
   /** single player: the id of the player's pod this AI wingman is bringing home (pods.ts lets it scoop) */
@@ -222,6 +224,8 @@ export interface Command {
   agile?: boolean;
   missile?: boolean;
   ab?: boolean;
+  /** AI wingmen in formation: top speed and thrust as a multiple of their own, to stay with a faster leader (assist only) */
+  pace?: number;
   /** countermeasures */
   cm?: boolean;
   tgt?: number;
@@ -254,7 +258,8 @@ export type SimEvent =
   | { t: 'subDown'; x: number; y: number; id: number; sub: number; kind: SubKind; name: string; ship: string; by: number }
   | { t: 'beam'; id: number; sub: number; phase: 'charge' | 'fire' }
   | { t: 'arrive'; x: number; y: number; id: number; name: string; group?: string }
-  | { t: 'bay'; id: number }
+  /** landed on a carrier's runway; `again`: back within BAY.quiet s of the last repair (no chime or radio line) */
+  | { t: 'bay'; id: number; again?: boolean }
   /** an escape pod was scooped up (`by` tows it), or delivered onto a carrier's runway (`rescue`) */
   | { t: 'scoop' | 'rescue'; x: number; y: number; id: number; by: number }
   /** a flak shell burst */

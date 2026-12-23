@@ -87,11 +87,11 @@ src/render/       view.ts (canvas, camera, CAMERA), scene.ts (space, planet, shi
                   shipArt.ts (sprite painting per kind/livery), parts.ts (capital subsystems), wreck.ts
                   (break-up), fx.ts (particles from SimEvents), cine.ts (intro scenery: gate, currents, sky, crystals), hud.ts (panels, radar, markers, phone HUD)
                   smooth.ts (ships/shots drawn between 60 Hz steps, for 120 Hz screens), edge.ts (arrows clear of HUD cards),
-                  roll.ts (dodge barrel roll)
-src/audio/        sound.ts (synth from SimEvents), music.ts (background tracks: loading, loops, fades), mood.ts (calm / battle / boss), music/ (cut tracks), radio.ts (voice chain), voiceKey.ts (VOICES per speaker)
+                  roll.ts (dodge barrel roll), art.ts (pictures: fetched and freed), needs.ts (which pictures each mission draws)
+src/audio/        sound.ts (synth from SimEvents), music.ts (background tracks: loading, loops, fades), mood.ts (calm / battle / boss), music/ (cut tracks), radio.ts (voice chain), voiceKey.ts (VOICES per speaker), lines.ts (every voiced line)
 src/ui/           overlay.ts (menu/briefing/pause/debrief/co-op cards), qr.ts (QR encoder), scan.ts (camera QR), intro.ts (live intro scenes),
                   prompts.ts ({dodge}-style control names per device), tutorialHint.ts, touchPad.ts (phone buttons)
-src/app/          save.ts (ALL localStorage), shotHook.ts (?shot window.__driftline for screenshots)
+src/app/          save.ts (ALL localStorage), offline.ts (clears old builds' cached files), shotHook.ts (?shot window.__driftline for screenshots)
 src/main.ts       boot, menu flow, fixed 60 Hz loop: input -> tickGame -> fx/sound/render
 public/voice/     recorded lines (<hash>.m4a, scripts/voice.py with local Kokoro)
 tests/            *.test.ts run by verify; balance.run.ts by `npm run balance`
@@ -104,9 +104,11 @@ scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (scree
 - **New mission**: a `MissionDef` in `src/game/missions/<name>.ts`, add it to `MISSION_LIST` in
   `missions/index.ts`; new conditions/actions go in `mission.ts` (`check()`) and `runMission()` in
   campaign.ts. Optional `UNLOCKS` entry. Add a test in `tests/campaign.test.ts`; check `npm run balance`.
-  Every `say` line is voiced: see Voice lines.
+  Every `say` and `chat` line is voiced: see Voice lines. Story talk is `chat` (each line with its length), instructions are `say`.
 - **New ship class**: `ShipKind` in types.ts, entry in `SHIPS` (tuning.ts; capitals also `CAPITAL_SCALE`,
   a subsystem layout), art in `render/shipArt.ts` (per-kind branches), AI branch in `ai/pilot.ts` `think()`.
+- **New picture**: `src/render/sprites/<name>.webp`, drawn with `artOf(name)` (fetched on demand, may be undefined: draw something else). Ships, their `-dmg` and parts are fetched
+  ahead by themselves; anything else (a planet, scenery) goes in `render/needs.ts` (`tests/loading.test.ts` fails if it's nowhere).
 - **New gun / missile**: `GunId`/`MslId` (types.ts), `GUNS`/`MISSILES` (+ `WEAPON_FX`, `UNLOCKS`) in
   tuning.ts, bolt look `BOLT_LOOK` in scene.ts, sound in `Sound.gun()` / fromEvents. Test in weapons.test.ts.
 - **New SimEvent**: add to the union in types.ts, push it in the sim, react in `render/fx.ts`,
@@ -115,7 +117,7 @@ scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (scree
   applied in `sim/step.ts`. Never edit ship state from the UI.
 - **Voice lines**: changing any voiced text (mission `say`, chatter.ts, story.ts) makes
   `tests/voice.test.ts` fail until re-recorded: `VOICE_LIST=1 npx vitest run tests/voice.test.ts` then
-  `~/kokoro-tts/.venv/bin/python scripts/voice.py`, and for Lark and Vane (`feel` in VOICES) `~/chatterbox-tts/.venv/bin/python scripts/voice_acted.py`
+  `~/kokoro-tts/.venv/bin/python scripts/voice.py`, and for Lark, Vane and Kestrel (`feel` in VOICES) `~/chatterbox-tts/.venv/bin/python scripts/voice_acted.py`
   (owner's machine). New speaker -> `VOICES` in voiceKey.ts.
 - **Music**: put the original in `music-src/`, set its cut in `scripts/music.py`, run it with `~/kokoro-tts/.venv/bin/python`; levels and fades
   are at the top of `audio/music.ts`, when each plays in `audio/mood.ts`. The intro's track is cut to `SCENE_SECS` (ui/intro.ts).

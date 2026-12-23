@@ -1,9 +1,10 @@
 // Ship hulls, drawn once per (kind, livery, variant) into an offscreen canvas and reused every frame.
 // Ships with a generated sprite (render/sprites/*.webp, made by scripts/sprites.py) use it; the procedural
-// painter below is the fallback (and what shows for the few ms before the sprites decode).
+// painter below is the fallback (and what shows until a sprite has loaded: art.ts).
 // Live parts (engine flames, turrets, beam glow, damage) are drawn on top by scene.ts.
 import { BAY, SHIPS } from '../sim/tuning';
 import type { ShipKind } from '../sim/types';
+import { allArt, artOf, watchArt } from './art';
 
 export type Livery = 'player' | 'wing' | 'enemy' | 'friendlyCapital' | 'hauler';
 
@@ -30,9 +31,6 @@ const PALETTES: Record<Livery, Palette> = {
 const cache = new Map<string, Sprite>();
 
 // ------------------------------------------------------------------ generated sprites
-// Inlined as data URLs (?inline) so the single-file build carries them.
-const URLS = import.meta.glob('./sprites/*.webp', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>;
-const art = new Map<string, HTMLImageElement>();
 /** Kinds drawn in several looks; a ship picks one by its id. */
 const VARIANTS: Partial<Record<ShipKind, number>> = { wing: 2, freighter: 3 };
 /**
@@ -41,28 +39,24 @@ const VARIANTS: Partial<Record<ShipKind, number>> = { wing: 2, freighter: 3 };
  */
 const ART_FIT: Partial<Record<string, { cy: number }>> = { carrier: { cy: 389.5 / 711 } };
 
-/** Resolves once every generated sprite has decoded (missing ones fall back to the painter). */
-export const spritesReady: Promise<void> = typeof Image === 'undefined' ? Promise.resolve() : Promise.all(
-  Object.entries(URLS).map(([path, url]) => new Promise<void>((done) => {
-    const im = new Image(), name = path.slice(path.lastIndexOf('/') + 1, -5);
-    im.onload = () => { art.set(name, im); cache.clear(); done(); };
-    im.onerror = () => done();
-    im.src = url;
-  })),
-).then(() => undefined);
-
-/** A generated subsystem sprite (render/parts.ts), once decoded: 'part-turret-enemy', 'part-beam'... */
-export const partArt = (name: string): HTMLImageElement | undefined => art.get(name);
+// a picture arrived: its ship's painted stand-in can go; freed: so does the hull made from it
+watchArt((name, freed) => {
+  if (freed) { cache.delete('art:' + name); return; }
+  for (const key of cache.keys()) if (!key.startsWith('art:') && name.startsWith(key.slice(0, key.indexOf(':')))) cache.delete(key);
+});
 
 /** Hull sprites that paint their own engine nozzles where the engine subsystems sit. */
 const ART_ENGINES = new Set<ShipKind>(['carrier', 'bastion', 'transport']);
 /** True when a ship's hull sprite is showing and already shows its engines (parts.ts skips drawing them). */
-export const artEngines = (kind: ShipKind, id = 0): boolean => ART_ENGINES.has(kind) && art.has(artName(kind, id));
+export const artEngines = (kind: ShipKind, id = 0): boolean => ART_ENGINES.has(kind) && !!artOf(artName(kind, id));
 
 const artName = (kind: ShipKind, id: number): string => {
   const n = VARIANTS[kind];
   return n ? `${kind}-${((id % n) + n) % n}` : kind;
 };
+
+/** The hull sprites a kind can be drawn with (one, or one per variant). */
+export const hullNames = (kind: ShipKind): string[] => Array.from({ length: VARIANTS[kind] ?? 1 }, (_, i) => artName(kind, i));
 
 function imageSprite(kind: ShipKind, name: string, im: HTMLImageElement): Sprite {
   const k = SHIPS[kind], capital = k.len !== undefined;
@@ -103,7 +97,7 @@ function extents(path: string): [number, number] {
  * frame as the intact one), if it has one. scene.ts shows it through hits and breaches; wrecks use it.
  */
 export function damageSprite(kind: ShipKind, id = 0): Sprite | undefined {
-  const name = artName(kind, id), im = art.get(name + '-dmg');
+  const name = artName(kind, id), im = artOf(name + '-dmg');
   if (!im) return undefined;
   const key = 'art:' + name + '-dmg', hit = cache.get(key);
   if (hit) return hit;
@@ -118,10 +112,8 @@ export function damageSprite(kind: ShipKind, id = 0): Sprite | undefined {
  * 2 r k wide makes the rock as big as its collision circle (irregular rocks poke out a little, dents in).
  */
 export function rockArt(seed: number): { img: HTMLImageElement; k: number; rim: HTMLCanvasElement; lit: HTMLCanvasElement } | undefined {
-  let n = 0;
-  while (art.has('rock-' + n)) n++;
-  if (!n) return undefined;
-  const img = art.get('rock-' + (seed % n))!;
+  const img = artOf('rock-' + (seed % ROCKS));
+  if (!img) return undefined;
   let k = rockFit.get(img);
   if (k === undefined) {
     const c = document.createElement('canvas');
@@ -139,6 +131,8 @@ export function rockArt(seed: number): { img: HTMLImageElement; k: number; rim: 
   }
   return { img, k, rim: rockRim.get(img)!, lit: rockLit.get(img)! };
 }
+
+const ROCKS = allArt().filter((n) => n.startsWith('rock-')).length;
 
 /** Rock rim colour and width (fraction of the image): a faint cool edge light so dark sides read on black. */
 const RIM = { color: 'rgba(160,180,215,.16)', soft: 'rgba(160,180,215,.07)', w: 0.006, lit: 'rgba(225,232,245,.8)' };
@@ -177,10 +171,10 @@ function rimOf(img: HTMLImageElement): HTMLCanvasElement {
   ring(img.width * RIM.w, RIM.color);
   return c;
 }
-const rockFit = new Map<HTMLImageElement, number>();
-const rockCanvas = new Map<HTMLImageElement, HTMLCanvasElement>();
-const rockRim = new Map<HTMLImageElement, HTMLCanvasElement>();
-const rockLit = new Map<HTMLImageElement, HTMLCanvasElement>();
+const rockFit = new WeakMap<HTMLImageElement, number>();
+const rockCanvas = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+const rockRim = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+const rockLit = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
 
 /** A rock's art as a Sprite `r` metres in radius (same size as drawRocks draws it), for cutting pebbles from. */
 export function rockSprite(seed: number, r: number): Sprite | undefined {
@@ -190,13 +184,13 @@ export function rockSprite(seed: number, r: number): Sprite | undefined {
 
 /** A planet's generated art by name (render/sprites/planet-<name>.webp, rings-<name>.webp), if loaded. */
 export function planetArt(name: string): { disc: HTMLImageElement; rings?: HTMLImageElement } | undefined {
-  const n = name.toLowerCase(), disc = art.get('planet-' + n);
-  return disc && { disc, rings: art.get('rings-' + n) };
+  const n = name.toLowerCase(), disc = artOf('planet-' + n);
+  return disc && { disc, rings: artOf('rings-' + n) };
 }
 
 /** The hull sprite for a ship: its generated art (variant picked by `id`), else the painted one. */
 export function shipSprite(kind: ShipKind, livery: Livery, id = 0): Sprite {
-  const name = artName(kind, id), im = art.get(name);
+  const name = artName(kind, id), im = artOf(name);
   const key = im ? 'art:' + name : kind + ':' + livery;
   const hit = cache.get(key);
   if (hit) return hit;

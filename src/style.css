@@ -20,6 +20,8 @@ h1 { font: 700 clamp(34px, 6vw, 48px)/1.05 "Chakra Petch", system-ui, sans-serif
 .keys h2:first-child { margin-top: 0; }
 kbd { font: 600 13px "Chakra Petch", monospace; background: rgba(216, 230, 240, .1); border: 1px solid rgba(216, 230, 240, .22); border-radius: 5px; padding: 1px 6px; white-space: nowrap; flex: none; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.bar { height: 8px; margin: 0 0 20px; border-radius: 4px; background: rgba(216, 230, 240, .12); overflow: hidden; }
+.bar i { display: block; width: 0; height: 100%; border-radius: 4px; background: var(--fr); transition: width .2s; }
 .row.stats { gap: 32px; margin-bottom: 20px; }
 button.go { min-height: 46px; padding: 0 24px; border: 0; border-radius: 8px; background: var(--fr); color: #03201a; font: 600 17px "Chakra Petch", system-ui, sans-serif; cursor: pointer; }
 button.go:hover { filter: brightness(1.1); }

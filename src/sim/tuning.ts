@@ -246,12 +246,13 @@ export const SUB_BLEED = 0.5;
  * the hull doesn't bump them, the runway edges do. Slow down (relative to the carrier) on the painted
  * landing stretch to land: repair, refuel, rearm. Over the deck, retro braking matches the carrier's speed.
  * halfW: runway half-width for the ship's centre (m). land: landing stretch as fractions of the half-length
- * (stern -1 .. bow 1). ox/oy: the touchdown spot (nav markers point here).
+ * (stern -1 .. bow 1). ox/oy: the touchdown spot (nav markers point here). quiet: landing again within this
+ * many seconds of the last repair plays no chime or radio line.
  */
 export const BAY = {
   halfW: 52, land: [-0.92, 0.6] as const, maxRelSpeed: 110,
   ox: -Math.round(265 * CAPITAL_SCALE.carrier * 0.7), oy: 0,
-  hull: 20, shield: 40, rearmEvery: 2,
+  hull: 20, shield: 40, rearmEvery: 2, quiet: 10,
 };
 /** Lag compensation: the most a network pilot's bolts may rewind their targets (s). Fighters only. */
 export const LAG_COMP = { max: 0.3 };
@@ -392,8 +393,8 @@ export const DODGERS = { miss: 2.2, look: 0.35, chance: 0.12 };
 export const GUNSHIP_AI = { standoff: 1100, missile: 0.008 };
 
 // ---- AI pilots (src/ai/pilot.ts) ----
-/** Wingman formation slot behind/beside the leader, and how hard they chase it. */
-export const FORM = { back: 70, side: 75, gain: 1.6 };
+/** Wingman formation slot behind/beside the leader, how hard they chase it, and how much faster (m/s) than a fast leader they may go to catch up. */
+export const FORM = { back: 70, side: 75, gain: 1.6, catchUp: 160 };
 /** A waypoint counts as reached within this distance. */
 export const ROUTE = { reach: 140 };
 /**

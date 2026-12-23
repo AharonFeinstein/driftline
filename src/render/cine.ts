@@ -3,7 +3,7 @@
 // canvases; only light is drawn live.
 import { TAU } from '../sim/math';
 import { drawGlow } from './draw';
-import { partArt } from './shipArt';
+import { artOf, watchArt } from './art';
 import { toScreen, type View } from './view';
 
 type RGB = [number, number, number];
@@ -97,6 +97,7 @@ export interface GateLook { x: number; y: number; r: number; hot?: boolean; powe
 const GATE = { seam: 0.545, tips: [[0.36, 0.484], [0.7, 0.484], [0.36, 0.516], [0.7, 0.516]] as const, curtainW: 0.25, curtainH: 0.66 };
 
 let deadGate: HTMLCanvasElement | undefined;
+watchArt((name, freed) => { if (freed && name === 'gate') deadGate = undefined; });
 /** The gate with its power out: the same art, in the dark. */
 function deadArt(im: HTMLImageElement): HTMLCanvasElement {
   if (deadGate) return deadGate;
@@ -129,10 +130,10 @@ function curtainArt(hot: boolean): HTMLCanvasElement {
 }
 
 /** Paint a gate's art now (a slow moment), so it doesn't cost a frame when the gate opens. */
-export function warmGate(hot: boolean): void { const im = partArt('gate'); if (im) deadArt(im); curtainArt(hot); }
+export function warmGate(hot: boolean): void { const im = artOf('gate'); if (im) deadArt(im); curtainArt(hot); }
 
 export function drawBigGate(v: View, g: GateLook, t: number): void {
-  const im = partArt('gate');
+  const im = artOf('gate');
   if (!im) return;
   const { ctx } = v, z = v.cam.z, [x, y] = toScreen(v, g.x, g.y), R = g.r * z, p = g.power, col = g.hot ? '#ff7a4a' : '#6fb4ff';
   if (x < -R * 3 || x > v.W + R * 3 || y < -R * 3 || y > v.H + R * 3) return;
@@ -218,7 +219,7 @@ export type Stone = 'spire' | 'driftstone' | 'shard';
 
 /** Draw driftstone of radius `r` (m); `glow` (0..1+) is how hard the light inside it burns. */
 export function drawStone(v: View, kind: Stone, x: number, y: number, r: number, rot: number, glow: number): void {
-  const im = partArt(kind);
+  const im = artOf(kind);
   if (!im) return;
   const { ctx } = v, [sx, sy] = toScreen(v, x, y), R = r * v.cam.z;
   if (sx < -R * 3 || sx > v.W + R * 3 || sy < -R * 3 || sy > v.H + R * 3) return;

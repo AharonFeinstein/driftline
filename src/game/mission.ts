@@ -85,8 +85,17 @@ export type Cond =
   /** any ship of team `team` (default the enemy, 1), or of group `of`, is within r of the group's lead */
   | { t: 'hostileNear'; group: string; r: number; team?: number; of?: string };
 
+export interface ChatLine { who: string; text: string; secs: number }
+
 export type Action =
   | { t: 'say'; who: string; text: string; delay?: number }
+  /**
+   * Radio talk that must never get in the way of an instruction: one line after another, starting `after` s from now
+   * (and after any talk still going). `secs`: how long the line takes to say. Lines not yet begun when the next `stage`
+   * starts (or on `hush`) are dropped, or with `carry` wait that long (s) for the instruction to be said.
+   */
+  | { t: 'chat'; lines: ChatLine[]; after?: number }
+  | { t: 'hush'; carry?: number }
   /**
    * Spawn a group. `rel`: place it relative to the lead ship of this group (or a ship of this name): the specs'
    * x is metres ahead of it, y metres to its left (+) / right, a is the heading relative to its own.
@@ -108,7 +117,7 @@ export type Action =
   /** set a flag (time-stamped) */
   | { t: 'flag'; name: string }
   /** start a tutorial step: logs the time (for the debrief), sets flag `name`, resets the `did` counts, clears the hint */
-  | { t: 'stage'; name: string }
+  | { t: 'stage'; name: string; /** what to do with talk left over (see `chat`) */ carry?: number }
   /**
    * Show which control to use: the phone button flashes, keyboard/controller get a pulsing key label by the
    * ship. `n` + `act`: show progress ("1 / 2"). `secs`: a short flash over the step's own hint. No ctl: clear.

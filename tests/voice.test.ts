@@ -1,29 +1,15 @@
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { VOICES, voiceKey } from '../src/audio/voiceKey';
-import { ACE_DOWN, ACE_FLEE, ACE_NAME, BAY_LINE, CONTROL, aceEscaped, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, named, ORDER_REPLIES, WING_KILL_LINES, beamWarning, wingDownLine, wingGoneLine } from '../src/game/chatter';
+import { chatterLines, type Line, missionLines } from '../src/audio/lines';
 import { COOP_NAMES } from '../src/game/campaign';
 import { MISSION_LIST } from '../src/game/missions';
 import { INTRO, NARRATOR } from '../src/game/story';
 import { type Device, prompt } from '../src/ui/prompts';
 
-/** Every voiced line, as spoken on each device: mission scripts plus the chatter campaign.ts can say. */
+/** Every voiced line, as spoken on each device: mission scripts plus the chatter campaign.ts can say (audio/lines.ts), and the intro. */
 export function voiceLines(): { key: string; who: string; voice: string; speed: number; feel?: number; text: string }[] {
-  const said: [string, string][] = [];
-  // lines said to a pilot ({you}): once per callsign (Kestrel alone in single-player, any of them in co-op)
-  const toEach = (who: string, t: string) => { for (const you of COOP_NAMES) said.push([who, named(t, you)]); };
-  for (const m of MISSION_LIST) for (const tr of m.triggers) for (const a of tr.do) if (a.t === 'say') said.push([a.who, a.text]);
-  for (const m of MISSION_LIST) if (m.losePlayerSay) said.push([m.losePlayerSay.who, m.losePlayerSay.text]);
-  const wing = ['Lark', 'Vane'] as const;
-  for (const t of KILL_LINES) toEach(CONTROL, t);
-  for (const n of wing) said.push([CONTROL, wingDownLine(n)], [CONTROL, wingGoneLine(n)]);
-  for (const n of wing) for (const t of [...WING_KILL_LINES[n], ...Object.values(ORDER_REPLIES[n]).flat()]) toEach(n, t);
-  for (const n of ['Hauler Tamsin', 'Hauler Brack', 'Hauler Oriel', 'Wren']) said.push([n, HAULER_BREACH]);
-  for (const p of INTRO) said.push([NARRATOR, p.text]);
-  toEach(CONTROL, ACE_DOWN);
-  toEach(ACE_NAME, ACE_FLEE);
-  said.push([CONTROL, aceEscaped(ACE_NAME)]);
-  said.push(['Warning', MISSILE_WARNING], ['Warning', beamWarning('Cinderfall')], ['Warning', beamWarning('Old Ember')], ['Halcyon deck', BAY_LINE]);
+  const said: Line[] = [...MISSION_LIST.flatMap(missionLines), ...chatterLines(COOP_NAMES), ...INTRO.map((p): Line => [NARRATOR, p.text])];
   const out = new Map<string, { key: string; who: string; voice: string; speed: number; feel?: number; text: string }>();
   for (const [who, raw] of said) {
     const v = VOICES[who];
@@ -44,6 +30,15 @@ describe('voice-overs', () => {
   it('every voiced line has a recording (run scripts/voice.py after changing one)', () => {
     const missing = lines.filter((l) => !existsSync(`public/voice/${l.key}.m4a`)).map((l) => l.text);
     expect(missing).toEqual([]);
+  });
+  it('radio talk (`chat`) allows each line the time its recording takes', () => {
+    // length of an .m4a from its header (mvhd box, version 0)
+    const secs = (key: string) => { const b = readFileSync(`public/voice/${key}.m4a`), i = b.indexOf('mvhd'); return b.readUInt32BE(i + 20) / b.readUInt32BE(i + 16); };
+    for (const m of MISSION_LIST) for (const tr of m.triggers) for (const a of tr.do) if (a.t === 'chat') for (const l of a.lines) {
+      const over = l.secs - secs(voiceKey(l.who, l.text));
+      expect(over, l.text).toBeGreaterThan(0.6);
+      expect(over, l.text).toBeLessThan(1.2);
+    }
   });
   it('no stale recordings are left behind', () => {
     const keys = new Set(lines.map((l) => l.key));

@@ -48,6 +48,10 @@ export function fly(s: Ship, c: Command, P: Planet, dt: number): void {
   const ab = !!c.ab && s.ab > (s.abOn ? 1 : AB.relight) && (th !== 0 || st !== 0);
   if (ab) { fwd *= AB.accel; rev *= AB.accel; side *= AB.accel; cruise *= AB.speed; s.ab -= AB.burn * dt; }
   else s.ab = Math.min(100, s.ab + AB.regen * dt);
+  if (s.assist && c.pace && c.pace > 1) {
+    cruise = Math.max(cruise, k.cruise * c.pace);
+    fwd *= c.pace; rev *= c.pace; side *= c.pace;
+  }
 
   // capital ships hold station against gravity (their station-keeping drives aren't modelled; their
   // manoeuvring thrust is far weaker than Thessaly's pull near the surface, so they'd be captured)
@@ -105,12 +109,12 @@ export function turnToward(s: Ship, angle: number): number {
 }
 
 /** Thrust/strafe that ask assist for a world-space velocity (used by gamepad and AI formation). */
-export function commandForVelocity(s: Ship, wvx: number, wvy: number): { thrust: number; strafe: number } {
-  const k = SHIPS[s.kind], fx = Math.cos(s.a), fy = Math.sin(s.a);
+export function commandForVelocity(s: Ship, wvx: number, wvy: number, pace = 1): { thrust: number; strafe: number } {
+  const top = SHIPS[s.kind].cruise * pace, fx = Math.cos(s.a), fy = Math.sin(s.a);
   const vf = wvx * fx + wvy * fy, vl = -wvx * fy + wvy * fx;
   return {
-    thrust: cl(vf >= 0 ? vf / k.cruise : vf / (k.cruise * FLIGHT.assistReverse), -1, 1),
-    strafe: cl(vl / (k.cruise * FLIGHT.assistStrafe), -1, 1),
+    thrust: cl(vf >= 0 ? vf / top : vf / (top * FLIGHT.assistReverse), -1, 1),
+    strafe: cl(vl / (top * FLIGHT.assistStrafe), -1, 1),
   };
 }
 
