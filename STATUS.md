@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-22 (own-ship ring, wingmen keep clear, phone stick is a throttle, closest-first targeting)_
+_Last updated: 2026-12-23 (wingmen keep clear, phone stick is a throttle, closest-first targeting)_
 
 ## Where the game is
 
@@ -23,8 +23,8 @@ narrated intro played as live engine scenes. Published as an installable web app
   since the last step, so 120 Hz screens don't show a double image. Drawing only: the world is put back exactly.
 - **Dodge = barrel roll** (`render/roll.ts`, `ROLL`): every fighter that dodges rolls once toward that side (0.6 s), with wingtip
   trails; drawing only. The camera hangs back (`DODGE_CAM`) so you see the ship slide across. Owner to judge speed and look.
-- **Finding yourself** (owner: lost track of the ship when wingmen cross over): white ring with a nose pointer (`drawOwnMark`, brighter in a crowd),
-  own ship drawn on top, friendlies over you fade and drop their name (`OVER`), and AI wingmen go round human pilots (`CLEAR`, pilot.ts `clearPilots`).
+- **Finding yourself** (owner: lost track of the ship when wingmen cross over): own ship drawn on top (no ring round it: owner
+  didn't like it), friendlies over you fade and drop their name (`OVER`), and AI wingmen go round human pilots (`CLEAR`, pilot.ts `clearPilots`).
 - **HUD markers** (hud.ts `drawNav`, `drawTargetArrow`; `render/edge.ts`): drawn last, on top of the cards, and arrows slide in to
   stay clear of them (`cover()` lists the cards each frame).
 - **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;

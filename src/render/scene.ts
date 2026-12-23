@@ -381,32 +381,6 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean, own?: Ship): void 
 
 /** Friendlies fade from `start` m of your ship down to `alpha` at `full` m. */
 const OVER = { start: 130, full: 60, alpha: 0.35 };
-/** Your own ship's marker: base strength, what a crowd adds, within `near` m; smallest radius on screen (px). */
-const OWN = { base: 0.3, crowd: 0.65, near: 500, full: 3, min: 24, col: '255,255,255' };
-let ownK = -1; // not drawn yet
-/**
- * A white ring with a pointer at the nose, under your own ship (owner: "when battle is very busy with wingmen, i loose track
- * of which ship is mine"). Faint when you're alone, bright with other fighters around. Nothing else in the game wears it.
- */
-export function drawOwnMark(v: View, w: World, p: Ship, dt: number): void {
-  let n = 0;
-  for (const s of w.ships) if (s !== p && !s.dead && !isCapital(s) && Math.hypot(s.x - p.x, s.y - p.y) < OWN.near) n++;
-  const want = OWN.base + OWN.crowd * Math.min(1, n / OWN.full);
-  ownK = ownK < 0 ? want : ownK + (want - ownK) * Math.min(1, dt * 4);
-  const { ctx } = v, [x, y] = toScreen(v, p.x, p.y), r = Math.max(OWN.min, (SHIPS[p.kind].r * SHIP_ART_SCALE + 9) * v.cam.z);
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(p.a);
-  ctx.globalCompositeOperation = 'lighter';
-  drawGlow(ctx, '#bfe4ff', 0, 0, r * 1.9, ownK * 0.4);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.strokeStyle = `rgba(${OWN.col},${ownK})`; ctx.fillStyle = ctx.strokeStyle;
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(0, 0, r, 0.3, Math.PI * 2 - 0.3); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(r + 9, 0); ctx.lineTo(r - 1, -6); ctx.lineTo(r - 1, 6); ctx.fill();
-  ctx.restore();
-}
-
 /** Dotted path: where the ship will be over the next seconds if the pilot keeps doing this. */
 /**
  * Where the path first runs into a rock hard enough to bounce and hurt (a scrape is harmless, so it isn't

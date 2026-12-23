@@ -19,7 +19,7 @@ import { Fx } from './render/fx';
 import { Smooth } from './render/smooth';
 import { notePartHits } from './render/parts';
 import { drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
-import { clearScars, drawBays, drawTows, drawBeams, drawDust, drawGate, drawOwnMark, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
+import { clearScars, drawBays, drawTows, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
 import { CAPITAL_FRAME, createView, toScreen, updateCamera, zoomBy } from './render/view';
 import { DEFAULT_LOADOUT, SHIPS } from './sim/tuning';
 import { Sound } from './audio/sound';
@@ -530,9 +530,9 @@ function render(now: number, dt: number): void {
   drawBays(view, w, game.pid);
   drawShots(view, w);
   if (game.players) drawTows(view, w);
-  // your own ship last, on its marker, so wingmen never cover it
+  // your own ship last, so wingmen never cover it
   for (const s of w.ships) if (!isCapital(s) && s.id !== game.pid) drawShip(view, s, false, p);
-  if (p) { drawOwnMark(view, w, p, dt); drawShip(view, p, true); }
+  if (p) drawShip(view, p, true);
   drawBeams(view, w);
   fx.draw(view, running ? dt : 0);
   drawVignette(view);

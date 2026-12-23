@@ -1002,3 +1002,7 @@ Owner: "im having trouble getting through the second to last wave". The bot (K=2
 most wingmen are gone for good, so every enemy hunting the escort (`hunt: 'escorts'`) landed on the player (up to 11 at once). `HUNT.onPilot` 4: past
 that they go for the transports. Alone it stopped the pile-up (11 -> 4-5) but still 5 of 12; with wave 6 at 19 ships (bomber 6 -> 5, raider 9 -> 8) 8 of 12;
 at 17 ships also 8, so 19 it is. Waves 1-5 and 7 unchanged.
+
+### No ring round your ship (2026-12-23)
+Owner: "i dont like the circle around the players ship". The white ring, nose pointer and glow (`drawOwnMark`, build 58 only) are gone. Kept: own ship drawn last,
+friendlies over it fade (`OVER`), wingmen go round it (`CLEAR`).
