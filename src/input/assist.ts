@@ -2,24 +2,18 @@
 // that only produce Command fields (tgt, fire, missile, cm, turn), so they work the same over the network.
 import { turnToward } from '../sim/flight';
 import { lead, wrapA } from '../sim/math';
-import { isCapital, isPod, targetOf, type Target } from '../sim/targets';
-import { AIM_HELP } from '../sim/tuning';
+import { closestTarget, isCapital, isPod, nextTarget, targetOf, type Target } from '../sim/targets';
+import { AIM_HELP, TARGETING } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { gunSpec } from '../sim/step';
 import { TOUCH_FACE } from './command';
 
 export const ASSIST = {
-  /** auto-target: only enemies this close */
-  range: 2600,
-  /** how much being off to the side counts against a target (per radian off your heading) */
-  sidePenalty: 1.2,
-  /** auto-target only picks enemies within this angle of the way you're heading (rad, ~60 deg) */
-  cone: 1.05,
-  /** capital ships count as this much further away (fighters first) */
-  capitalPenalty: 1500,
-  /** re-check the auto target this often (s); switch only if the new one is this much better */
+  /** re-check the auto target this often (s); switch only if another is within this share of its distance */
   every: 0.8,
-  better: 0.7,
+  better: 0.5,
+  /** Target presses further apart than this (s) start again from the closest enemy */
+  again: 3,
   /** auto-fire: off for now (owner); when on, fires within this fraction of gun range and this angle (rad) */
   autoFire: false,
   fireRange: 0.85,
@@ -33,6 +27,9 @@ export const ASSIST = {
 export interface AssistState {
   /** a target the pilot picked by hand: kept until it dies */
   manual?: number;
+  /** the Target button: what it has stepped through lately, and when it was last pressed (world time) */
+  seen?: number[];
+  pressed?: number;
   /** seconds until the next auto-target check */
   next: number;
   /** seconds a tapped missile stays armed */
@@ -48,40 +45,30 @@ export const newAssist = (): AssistState => ({ next: 0, armed: 0 });
 export interface AimLevels { snap: number; friction: number }
 export const AIM_LEVEL_MAX = 5;
 
-function score(p: Ship, heading: number, t: { x: number; y: number }, capital: boolean): number {
-  const d = Math.hypot(t.x - p.x, t.y - p.y), off = Math.abs(wrapA(Math.atan2(t.y - p.y, t.x - p.x) - heading));
-  return d * (1 + off * ASSIST.sidePenalty) + (capital ? ASSIST.capitalPenalty : 0);
-}
-
-/** The best enemy ship to fight: close, ahead (within `ASSIST.cone`), fighters before capital ships. */
-export function pickTarget(w: World, p: Ship, heading: number): number | undefined {
-  let best: number | undefined, bs = Infinity;
-  for (const s of w.ships) {
-    if (s.dead || s.team === p.team || Math.hypot(s.x - p.x, s.y - p.y) > ASSIST.range) continue;
-    if (Math.abs(wrapA(Math.atan2(s.y - p.y, s.x - p.x) - heading)) > ASSIST.cone) continue;
-    const v = score(p, heading, s, isCapital(s));
-    if (v < bs) { bs = v; best = s.id; }
-  }
-  return best;
+/** The Target button (all devices): see targets.ts nextTarget. A pause of `ASSIST.again` s starts again from the closest. */
+export function pressTarget(st: AssistState, w: World, p: Ship): number | undefined {
+  if (w.t - (st.pressed ?? -99) > ASSIST.again || w.t < (st.pressed ?? 0)) st.seen = [];
+  st.pressed = w.t;
+  let id = nextTarget(w, p, st.seen ??= []);
+  if (id !== undefined && st.seen.includes(id)) { st.seen = []; id = nextTarget(w, p, st.seen); } // been through them all
+  st.seen.push(p.tgt);
+  if (id !== undefined) st.seen.push(id);
+  return id;
 }
 
 /**
- * Fill in the assisted parts of a phone pilot's command. `heading`: the way the pilot is steering
- * (stick direction, or the nose). `hold`: Guns is held: keep the target (don't switch mid-burst). Call once per
+ * Fill in the assisted parts of a phone pilot's command. `hold`: Guns is held: keep the target (don't switch mid-burst). Call once per
  * sim step.
  */
-export function assist(st: AssistState, w: World, p: Ship, c: Command, heading: number, dt: number, hold = false): void {
-  // target: keep a hand-picked one while it lives; otherwise pick the best and re-check now and then
+export function assist(st: AssistState, w: World, p: Ship, c: Command, dt: number, hold = false): void {
+  // target: keep a hand-picked one while it lives; otherwise the closest, re-checked now and then
   if (st.manual !== undefined && !targetOf(w, st.manual)) st.manual = undefined;
   st.next -= dt;
   const cur = targetOf(w, p.tgt);
   if (st.manual === undefined && (!cur || (st.next <= 0 && !hold))) {
     st.next = ASSIST.every;
-    const best = pickTarget(w, p, heading);
-    if (best !== undefined && best !== p.tgt) {
-      const b = targetOf(w, best)!;
-      if (!cur || score(p, heading, b, isCapital(b.ship)) < score(p, heading, cur, isCapital(cur.ship)) * ASSIST.better) c.tgt = best;
-    }
+    const best = closestTarget(w, p), far = (t: Target) => Math.hypot(t.x - p.x, t.y - p.y) + (isCapital(t.ship) ? TARGETING.capital : 0);
+    if (best !== undefined && best !== p.tgt && (!cur || far(targetOf(w, best)!) < far(cur) * ASSIST.better)) c.tgt = best;
   }
   const t = targetOf(w, c.tgt ?? p.tgt);
   // auto-fire (off): target in gun range and nearly on the nose

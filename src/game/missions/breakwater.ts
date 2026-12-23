@@ -121,7 +121,7 @@ export const BREAKWATER: MissionDef = {
     w5: [...wave('w5', [[2900, 300], [300, -2800], [300, 2800]], { bomber: 5, raider: 8, interceptor: 3, gunship: 2 }, [3, 2, 2], ['bomber', 'raider', 'interceptor']),
       { kind: 'interceptor', team: 1, name: ACE, x: 3200, y: 0, a: Math.PI, ace: true, group: 'w5' }],
     // open space again
-    w6: wave('w6', [[3100, -1500], [2600, 2300], [-900, -3200], [-900, 3200]], { bomber: 6, raider: 9, interceptor: 4, gunship: 2 }, [4, 3, 3], ['raider', 'bomber', 'interceptor']),
+    w6: wave('w6', [[3100, -1500], [2600, 2300], [-900, -3200], [-900, 3200]], { bomber: 5, raider: 8, interceptor: 4, gunship: 2 }, [4, 3, 3], ['raider', 'bomber', 'interceptor']),
     // the big one: far out ahead on a wide front, so it's seen coming for half a minute
     w7: wave('w7', [[9000, -3600], [9400, -1200], [9400, 1200], [9000, 3600]], { bomber: 9, raider: 18, interceptor: 6, gunship: 4 }, [6, 4, 4], ['raider', 'bomber', 'raider', 'interceptor']),
     // one battle carrier jumps in between the convoy and the wave, side on so every battery bears (owner: "just one carrier

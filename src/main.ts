@@ -10,7 +10,7 @@ import { qrSvg } from './ui/qr';
 import { canScan, scanQR } from './ui/scan';
 import { hostileTargets, isCapital, targetOf } from './sim/targets';
 import { aimSteered, buildCommand, inputMode, type Scheme } from './input/command';
-import { aimHelp, ASSIST, assist, newAssist } from './input/assist';
+import { aimHelp, ASSIST, assist, newAssist, pressTarget } from './input/assist';
 import { attachKeyboard, attachPointer, attachSticks, attachTouch, keys, pad, pollGamepad, ptr, touch } from './input/devices';
 import { predictPath } from './sim/flight';
 import { STEP } from './sim/step';
@@ -19,7 +19,7 @@ import { Fx } from './render/fx';
 import { Smooth } from './render/smooth';
 import { notePartHits } from './render/parts';
 import { drawCrosshair, drawHUD, drawMarkers, jumpGate } from './render/hud';
-import { clearScars, drawBays, drawTows, drawBeams, drawDust, drawGate, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
+import { clearScars, drawBays, drawTows, drawBeams, drawDust, drawGate, drawOwnMark, drawPlanet, drawPrediction, drawRocks, drawShip, drawShots, drawSpace, drawVignette } from './render/scene';
 import { CAPITAL_FRAME, createView, toScreen, updateCamera, zoomBy } from './render/view';
 import { DEFAULT_LOADOUT, SHIPS } from './sim/tuning';
 import { Sound } from './audio/sound';
@@ -334,8 +334,8 @@ function action(code: string): void {
   if (code === 'Dodge' || (code === 'KeyQ' && scheme === 'simple') || code === 'ControlLeft' || code === 'ControlRight') { dodgeReq = true; return; }
   switch (code) {
     case 'KeyT': {
-      const ids = hostileTargets(game.world, p);
-      if (ids.length) pending.tgt = ids[(ids.indexOf(p.tgt) + 1) % ids.length];
+      const id = pressTarget(helper, game.world, p);
+      if (id !== undefined) pending.tgt = id;
       break;
     }
     case 'Digit1': pending.ets = 0; break;
@@ -396,8 +396,7 @@ function tick(): void {
   const cmd: Command = p ? { ...buildCommand(p, drawnAt ?? toScreen(view, p.x, p.y), scheme, dodgeReq), ...pending } : {};
   if (pending.tgt !== undefined) helper.manual = pending.tgt; // tapped or the Target button: keep it
   if (p && touch.active && !pad.active) {
-    const heading = Math.hypot(touch.mx, touch.my) > 0.35 ? Math.atan2(touch.my, touch.mx) : p.a;
-    assist(helper, game.world, p, cmd, heading, STEP, phoneGuns());
+    assist(helper, game.world, p, cmd, STEP, phoneGuns());
     aimHelp(helper, game.world, p, cmd, [touch.mx, touch.my], aimLevels);
   }
   pending = {};
@@ -531,7 +530,9 @@ function render(now: number, dt: number): void {
   drawBays(view, w, game.pid);
   drawShots(view, w);
   if (game.players) drawTows(view, w);
-  for (const s of w.ships) if (!isCapital(s)) drawShip(view, s, s.id === game.pid);
+  // your own ship last, on its marker, so wingmen never cover it
+  for (const s of w.ships) if (!isCapital(s) && s.id !== game.pid) drawShip(view, s, false, p);
+  if (p) { drawOwnMark(view, w, p, dt); drawShip(view, p, true); }
   drawBeams(view, w);
   fx.draw(view, running ? dt : 0);
   drawVignette(view);

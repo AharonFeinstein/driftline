@@ -4,11 +4,11 @@ import { convoyLead, think, followRoute } from '../ai/pilot';
 import { rnd, TAU } from '../sim/math';
 import { step } from '../sim/step';
 import { bayPos, maxMissiles } from '../sim/capital';
-import { isCapital, isHauler, isPod } from '../sim/targets';
+import { closestTarget, isCapital, isHauler, isPod } from '../sim/targets';
 import { jumpOut } from '../sim/jump';
 import { COOP, DEFAULT_LOADOUT, MISSILES, OPENING, RESCUE, SHIPS } from '../sim/tuning';
 import type { Command, Loadout, Ship, SimEvent, World } from '../sim/types';
-import { byId, createWorld, makeAce, nearestHostile, spawnShip } from '../sim/world';
+import { byId, createWorld, makeAce, spawnShip } from '../sim/world';
 import { check, newMissionState, placeRocks, spawnGroup, type Act, type MissionDef, type MissionState } from './mission';
 import { MISSIONS } from './missions';
 import { ACE_DOWN, ACE_FLEE, ACE_NAME, aceEscaped, BAY_LINE, beamWarning, chance, CONTROL, HAULER_BREACH, KILL_LINES, MISSILE_WARNING, named, OPENING_LINE, ORDER_REPLIES, pick, together, WAVE_LINES, WING_KILL_LINES, WINGMEN, wingDownLine, wingGoneLine } from './chatter';
@@ -529,8 +529,8 @@ export function tickGame(g: Game, playerCmd: Command, dt: number, others: Comman
     if (!s) return;
     const cmd = { ...c };
     if (cmd.tgt === undefined && !isPod(s) && !byId(w, s.tgt) && !w.ships.some((o) => o.subs?.some((x) => x.id === s.tgt && x.hp > 0))) {
-      const n = nearestHostile(w, s);
-      if (n) cmd.tgt = n.id;
+      const id = closestTarget(w, s);
+      if (id !== undefined) cmd.tgt = id;
     }
     cmds[s.id] = cmd;
   };

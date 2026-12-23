@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { aimHelp, assist, ASSIST, newAssist, pickTarget } from '../src/input/assist';
+import { aimHelp, assist, ASSIST, newAssist, pressTarget } from '../src/input/assist';
+import { closestTarget } from '../src/sim/targets';
 import { cl } from '../src/sim/math';
 import { STEP, step } from '../src/sim/step';
 import type { Command, Shot } from '../src/sim/types';
@@ -112,12 +113,40 @@ describe('phone aim help', () => {
 });
 
 describe('phone assists', () => {
-  it('auto-targets the enemy ahead over a closer one behind', () => {
+  it('auto-targets the closest enemy, whichever way it is, fighters before a capital ship', () => {
     const w = arena();
     const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me');
-    const ahead = spawnShip(w, 'raider', 1, 900, 0, 0, 'ahead');
-    spawnShip(w, 'raider', 1, -600, 0, 0, 'behind');
-    expect(pickTarget(w, p, 0)).toBe(ahead.id);
+    spawnShip(w, 'raider', 1, 900, 0, 0, 'ahead');
+    const behind = spawnShip(w, 'raider', 1, -600, 0, 0, 'behind');
+    spawnShip(w, 'destroyer', 1, 0, 500, 0, 'big');
+    expect(closestTarget(w, p)).toBe(behind.id);
+  });
+
+  it('Target steps outward from the closest, never back, and what it picks is kept; when that dies, the closest comes next', () => {
+    const w = arena(), p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'), st = newAssist();
+    const e = [300, 500, 700, 900].map((x, i) => spawnShip(w, 'raider', 1, x, 0, 0, `r${i}`));
+    spawnShip(w, 'destroyer', 1, 0, 600, 0, 'big');
+    const press = () => { p.tgt = pressTarget(st, w, p)!; return p.tgt; };
+    expect([press(), press()]).toEqual([e[0].id, e[1].id]);
+    e[0].x = 800; e[2].x = 250; // they swap about: still one it hasn't been to
+    expect(press()).toBe(e[2].id);
+    expect(press()).toBe(e[3].id);
+    st.manual = p.tgt;
+    for (let i = 0; i < 90; i++) { const c: Command = {}; assist(st, w, p, c, STEP); expect(c.tgt).toBeUndefined(); }
+    e[3].dead = true; w.ships = w.ships.filter((s) => !s.dead);
+    const c: Command = {}; assist(st, w, p, c, STEP);
+    expect(c.tgt).toBe(e[2].id);
+    w.t += ASSIST.again + 1; p.tgt = e[1].id;
+    expect(press()).toBe(e[2].id); // after a pause: the closest again
+  });
+
+  it('with only a capital ship about, Target steps through her parts in order; a dead part hands on to the closest live one', () => {
+    const w = arena(), p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'), st = newAssist(), d = spawnShip(w, 'destroyer', 1, 900, 0, 0, 'big');
+    const got = d.subs!.map(() => { w.t += 10; return (p.tgt = pressTarget(st, w, p)!); });
+    expect(got).toEqual([d.id, ...d.subs!.slice(0, -1).map((x) => x.id)]);
+    p.tgt = d.subs![1].id; d.subs![1].hp = 0;
+    const next = closestTarget(w, p);
+    expect(d.subs!.some((x) => x.id === next && x.hp > 0)).toBe(true);
   });
 
   it('while Guns is locked on a target it keeps it, even when a better one comes along', () => {
@@ -127,9 +156,9 @@ describe('phone assists', () => {
     p.tgt = far.id;
     spawnShip(w, 'raider', 1, 300, 0, 0, 'near'); // much better: close, dead ahead
     const st = newAssist();
-    for (let i = 0; i < 120; i++) { const c: Command = {}; assist(st, w, p, c, 0, STEP, true); expect(c.tgt).toBeUndefined(); }
+    for (let i = 0; i < 120; i++) { const c: Command = {}; assist(st, w, p, c, STEP, true); expect(c.tgt).toBeUndefined(); }
     const c: Command = {};
-    for (let i = 0; i < 120 && c.tgt === undefined; i++) assist(st, w, p, c, 0, STEP, false);
+    for (let i = 0; i < 120 && c.tgt === undefined; i++) assist(st, w, p, c, STEP, false);
     expect(c.tgt).not.toBe(far.id); // let go: it switches
     expect(c.tgt).toBeDefined();
   });
@@ -142,22 +171,22 @@ describe('phone assists', () => {
     const st = newAssist();
     st.manual = picked.id; p.tgt = picked.id;
     const c: Command = {};
-    assist(st, w, p, c, 0, STEP);
+    assist(st, w, p, c, STEP);
     expect(c.tgt).toBeUndefined(); // kept the hand-picked one
     expect(c.fire).toBeFalsy(); // 2 km: out of gun range
     st.manual = undefined; st.next = 0;
     const c2: Command = {};
-    assist(st, w, p, c2, 0, STEP);
+    assist(st, w, p, c2, STEP);
     expect(c2.tgt).toBe(near.id);
     p.tgt = near.id;
     const c3: Command = {};
     w.shots.push({ k: 'm', x: 200, y: 0, vx: -500, vy: 0, team: 1, o: near.id, dmg: 55, life: 3, tg: p.id });
-    assist(st, w, p, c3, 0, STEP);
+    assist(st, w, p, c3, STEP);
     expect(c3.fire).toBeFalsy(); // auto-fire is off for now (owner)
     expect(c3.cm).toBe(true);
     ASSIST.autoFire = true;
     const c4: Command = {};
-    assist(st, w, p, c4, 0, STEP);
+    assist(st, w, p, c4, STEP);
     ASSIST.autoFire = false;
     expect(c4.fire).toBe(true); // in the cone and range, when switched on
   });
@@ -171,22 +200,10 @@ describe('phone assists', () => {
     let launched = false;
     for (let i = 0; i < 120 && !launched; i++) {
       const c: Command = {};
-      assist(st, w, p, c, 0, STEP);
+      assist(st, w, p, c, STEP);
       for (const e of step(w, { [p.id]: c }, STEP)) if (e.t === 'mis' && e.id === p.id) launched = true;
     }
     expect(launched).toBe(true);
-  });
-});
-
-describe('auto-target', () => {
-  it('auto-target only picks enemies ahead of where you are heading', () => {
-    const w = arena();
-    const p = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me');
-    spawnShip(w, 'raider', 1, 0, 400, 0, 'beside'); // 90 deg off
-    expect(pickTarget(w, p, 0)).toBeUndefined();
-    const ahead = spawnShip(w, 'raider', 1, 2000, 900, 0, 'ahead'); // ~24 deg off, far
-    expect(pickTarget(w, p, 0)).toBe(ahead.id);
-    expect(pickTarget(w, p, Math.PI / 2)).not.toBe(ahead.id); // steering toward the one beside
   });
 });
 
@@ -203,5 +220,27 @@ describe('on-target bracket', () => {
     expect(onTarget(p, tg)).toBe(false); // straight at it: the bolts arrive after it has moved on
     const L = lead(p, tg, gunSpec(p).speed); p.a = Math.atan2(L.y, L.x);
     expect(onTarget(p, tg)).toBe(true);
+  });
+});
+
+describe('wingmen keep clear of you', () => {
+  it('a wingman whose attack run crosses over you goes round, and still gets to its target', async () => {
+    const { think } = await import('../src/ai/pilot'); const { step } = await import('../src/sim/step');
+    const run = (human: boolean) => {
+      const w = arena();
+      const me = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'); me.ai = !human; me.assist = false;
+      const l = spawnShip(w, 'wing', 0, -700, 5, 0, 'Lark'); l.mode = 'attack';
+      const foe = spawnShip(w, 'raider', 1, 1200, 0, 0, 'foe'); foe.ai = false; foe.hull = 1e6; me.tgt = foe.id;
+      let close = Infinity, reach = Infinity;
+      for (let i = 0; i < 240; i++) {
+        step(w, { [l.id]: think(w, l, me, STEP) }, STEP);
+        close = Math.min(close, Math.hypot(l.x - me.x, l.y - me.y)); reach = Math.min(reach, Math.hypot(l.x - foe.x, l.y - foe.y));
+      }
+      return { close, reach };
+    };
+    const r = run(true), straight = run(false);
+    expect(straight.close).toBeLessThan(40); // another AI ship: straight over it
+    expect(r.close).toBeGreaterThan(60);
+    expect(r.reach).toBeLessThan(straight.reach + 150);
   });
 });

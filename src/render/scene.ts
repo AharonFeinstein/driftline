@@ -1,6 +1,6 @@
 // The world: space, planet, shots, ships with visible thrusters, and the predicted path.
 import { drawRolled, drawTipTrails, rollOf } from './roll';
-import { TAU } from '../sim/math';
+import { cl, TAU } from '../sim/math';
 import { rockVel } from '../sim/capital';
 import { BAY, BEAM, ROCK, SHIPS } from '../sim/tuning';
 import { isCapital, isHauler, subPos } from '../sim/targets';
@@ -317,12 +317,14 @@ export function drawShots(v: View, w: World): void {
 const shadows: Partial<Record<Ship['kind'], Path2D>> = {};
 const shadowPath = (k: Ship['kind']): Path2D => (shadows[k] ??= new Path2D(SHIPS[k].path));
 
-export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
+export function drawShip(v: View, s: Ship, isPlayer: boolean, own?: Ship): void {
   if (isCapital(s)) { drawCapital(v, s); return; }
   const { ctx } = v, k = SHIPS[s.kind], z = v.cam.z;
   const [x, y] = toScreen(v, s.x, s.y);
   if (x < -90 || y < -90 || x > v.W + 90 || y > v.H + 90) return;
   const sc = k.r / 15;
+  // a friendly passing over your own ship is see-through and drops its name, so you don't lose yourself
+  const over = own && s.team === own.team ? cl(1 - (Math.hypot(s.x - own.x, s.y - own.y) - OVER.full) / (OVER.start - OVER.full), 0, 1) : 0;
   // dodging: a barrel roll (roll.ts), with the wingtips' trails under it
   const roll = rollOf(s.id), size = z * SHIP_ART_SCALE * (roll?.size ?? 1), flat = roll ? Math.cos(roll.a) : 1;
   drawTipTrails(v, s.id, s.x, s.y, s.a, k.r * SHIP_ART_SCALE * 0.85, k.r * 0.4);
@@ -330,6 +332,7 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
   ctx.translate(x, y);
   ctx.rotate(s.a);
   ctx.scale(size, size);
+  const seen = 1 - over * (1 - OVER.alpha);
   // over a carrier deck: a shadow on the runway, closer under the ship once it has landed
   if (s.deck !== undefined) {
     const off = (s.inBay ? 2.5 : 7) / SHIP_ART_SCALE, c = Math.cos(-s.a), n = Math.sin(-s.a);
@@ -343,7 +346,8 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
   const bx = -k.r * 0.8;
   ctx.globalCompositeOperation = 'lighter';
   const tf = Math.max(0, s.tf);
-  drawGlow(ctx, s.abOn ? '#ffb070' : '#6fd8ff', bx, 0, (6 + tf * 10 + (s.abOn ? 10 : 0)) * sc, 0.35 + tf * 0.5);
+  drawGlow(ctx, s.abOn ? '#ffb070' : '#6fd8ff', bx, 0, (6 + tf * 10 + (s.abOn ? 10 : 0)) * sc, (0.35 + tf * 0.5) * seen);
+  ctx.globalAlpha = seen; // (drawGlow resets it)
   if (tf > 0.02) {
     const L = (s.abOn ? 46 : 22) * tf * sc * (0.85 + Math.random() * 0.3);
     const g = ctx.createLinearGradient(bx, 0, bx - L, 0);
@@ -356,21 +360,51 @@ export function drawShip(v: View, s: Ship, isPlayer: boolean): void {
   if (s.tf < -0.05) for (const side of [-1, 1]) drawGlow(ctx, '#bfe8ff', k.r * 0.75, side * k.r * 0.4 * flat, 5 * sc * (0.5 - s.tf), 0.8);
   if (Math.abs(s.ts) > 0.05) drawGlow(ctx, '#bfe8ff', 0, (s.ts > 0 ? -1 : 1) * k.r * 0.6 * flat, 5 * sc * (0.5 + Math.abs(s.ts)), 0.8);
   ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = seen;
   // hull: the cached detailed sprite (see shipArt.ts): player, wingman or enemy livery
   const sp = shipSprite(s.kind, isPlayer ? 'player' : s.team ? 'enemy' : 'wing', s.id);
   if (roll) drawRolled(ctx, sp.img, sp.ex, sp.ey, roll.a, roll.dir);
   else ctx.drawImage(sp.img, -sp.ex, -sp.ey, sp.ex * 2, sp.ey * 2);
+  ctx.globalAlpha = 1;
   // damaged fighters trail sparks from a hull breach
   if (s.hull < k.hull * 0.35 && Math.random() < 0.5) drawGlow(ctx, '#ff9a50', -k.r * 0.2, (Math.random() - 0.5) * k.r, 3 * sc, 0.8);
   ctx.restore();
   // (shield hits light the shell up in fx.ts shieldHit)
-  if (labels && s.team === 0 && !isPlayer) txt(ctx, s.name + (s.mode === 'form' ? ' (on wing)' : ''), x, y - (k.r * SHIP_ART_SCALE + 16) * z, C.fr, 13, 'center');
+  if (labels && s.team === 0 && !isPlayer && !over) txt(ctx, s.name + (s.mode === 'form' ? ' (on wing)' : ''), x, y - (k.r * SHIP_ART_SCALE + 16) * z, C.fr, 13, 'center');
   // the enemy ace is always named, in gold, so you know who you're dueling
   if (s.ace) {
     txt(ctx, `★ ${s.name}${s.fleeing ? ' (breaking off)' : ''}`, x, y - (k.r * SHIP_ART_SCALE + 16) * z, '#ffcf5a', 13, 'center');
     ctx.strokeStyle = 'rgba(255,207,90,.55)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(x, y, (k.r * SHIP_ART_SCALE + 6) * z, 0, Math.PI * 2); ctx.stroke();
   }
+}
+
+/** Friendlies fade from `start` m of your ship down to `alpha` at `full` m. */
+const OVER = { start: 130, full: 60, alpha: 0.35 };
+/** Your own ship's marker: base strength, what a crowd adds, within `near` m; smallest radius on screen (px). */
+const OWN = { base: 0.3, crowd: 0.65, near: 500, full: 3, min: 24, col: '255,255,255' };
+let ownK = -1; // not drawn yet
+/**
+ * A white ring with a pointer at the nose, under your own ship (owner: "when battle is very busy with wingmen, i loose track
+ * of which ship is mine"). Faint when you're alone, bright with other fighters around. Nothing else in the game wears it.
+ */
+export function drawOwnMark(v: View, w: World, p: Ship, dt: number): void {
+  let n = 0;
+  for (const s of w.ships) if (s !== p && !s.dead && !isCapital(s) && Math.hypot(s.x - p.x, s.y - p.y) < OWN.near) n++;
+  const want = OWN.base + OWN.crowd * Math.min(1, n / OWN.full);
+  ownK = ownK < 0 ? want : ownK + (want - ownK) * Math.min(1, dt * 4);
+  const { ctx } = v, [x, y] = toScreen(v, p.x, p.y), r = Math.max(OWN.min, (SHIPS[p.kind].r * SHIP_ART_SCALE + 9) * v.cam.z);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(p.a);
+  ctx.globalCompositeOperation = 'lighter';
+  drawGlow(ctx, '#bfe4ff', 0, 0, r * 1.9, ownK * 0.4);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = `rgba(${OWN.col},${ownK})`; ctx.fillStyle = ctx.strokeStyle;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0.3, Math.PI * 2 - 0.3); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(r + 9, 0); ctx.lineTo(r - 1, -6); ctx.lineTo(r - 1, 6); ctx.fill();
+  ctx.restore();
 }
 
 /** Dotted path: where the ship will be over the next seconds if the pilot keeps doing this. */

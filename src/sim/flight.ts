@@ -62,6 +62,13 @@ export function fly(s: Ship, c: Command, P: Planet, dt: number): void {
     const wantL = st * cruise * FLIGHT.assistStrafe;
     af = cl((wantF - vf) * FLIGHT.assistGain - gf, -rev, fwd);
     al = cl((wantL - vl) * FLIGHT.assistGain - gl, -side, side);
+  } else if (s.agile) {
+    // phones: the same thrusters and slide, but the stick asks for a speed (AGILE). A dodge gets to throw the ship first
+    const N = FLIGHT.newtonian, top = k.cruise * FLIGHT.structural * (ab ? AB.speed : 1);
+    fwd *= N.thrust; rev *= N.thrust; side *= N.thrust;
+    const thrown = DODGE.cooldown - (s.dcd ?? 0) < DODGE.over;
+    af = cl((th * top * (th < 0 ? FLIGHT.assistReverse : 1) - vf) * AGILE.chase, -rev, fwd);
+    al = cl((st * top * FLIGHT.assistStrafe - vl) * (thrown ? AGILE.thrown : AGILE.side), -side, side);
   } else {
     // softened Newtonian: raw thrust; sideways slides settle unless you're strafing; a little drag along the nose
     const N = FLIGHT.newtonian;
@@ -70,6 +77,7 @@ export function fly(s: Ship, c: Command, P: Planet, dt: number): void {
     al = st !== 0 ? st * side : cl(-vl * N.slip, -side, side);
   }
   s.tf = af >= 0 ? af / fwd : af / rev;
+  if (s.agile && !s.assist && th > 0) s.tf = Math.max(s.tf, th * 0.6); // holding speed: the engine stays lit
   s.ts = al / side;
   s.abOn = ab;
 

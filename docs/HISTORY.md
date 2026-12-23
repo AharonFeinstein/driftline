@@ -977,3 +977,28 @@ bar over the action, and no sound at all (scene events never reached sound.ts). 
 - "there isnt enough emotion in the wingmen dialog recordings": Kokoro has no emotion control. Chatterbox (MIT, `~/chatterbox-tts`) copies the same two voices with an
   exaggeration setting; 3-8 takes a line, kept only if Whisper hears the right words, then the most pitch movement that still sounds like them. Both wingmen used to
   say identical lines; now each has their own. Its recordings carry an inaudible Perth watermark.
+
+### Losing your ship, the phone stick, and targeting (2026-12-22)
+Owner: "sometimes when battle is very busy with wingmen, i loose track of which ship is mine", then "the issue is when wingmen are crossing over you
+back and forth"; "we need alter the joystick movement as sometime i find myself flying out of the field, i guess because its not moving forward as much
+as i expect"; "target button should target next closest target and auto target the next closest after that".
+- **Wingmen crossing**: they steered round rocks and hulls but never round you. `clearPilots` (`CLEAR`): one that will pass within 140 m in the next 1.2 s
+  slides round, aim unchanged (90 m in formation, whose slot is ~100 m off). Breakwater bot, 4 seeds: crossings 22 -> 7 a minute, a wingman over you
+  8.5% -> 1.3% of battle time, enemies down 132 both. Drawing: white ring + nose pointer (`OWN`), own ship last, friendlies within 130 m fade to 35% and
+  lose their label (`OVER`).
+- **Stick**: it was raw thrust, so any steady push ended at top speed (566 m/s) and a light push after a turn barely touched the old momentum: full
+  speed, turn 90 deg with a 30 px push = still flying 72 deg off after 4 s, 2.2 km wide. Now a throttle (`AGILE.chase` 7 along the nose, `side` 3 across):
+  the same turn is on course in 1.2 s, 211 m wide; full push 1.55 -> 0.73 s, 557 -> 247 m. Top speed unchanged; 32 px holds 136 m/s, 40 px 238, 48 px 344
+  (after 0.5 s: 34 -> 133, 96 -> 231, 188 -> 328). `TOUCH_STICK.curve` 2 -> 1.1. Just after a dodge the side braking is `thrown` 0.6 so the throw survives:
+  straight 89 -> 114 m, but mid-turn 131 -> 119, 210 -> 183, 257 -> 210. Keys, mouse and gamepad unchanged.
+- **Targeting**: `closestTarget` (fighters first, capitals count 1500 m further; a dead part hands on to the closest live part of the same ship) replaces the
+  phone's ahead-only cone, which is safe now that nothing turns the nose toward a target far off it. `nextTarget`/`pressTarget`: outward from the closest,
+  skipping ones just seen; 3 s without a press starts over.
+- Test trap: `spawnShip` gives the AI's assist controller; a test of the player's flight must set `assist = false` (two phone tests weren't).
+- Balance: Ore Lane 11/16 (was 10), Lifeline 5/12; Breakwater bot (K=2, 12 seeds) 5 wins, build 57 4.
+
+### Breakwater wave 6 eased (2026-12-22)
+Owner: "im having trouble getting through the second to last wave". The bot (K=2, 12 seeds) agreed: 5 of 12 got through, 6 of the 7 losses in wave 6. By then
+most wingmen are gone for good, so every enemy hunting the escort (`hunt: 'escorts'`) landed on the player (up to 11 at once). `HUNT.onPilot` 4: past
+that they go for the transports. Alone it stopped the pile-up (11 -> 4-5) but still 5 of 12; with wave 6 at 19 ships (bomber 6 -> 5, raider 9 -> 8) 8 of 12;
+at 17 ships also 8, so 19 it is. Waves 1-5 and 7 unchanged.

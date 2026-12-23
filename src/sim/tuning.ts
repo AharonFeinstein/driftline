@@ -191,8 +191,13 @@ export const GUN_PORTS: Partial<Record<ShipKind, [number, number]>> = { fighter:
 /**
  * Phone handling (Command.agile): on a phone the nose follows the stick, so it has to come round fast.
  * Multiplies max turn rate, angular acceleration and thruster acceleration.
+ * The stick is a throttle there: how far it's pushed is the share of top speed the ship goes for, and `chase` (1/s) is how
+ * hard the thrusters go for it along the nose, and `side` across it (`thrown` just after a dodge, so it isn't cancelled), old momentum included. As raw thrust (before), a light push after a turn left the ship
+ * flying the old way at full speed for as long as it was held (owner: "i find myself flying out of the field").
  */
-export const AGILE = { turn: 1.8, angAcc: 2.2, accel: 1.5 };
+export const AGILE = { turn: 1.8, angAcc: 2.2, accel: 1.5, chase: 7, side: 3, thrown: 0.6 };
+/** Closest target (targets.ts): a capital ship counts as this much further away (m), so fighters come first; Target steps through fighters this close (m) before anything else. */
+export const TARGETING = { capital: 1500, near: 2600 };
 export const MISSILE = { dmg: 55, life: 6 / PACE, speed: 640 * PACE, accel: 520 * PACE, turn: 3.4, launch: 160 * PACE, lockTime: 1.2, lockRange: 1500, lockCone: 0.35, cooldown: 0.8 };
 /** Capital-ship systems. */
 export const TURRET = { range: 1150, speed: 760 * PACE, life: 1.45 / PACE, dmg: 4, cooldown: 0.7, turn: 2.2, cone: 0.12 };
@@ -394,8 +399,9 @@ export const ROUTE = { reach: 140 };
 /**
  * Enemies with a `hunt` (Breakwater's waves) share their targets out: each one already on a target makes it look this
  * much further away (m), so they don't all pick the nearest ship (owner: "the enemies seem to concentrate on the player").
+ * At most `onPilot` hunt one human pilot at a time: with the wingmen gone they'd all end up on you, so the rest go for the convoy.
  */
-export const HUNT = { crowd: 1100 };
+export const HUNT = { crowd: 1100, onPilot: 4 };
 /** Raiders go after any escort fighter within this range before attacking haulers. */
 export const RAIDER_SCREEN = 1800;
 /**
@@ -414,14 +420,21 @@ export const WING_CAPITAL = { range: 5000, order: [['turret', 'beam'], ['shieldg
 export const WING_AUTO = { leash: 3500, protect: 1500, onLeader: 800, bomber: 400, leaderWeight: 0.5, rethink: 0.01, retreatHull: 0.35 };
 /** Look ahead this far (s) and keep this margin (m) from capital hulls. */
 export const AVOID = { ahead: 0.9, margin: 70 };
+/**
+ * Wingmen keep clear of the human pilots (owner: "i loose track of which ship is mine ... when wingmen are crossing over you
+ * back and forth"): one that will pass within `r` m of a pilot in the next `ahead` s slides out of the way, up to `push` x
+ * cruise, still aiming where it was. Flying formation (its slot is ~100 m off) the distance is `form`.
+ */
+export const CLEAR = { r: 140, form: 90, ahead: 1.2, push: 1.3 };
 
 // ---- Phone input (input/command.ts, input/assist.ts aimHelp) ----
 /**
  * Phone Move stick, speed against push (owner, 2026-12-22: "make it easier to allow turning with less forward
  * movement"). Within `turnOnly` px of where the thumb landed the nose turns but the ship doesn't speed up; past it
- * the speed rises as ((push - turnOnly) / (edge - turnOnly)) ^ `curve`, reaching cruise at the stick edge (STICK_R).
+ * the speed rises as ((push - turnOnly) / (edge - turnOnly)) ^ `curve`, reaching top speed at the stick edge (STICK_R).
+ * `curve` was 2 while the stick was raw thrust (any push got to top speed in the end); as a throttle it can be nearly even.
  */
-export const TOUCH_STICK = { turnOnly: 20, curve: 2 };
+export const TOUCH_STICK = { turnOnly: 20, curve: 1.1 };
 /**
  * Phone aim help (owner, 2026-12-22: replaced the Guns slide and gimballed guns). The nose still only goes where
  * the stick points; these make a thumb precise. The pilot sets `snap` and `friction` levels 0-5 on the pause card.

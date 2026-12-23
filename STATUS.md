@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-22 (smooth motion on 120 Hz screens)_
+_Last updated: 2026-12-22 (own-ship ring, wingmen keep clear, phone stick is a throttle, closest-first targeting)_
 
 ## Where the game is
 
@@ -23,14 +23,17 @@ narrated intro played as live engine scenes. Published as an installable web app
   since the last step, so 120 Hz screens don't show a double image. Drawing only: the world is put back exactly.
 - **Dodge = barrel roll** (`render/roll.ts`, `ROLL`): every fighter that dodges rolls once toward that side (0.6 s), with wingtip
   trails; drawing only. The camera hangs back (`DODGE_CAM`) so you see the ship slide across. Owner to judge speed and look.
+- **Finding yourself** (owner: lost track of the ship when wingmen cross over): white ring with a nose pointer (`drawOwnMark`, brighter in a crowd),
+  own ship drawn on top, friendlies over you fade and drop their name (`OVER`), and AI wingmen go round human pilots (`CLEAR`, pilot.ts `clearPilots`).
 - **HUD markers** (hud.ts `drawNav`, `drawTargetArrow`; `render/edge.ts`): drawn last, on top of the cards, and arrows slide in to
   stay clear of them (`cover()` lists the cards each frame).
 - **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
-  phones: floating Move stick (nose follows it; first 20 px only turn, then speed on a curve: `TOUCH_STICK`) + Guns/Missile; no slide, no gimbal. Aim help (`AIM_HELP`, input/assist.ts
+  phones: floating Move stick (nose follows it; first 20 px only turn, then it's a throttle: push = share of top speed, old momentum braked away: `TOUCH_STICK`, `AGILE`) + Guns/Missile; no slide, no gimbal. Aim help (`AIM_HELP`, input/assist.ts
   `aimHelp`): steadied stick; stick (or, let go, the nose) on the target snaps the nose to its lead point; friction on target; levels 0-5 for
   snap (default 3) and friction (default 0, off) on the phone pause card; only a still thumb is smoothed. Target bracket goes bright white when bolts fired now would
-  hit (all devices); lead marker desktop only. Wing guns fire straight, side by side (owner prefers it to converging). Auto-target only
-  ahead (~60 deg), never switches while firing.
+  hit (all devices); lead marker desktop only. Wing guns fire straight, side by side (owner prefers it to converging). Target button (all
+  devices): the closest enemy, then the next one out each press (`nextTarget`; alone with a capital, her parts in order). When a target dies the closest is
+  next, whichever way it is; the phone never switches while firing or off a hand-picked target.
 - **Combat**: 4 guns, 3 missile types (loadouts, unlocks per mission), locks, flares, shields, power routing.
   Pace 15% slower than before (`PACE`, turn rates unchanged); kills easier (`KILL`: Heron guns +25%, enemies weaker).
   Shields are graded (`SHIELD_LEAK`): the fuller the shield the more of a hit it stops; hits light the shell up
@@ -55,7 +58,9 @@ narrated intro played as live engine scenes. Published as an installable web app
   those who ejected in time (`COOP.eject` 50%), the rest are gone for good. Waves come 20 s after the last is beaten; the convoy holds at the field edges if
   needed. Wave 7 is a huge alert ("contacts inbound"); as it arrives one battle carrier (Resolute) jumps in side on between it and the convoy and
   lays a wall of flak (`FLAK`, `wallAt`); the transports stop behind her until every enemy is gone, then leave through rifts she opens. Win if
-  any transport arrives. Tuned up twice (2026-12-22; it tips fast from easy to unwinnable, see HISTORY); owner to judge.
+  any transport arrives. At most 4 enemies hunt one pilot
+  (`HUNT.onPilot`), the rest go for the transports. Tuned up twice, then wave 6 eased 21 -> 19 ships (owner stuck there, 2026-12-22; it tips fast from easy to
+  unwinnable, see HISTORY); owner to judge.
 - **Jumping** (owner): gates link the stars; a ship with a jump drive can make short jumps inside a system by itself (raiders, Vesk, carriers); haulers have no
   drive and need a gate or a carrier's rift. Drawn as a tear the ship slides out of (`fx.ts drawRift`, `scene.ts riftAt`).
 - **Ship art**: generated sprites (`src/render/sprites/*.webp`, `scripts/sprites.py`: Gemini from concept sheets

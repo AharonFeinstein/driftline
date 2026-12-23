@@ -11,6 +11,8 @@ const SHIP_SCREEN: [number, number] = [400, 300];
 function fighter(a: number) {
   return spawnShip(createWorld(), 'fighter', 0, 5000, 0, a, 'test');
 }
+/** Flies as a player does in the game (spawned ships get the AI pilots' assist controller). */
+function pilot(a: number) { const s = fighter(a); s.assist = false; return s; }
 function flyWithKeys(a: number, held: string[], seconds: number, mouse?: [number, number]) {
   const s = fighter(a);
   for (const k in keys) keys[k] = false;
@@ -77,16 +79,30 @@ describe('touch: move stick + Guns / Missile buttons', () => {
   });
 
   it('a short push turns the nose with almost no speed; a full push still reaches cruise', () => {
-    const short = fighter(0); // facing right
+    const short = pilot(0); // facing right
     touch.active = true; touch.mx = 0; touch.my = 0.15; // ~19 px down
     for (let t = 0; t < 1.5; t += 1 / 60) fly(short, buildCommand(short, SHIP_SCREEN, 'simple'), NO_GRAVITY, 1 / 60);
     expect(Math.cos(short.a - Math.PI / 2)).toBeGreaterThan(0.9); // turned to point down
     expect(Math.hypot(short.vx, short.vy)).toBeLessThan(15);
-    const full = fighter(0);
+    const full = pilot(0);
     touch.mx = 1; touch.my = 0;
     for (let t = 0; t < 4; t += 1 / 60) fly(full, buildCommand(full, SHIP_SCREEN, 'simple'), NO_GRAVITY, 1 / 60);
     expect(full.vx).toBeGreaterThan(SHIPS.fighter.cruise * 0.9);
-    expect(touchSpeed(0.5)).toBeLessThan(0.3);
+    expect(touchSpeed(0.5)).toBeLessThan(0.4); // about in step with the push, a little gentler
+    reset();
+  });
+
+  it('the phone stick is a throttle: a steady push holds a steady speed, and a turn sheds the old momentum', () => {
+    const s = pilot(0);
+    touch.active = true;
+    const go = (mx: number, my: number, secs: number) => { touch.mx = mx; touch.my = my; for (let t = 0; t < secs; t += 1 / 60) fly(s, buildCommand(s, SHIP_SCREEN, 'simple'), NO_GRAVITY, 1 / 60); };
+    go(0.6, 0, 1); const v1 = s.vx; go(0.6, 0, 3);
+    expect(v1).toBeGreaterThan(150);
+    expect(Math.abs(s.vx - v1)).toBeLessThan(20);
+    go(1, 0, 3); expect(s.vx).toBeGreaterThan(500);
+    go(0, 0.5, 1.5); // a gentle push down: it used to keep flying right at full speed
+    expect(Math.abs(s.vx)).toBeLessThan(60);
+    expect(s.vy).toBeGreaterThan(100);
     reset();
   });
 

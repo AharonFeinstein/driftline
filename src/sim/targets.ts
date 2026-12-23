@@ -1,7 +1,7 @@
 // A target is either a whole ship or one subsystem of a capital ship. Everything that aims
 // (locks, missiles, AI, HUD) goes through here, so subsystems are first-class targets.
 import { dist } from './math';
-import { SHIPS } from './tuning';
+import { SHIPS, TARGETING } from './tuning';
 import type { Ship, Subsystem, Team, World } from './types';
 
 export interface Target {
@@ -51,6 +51,41 @@ export function targetOf(w: World, id: number): Target | undefined {
 }
 
 /** Hostile targets for cycling: ships nearest first, each capital followed by its live subsystems. */
+/**
+ * The closest thing to fight: fighters before capital ships (TARGETING.capital). When the last target was a part that just
+ * died and its ship still flies, the closest live part of that ship.
+ */
+export function closestTarget(w: World, from: Ship): number | undefined {
+  const near = (o: { x: number; y: number }) => Math.hypot(o.x - from.x, o.y - from.y);
+  let best: number | undefined, bd = Infinity;
+  const hurt = w.ships.find((s) => !s.dead && s.team !== from.team && s.subs?.some((x) => x.id === from.tgt && !subAlive(x)));
+  if (hurt) {
+    for (const x of hurt.subs!) { if (!subAlive(x)) continue; const [px, py] = subPos(hurt, x), d = near({ x: px, y: py }); if (d < bd) { bd = d; best = x.id; } }
+    if (best !== undefined) return best;
+  }
+  for (const s of w.ships) {
+    if (s.dead || s.team === from.team || isPod(s)) continue;
+    const d = near(s) + (isCapital(s) ? TARGETING.capital : 0);
+    if (d < bd) { bd = d; best = s.id; }
+  }
+  return best;
+}
+
+/**
+ * The Target button: the closest enemy you haven't just stepped through (`seen`), so each press goes one further out and
+ * never back and forth as ships move. Nearby fighters first, then capital ships and their parts, then the rest. With no
+ * fighter near, on a capital ship it steps through her parts in order.
+ */
+export function nextTarget(w: World, from: Ship, seen: number[]): number | undefined {
+  const d = (s: Ship) => Math.hypot(s.x - from.x, s.y - from.y), all = w.ships.filter((s) => !s.dead && s.team !== from.team && !isPod(s)).sort((a, b) => d(a) - d(b));
+  const small = all.filter((s) => !isCapital(s)), near = small.filter((s) => d(s) < TARGETING.near).map((s) => s.id);
+  const parts = all.filter(isCapital).flatMap((s) => [s.id, ...(s.subs ?? []).filter(subAlive).map((x) => x.id)]);
+  const list = [...near, ...parts, ...small.filter((s) => d(s) >= TARGETING.near).map((s) => s.id)];
+  const at = parts.indexOf(from.tgt);
+  if (!near.length && at >= 0) return list[(at + 1) % list.length];
+  return list.find((id) => id !== from.tgt && !seen.includes(id)) ?? list.find((id) => id !== from.tgt) ?? list[0];
+}
+
 export function hostileTargets(w: World, from: Ship): number[] {
   const ships = w.ships.filter((s) => s.team !== from.team && !s.dead && !isPod(s)).sort((a, b) => dist(a, from) - dist(b, from));
   const out: number[] = [];

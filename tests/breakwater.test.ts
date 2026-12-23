@@ -260,3 +260,15 @@ describe('Breakwater', () => {
     expect(new Set(w.rocks!.map((x) => x.seed)).size).toBe(w.rocks!.length);
   });
 });
+
+describe('sharing targets out', () => {
+  it('with every wingman gone, only a few hunt the pilot and the rest go for the transports', async () => {
+    const { think } = await import('../src/ai/pilot'); const { createWorld, spawnShip } = await import('../src/sim/world'); const { HUNT } = await import('../src/sim/tuning');
+    const w = createWorld(3), me = spawnShip(w, 'fighter', 0, 0, 0, 0, 'me'); me.ai = false;
+    const t = spawnShip(w, 'transport', 0, -3000, 0, 0, 'transport');
+    const foes = Array.from({ length: 12 }, (_, i) => { const e = spawnShip(w, 'raider', 1, 900 + i * 60, i * 70, Math.PI, `r${i}`); e.hunt = 'escorts'; return e; });
+    for (const e of foes) think(w, e, me, 1 / 60);
+    expect(foes.filter((e) => e.tgt === me.id).length).toBe(HUNT.onPilot);
+    expect(foes.filter((e) => e.tgt === t.id).length).toBe(12 - HUNT.onPilot);
+  });
+});

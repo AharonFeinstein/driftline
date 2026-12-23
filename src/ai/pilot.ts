@@ -3,7 +3,7 @@
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl, dist, lead, rnd, wrapA } from '../sim/math';
 import { hitR, isCapital, isHauler, isPod, jumping, subAlive, targetOf, type Target } from '../sim/targets';
-import { ACE, AVOID, BEAM, CONVOY, DODGE, ESCORT, DODGERS, ENEMY_AI, FORM, GUN, GUNSHIP_AI, HUNT, RAIDER_SCREEN, RESCUE, ROUTE, SHIPS, STANDOFF, WARSHIP, WING_AUTO, WING_CAPITAL } from '../sim/tuning';
+import { ACE, AVOID, BEAM, CLEAR, CONVOY, FLIGHT, DODGE, ESCORT, DODGERS, ENEMY_AI, FORM, GUN, GUNSHIP_AI, HUNT, RAIDER_SCREEN, RESCUE, ROUTE, SHIPS, STANDOFF, WARSHIP, WING_AUTO, WING_CAPITAL } from '../sim/tuning';
 import type { Command, Ship, World } from '../sim/types';
 import { maxHull, nearestHostile } from '../sim/world';
 import { lockTime } from '../sim/step';
@@ -147,13 +147,18 @@ function beamDodge(w: World, s: Ship): number | undefined {
 function sharedPrey(w: World, s: Ship): Ship | undefined {
   const on = new Map<number, number>();
   for (const e of w.ships) if (e !== s && !e.dead && e.team === s.team && e.tgt >= 0) on.set(e.tgt, (on.get(e.tgt) ?? 0) + 1);
-  let best: Ship | undefined, bd = Infinity;
-  for (const o of w.ships) {
-    if (o.dead || o.team === s.team || isPod(o) || jumping(o) || (s.hunt === 'convoy' ? !isHauler(o) : isCapital(o))) continue;
-    const d = dist(o, s) + (on.get(o.id) ?? 0) * HUNT.crowd;
-    if (d < bd) { bd = d; best = o; }
-  }
-  return best;
+  const pick = (convoy: boolean): Ship | undefined => {
+    let best: Ship | undefined, bd = Infinity;
+    for (const o of w.ships) {
+      if (o.dead || o.team === s.team || isPod(o) || jumping(o) || (convoy ? !isHauler(o) : isCapital(o))) continue;
+      const n = on.get(o.id) ?? 0;
+      if (!o.ai && o.kind === 'fighter' && n >= HUNT.onPilot) continue; // enough on that pilot
+      const d = dist(o, s) + n * HUNT.crowd;
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  };
+  return pick(s.hunt === 'convoy') ?? pick(true);
 }
 
 function bestThreat(w: World, s: Ship, leader: Ship): Ship | undefined {
@@ -205,6 +210,27 @@ function chooseTarget(w: World, s: Ship, leader: Ship | undefined): Target | und
   s.tgt = pick ? pick.id : -1;
   t = pick ? targetOf(w, pick.id) : undefined;
   return t;
+}
+
+/** A wingman about to cross over a human pilot of its side slides round them instead (CLEAR); its aim and guns don't change. */
+function clearPilots(w: World, s: Ship, c: Command): Command {
+  const R = c.fire === undefined && s.ev <= 0 ? CLEAR.form : CLEAR.r; // (only a fighting pilot sets fire)
+  let px = 0, py = 0;
+  for (const o of w.ships) {
+    if (o.ai || o === s || o.dead || o.team !== s.team || o.kind !== 'fighter') continue;
+    const x = s.x - o.x, y = s.y - o.y, vx = s.vx - o.vx, vy = s.vy - o.vy, vv = vx * vx + vy * vy;
+    const t = vv > 1 ? cl(-(x * vx + y * vy) / vv, 0, CLEAR.ahead) : 0; // when it passes closest
+    let mx = x + vx * t, my = y + vy * t, m = Math.hypot(mx, my);
+    if (m >= R) continue;
+    const k = 1 - m / R;
+    if (m < 5) { const v = Math.sqrt(vv) || 1; mx = -vy / v; my = vx / v; m = 1; } // dead on: to one side
+    px += (mx / m) * k; py += (my / m) * k;
+  }
+  if (!px && !py) return c;
+  const cr = SHIPS[s.kind].cruise, fx = Math.cos(s.a), fy = Math.sin(s.a), f = (c.thrust ?? 0) * cr, l = (c.strafe ?? 0) * cr * FLIGHT.assistStrafe;
+  const p = CLEAR.push * cr * 2; // half way in already gets the full push
+  const n = Math.hypot(px, py), g = Math.min(p * n, CLEAR.push * cr) / n;
+  return { ...c, ...commandForVelocity(s, fx * f - fy * l + px * g, fy * f + fx * l + py * g) };
 }
 
 /** If the ship is about to fly into a capital hull, steer the velocity out and away from it. */
@@ -300,7 +326,7 @@ export function think(w: World, s: Ship, leader: Ship | undefined, dt: number): 
   if (s.kind === 'station') return { turn: 1 }; // a listening post just turns slowly
   if (isCapital(s)) return s.subs?.some((x) => x.kind === 'beam' || x.kind === 'turret') && s.team !== leader?.team ? warship(w, s) : {};
   if (s.fleeing) return flee(w, s);
-  return avoidHulls(w, s, fighterThink(w, s, leader, dt));
+  return avoidHulls(w, s, clearPilots(w, s, fighterThink(w, s, leader, dt)));
 }
 
 /**
