@@ -189,7 +189,7 @@ export const GUN = { speed: 950 * PACE, life: 0.9 / PACE, cost: 3 };
  */
 export const GUN_PORTS: Partial<Record<ShipKind, [number, number]>> = { fighter: [16, 14] };
 /**
- * Phone handling (Command.agile): on a phone the nose follows the stick, so it has to come round fast.
+ * Phone and mouse handling (Command.agile): the nose follows the stick (or the cursor), so it has to come round fast.
  * Multiplies max turn rate, angular acceleration and thruster acceleration.
  * The stick is a throttle there: how far it's pushed is the share of top speed the ship goes for, and `chase` (1/s) is how
  * hard the thrusters go for it along the nose, and `side` across it (`thrown` just after a dodge, so it isn't cancelled), old momentum included. As raw thrust (before), a light push after a turn left the ship
@@ -436,6 +436,12 @@ export const CLEAR = { r: 140, form: 90, ahead: 1.2, push: 1.3 };
  * `curve` was 2 while the stick was raw thrust (any push got to top speed in the end); as a throttle it can be nearly even.
  */
 export const TOUCH_STICK = { turnOnly: 20, curve: 1.1 };
+/**
+ * Mouse flying (owner, 2026-12-24: "make the ship move as the player moves mouse, so its more like on mobile"): the cursor is
+ * the stick and the ship its centre, in CSS px on screen. Closer than `hold` the nose keeps its heading (it would spin round a
+ * cursor lying on the ship); up to `turnOnly` the ship turns but brakes to a stop; from there the speed rises to full at `full`.
+ */
+export const MOUSE_STICK = { hold: 18, turnOnly: 60, full: 240, curve: 1.1 };
 /**
  * Phone aim help (owner, 2026-12-22: replaced the Guns slide and gimballed guns). The nose still only goes where
  * the stick points; these make a thumb precise. The pilot sets `snap` and `friction` levels 0-5 on the pause card.

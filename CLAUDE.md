@@ -148,7 +148,8 @@ scripts/          inline.mjs (single-file build), shot.mjs + wkshot.swift (scree
 - The player has one flight mode (owner's call): softened Newtonian. Stick = raw thrust; sideways slides
   die away and, with the stick centred, retro thrusters brake (`FLIGHT.newtonian`); structural speed limit.
   No assist toggle for players. On phones the same thrusters fly it, but the Move stick is a throttle: how far it's pushed is
-  the share of top speed the ship goes for, and old momentum is braked away (`AGILE.chase`/`side`).
+  the share of top speed the ship goes for, and old momentum is braked away (`AGILE.chase`/`side`). The mouse flies the same way: the
+  cursor is the stick and the ship its centre (`MOUSE_STICK`); held W A S D take over.
 - AI pilots fly with the assist controller (`Ship.assist`): stick = wanted velocity in the ship frame,
   thrusters chase it, gravity included, each capped by its own strength (`fwd`, `rev`, `side`).
 - The HUD draws `predictPath()` (where you'll be in 2.5 s if you keep doing this) and the thrusters that

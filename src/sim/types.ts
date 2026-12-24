@@ -67,7 +67,7 @@ export interface Ship extends Body {
   dcd?: number;
   /** side the last along-the-path dodge was thrown (1 right of the velocity, -1 left) */
   dside?: number;
-  /** flying with phone handling this step (set from Command.agile) */
+  /** flying with phone / mouse handling this step (set from Command.agile) */
   agile?: boolean;
   /** training: the hull never drops below this (the ship can't be destroyed) */
   minHull?: number;
@@ -220,7 +220,7 @@ export interface Command {
   thrust?: number;
   strafe?: number;
   fire?: boolean;
-  /** phone handling: faster turning and harder acceleration (AGILE in tuning.ts) */
+  /** phone / mouse handling: faster turning and harder acceleration (AGILE in tuning.ts) */
   agile?: boolean;
   missile?: boolean;
   ab?: boolean;

@@ -1,14 +1,15 @@
 // Turn device state into the player's Command. The sim never sees devices.
 //
 // Schemes:
-// - simple (default with a mouse): the mouse aims, the keys move relative to the ship:
-//   W forward along the nose, S back, A/D strafe left/right. Without a mouse, A/D turn instead.
+// - simple (default with a mouse): the ship flies toward the cursor, faster the further away it is, and brakes with the
+//   cursor close to it (MOUSE_STICK), like the phone stick. While a move key is held the keys fly instead and the mouse
+//   only aims: W forward along the nose, S back, A/D strafe left/right. Without a mouse, A/D turn instead.
 //   (Owner: "W should mean forward in the direction the ship is facing.")
 //   The gamepad stays twin-stick: left stick moves on screen, right stick aims.
 // - classic (phones, or N): ship-relative. W/S thrust, A/D turn, Q/E strafe.
 import { commandForVelocity, turnToward } from '../sim/flight';
 import { cl } from '../sim/math';
-import { SHIPS, TOUCH_STICK } from '../sim/tuning';
+import { MOUSE_STICK, SHIPS, TOUCH_STICK } from '../sim/tuning';
 import type { Command, Ship } from '../sim/types';
 import { keys, pad, ptr, STICK_DEAD, STICK_R, touch } from './devices';
 
@@ -16,6 +17,9 @@ export type Scheme = 'simple' | 'classic';
 
 /** Below this stick/key strength the ship doesn't turn to face its movement. */
 const FACE_MOVE = 0.35;
+
+/** Holding any of these takes over from mouse flying. */
+const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
 /** Touch: below this stick throw the nose holds its heading (above it, the nose follows the stick). */
 export const TOUCH_FACE = 0.12;
@@ -28,6 +32,12 @@ export function touchSpeed(m: number): number {
   const px = (STICK_DEAD + m * (1 - STICK_DEAD)) * STICK_R;
   const k = (px - TOUCH_STICK.turnOnly) / (STICK_R - TOUCH_STICK.turnOnly);
   return k <= 0 ? 0 : Math.min(1, k) ** TOUCH_STICK.curve;
+}
+
+/** Mouse flying: the speed (0-1 of cruise) for a cursor `d` px from the ship on screen (MOUSE_STICK). */
+export function mouseSpeed(d: number): number {
+  const M = MOUSE_STICK, k = (d - M.turnOnly) / (M.full - M.turnOnly);
+  return k <= 0 ? 0 : Math.min(1, k) ** M.curve;
 }
 
 export function inputMode(scheme: Scheme): string {
@@ -61,15 +71,25 @@ export function buildCommand(p: Ship, shipScreen: [number, number], scheme: Sche
   let speed = 1;
 
   if (scheme === 'simple' && ptr.on) {
-    // ship-relative keys -> a wanted direction in the world
+    const dx = ptr.x - shipScreen[0], dy = ptr.y - shipScreen[1], d = Math.hypot(dx, dy);
+    aim = d > MOUSE_STICK.hold ? Math.atan2(dy, dx) : p.a;
     let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
     let sd = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
     const m = Math.hypot(f, sd);
-    if (m > 1) { f /= m; sd /= m; }
-    const ca = Math.cos(p.a), sa = Math.sin(p.a);
-    mx = f * ca - sd * sa;
-    my = f * sa + sd * ca;
-    aim = Math.atan2(ptr.y - shipScreen[1], ptr.x - shipScreen[0]);
+    // a controller or touch screen in use flies the ship itself: a mouse left lying there mustn't
+    const mouse = !pad.active && !touch.active;
+    if (mouse) c.agile = true;
+    if (mouse && !MOVE_KEYS.some((x) => k[x])) {
+      // the cursor is the stick; boost is always flat out
+      const v = c.ab && d > MOUSE_STICK.hold ? 1 : mouseSpeed(d);
+      mx = Math.cos(aim) * v; my = Math.sin(aim) * v;
+    } else {
+      // ship-relative keys -> a wanted direction in the world
+      if (m > 1) { f /= m; sd /= m; }
+      const ca = Math.cos(p.a), sa = Math.sin(p.a);
+      mx = f * ca - sd * sa;
+      my = f * sa + sd * ca;
+    }
   } else if (scheme === 'simple') {
     // no mouse: W/S thrust, A/D turn
     c.turn = cl((k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), -1, 1);

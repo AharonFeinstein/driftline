@@ -37,7 +37,8 @@ export function attachKeyboard(onAction: ActionFn, onEnter: () => boolean): void
     if (!e.repeat) onAction(e.code);
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
-  addEventListener('blur', () => { for (const k in keys) keys[k] = false; ptr.b = [false, false, false]; });
+  // (the mouse counts as gone until it moves again: the ship would fly on toward the cursor with nobody there)
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; ptr.b = [false, false, false]; ptr.on = false; });
 }
 
 export function attachPointer(cv: HTMLCanvasElement, onAction: ActionFn): void {

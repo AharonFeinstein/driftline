@@ -23,7 +23,7 @@ function flyWithKeys(a: number, held: string[], seconds: number, mouse?: [number
   return s;
 }
 
-describe('simple controls (mouse aims, keys move relative to the ship)', () => {
+describe('simple controls, a move key held (mouse aims, keys move relative to the ship)', () => {
   beforeEach(() => { pad.active = false; ptr.b = [false, false, false]; });
 
   it('W flies forward along the nose', () => {
@@ -61,6 +61,62 @@ describe('simple controls (mouse aims, keys move relative to the ship)', () => {
     const plain = flyWithKeys(0, ['KeyD'], 3, [800, 300]);
     const boosted = flyWithKeys(0, ['KeyD', 'ShiftLeft'], 3, [800, 300]);
     expect(Math.hypot(boosted.vx, boosted.vy)).toBeGreaterThan(Math.hypot(plain.vx, plain.vy) * 1.4);
+  });
+});
+
+describe('mouse flying: the cursor is the stick, the ship its centre', () => {
+  beforeEach(() => { pad.active = touch.active = false; ptr.b = [false, false, false]; for (const k in keys) keys[k] = false; });
+  /** the player's ship, flown with the cursor `dx, dy` px from it */
+  const fly1 = (s: ReturnType<typeof pilot>, dx: number, dy: number, secs: number) => {
+    ptr.on = true; ptr.x = SHIP_SCREEN[0] + dx; ptr.y = SHIP_SCREEN[1] + dy;
+    for (let t = 0; t < secs; t += 1 / 60) fly(s, buildCommand(s, SHIP_SCREEN, 'simple'), NO_GRAVITY, 1 / 60);
+    return s;
+  };
+
+  it('flies toward the cursor with no key held, faster the further away it is', () => {
+    const far = fly1(pilot(0), 0, 300, 3), mid = fly1(pilot(0), 0, 140, 3);
+    expect(Math.sin(far.a)).toBeGreaterThan(0.99);
+    expect(far.vy).toBeGreaterThan(SHIPS.fighter.cruise);
+    expect(Math.abs(far.vx)).toBeLessThan(10);
+    expect(mid.vy).toBeGreaterThan(100);
+    expect(mid.vy).toBeLessThan(far.vy * 0.6);
+  });
+
+  it('brings the ship to a stop, still turning, with the cursor close; lying on the ship it holds the heading', () => {
+    const s = fly1(pilot(0), 300, 0, 3);
+    fly1(s, 0, 40, 2);
+    expect(Math.hypot(s.vx, s.vy)).toBeLessThan(15);
+    expect(Math.sin(s.a)).toBeGreaterThan(0.99);
+    const a = s.a;
+    fly1(s, -5, 0, 1);
+    expect(s.a).toBeCloseTo(a, 1);
+    keys.KeyD = true; // strafing with the cursor on the ship must not spin it
+    fly1(s, -5, 0, 1);
+    expect(s.a).toBeCloseTo(a, 1);
+  });
+
+  it('a held move key takes over: S backs away from what the mouse aims at, A and D slide', () => {
+    keys.KeyS = true;
+    const back = fly1(pilot(0), 300, 0, 2);
+    expect(back.vx).toBeLessThan(-200);
+    expect(Math.abs(back.a)).toBeLessThan(0.05);
+    keys.KeyS = false; keys.KeyA = true;
+    const side = fly1(pilot(0), 300, 0, 2);
+    expect(side.vy).toBeLessThan(-200);
+    expect(Math.abs(side.vx)).toBeLessThan(10);
+  });
+
+  it('boost goes flat out however near the cursor is', () => {
+    keys.ShiftLeft = true;
+    expect(fly1(pilot(0), 80, 0, 2).vx).toBeGreaterThan(700);
+  });
+
+  it('a mouse left lying there does not fly the ship while a controller or touch screen is in use', () => {
+    pad.active = true;
+    expect(Math.hypot(...((s) => [s.vx, s.vy] as const)(fly1(pilot(0), 300, 0, 2)))).toBe(0);
+    pad.active = false; touch.active = true; touch.mx = touch.my = 0;
+    expect(Math.hypot(...((s) => [s.vx, s.vy] as const)(fly1(pilot(0), 300, 0, 2)))).toBe(0);
+    touch.active = false;
   });
 });
 

@@ -67,7 +67,7 @@ export function fly(s: Ship, c: Command, P: Planet, dt: number): void {
     af = cl((wantF - vf) * FLIGHT.assistGain - gf, -rev, fwd);
     al = cl((wantL - vl) * FLIGHT.assistGain - gl, -side, side);
   } else if (s.agile) {
-    // phones: the same thrusters and slide, but the stick asks for a speed (AGILE). A dodge gets to throw the ship first
+    // phones and mouse: the same thrusters and slide, but the stick (cursor) asks for a speed (AGILE). A dodge gets to throw the ship first
     const N = FLIGHT.newtonian, top = k.cruise * FLIGHT.structural * (ab ? AB.speed : 1);
     fwd *= N.thrust; rev *= N.thrust; side *= N.thrust;
     const thrown = DODGE.cooldown - (s.dcd ?? 0) < DODGE.over;

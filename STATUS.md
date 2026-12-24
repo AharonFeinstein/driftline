@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-24 (loading by mission; Flight school story and voices)_
+_Last updated: 2026-12-24 (mouse flying on desktop; loading by mission; Flight school story and voices)_
 
 ## Where the game is
 
@@ -27,7 +27,8 @@ narrated intro played as live engine scenes. Published as an installable web app
   didn't like it), friendlies over you fade and drop their name (`OVER`), and AI wingmen go round human pilots (`CLEAR`, pilot.ts `clearPilots`).
 - **HUD markers** (hud.ts `drawNav`, `drawTargetArrow`; `render/edge.ts`): drawn last, on top of the cards, and arrows slide in to
   stay clear of them (`cover()` lists the cards each frame).
-- **Controls**: pinch / mouse wheel zoom (saved). Simple (mouse aims, W/S along the nose, A/D strafe) default; classic on N; DualSense;
+- **Controls**: pinch / mouse wheel zoom (saved). Simple default: the ship flies toward the cursor like the phone stick (`MOUSE_STICK`: close = brake, further = faster, 240 px = full; Shift = flat out; phone handling `AGILE`; owner: "it works well"),
+  and a held W/S/A/D takes over (along the nose / strafe) while the mouse only aims; classic on N; DualSense;
   phones: floating Move stick (nose follows it; first 20 px only turn, then it's a throttle: push = share of top speed, old momentum braked away: `TOUCH_STICK`, `AGILE`) + Guns/Missile; no slide, no gimbal. Aim help (`AIM_HELP`, input/assist.ts
   `aimHelp`): steadied stick; stick (or, let go, the nose) on the target snaps the nose to its lead point; friction on target; levels 0-5 for
   snap (default 3) and friction (default 0, off) on the phone pause card; only a still thumb is smoothed. Target bracket goes bright white when bolts fired now would

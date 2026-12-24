@@ -173,7 +173,7 @@ export function installShotHook(h: ShotHost): void {
         sound.fromEvents(tickGame(g, cmd, STEP), g.world, g.pid);
         sound.update(g.world, g.pid, true);
       }
-      sound.voiceProbe('Instructor Venn', 'Welcome to flight school, Kestrel. W A S D to fly. Head for the blue marker.').then((r) => { voiceProbe = r; }, (e) => { voiceProbe = 'error ' + e; });
+      sound.voiceProbe('Instructor Venn', 'Welcome to flight school, Kestrel. Point the mouse to fly. Head for the blue marker.').then((r) => { voiceProbe = r; }, (e) => { voiceProbe = 'error ' + e; });
       return JSON.stringify({ audio: sound.ac?.state ?? 'none', missiles: g.world.shots.filter((m) => m.k === 'm').length });
     },
     info: () => {

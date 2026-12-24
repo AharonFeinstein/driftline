@@ -31,11 +31,11 @@
   "text": "And you got the Halcyon. She's older than all of us put together."
  },
  {
-  "key": "01e475df",
+  "key": "5c63a4e6",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
-  "text": "Welcome to flight school, Kestrel. W A S D to fly. Head for the blue marker."
+  "text": "Welcome to flight school, Kestrel. Point the mouse to fly. Head for the blue marker."
  },
  {
   "key": "16b609da",
@@ -147,11 +147,11 @@
   "text": "Roll toward me again and I'm sending you the bill for the paint."
  },
  {
-  "key": "f13989b4",
+  "key": "d85700ab",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
-  "text": "Your ship keeps its momentum. Let go of W A S D and the retro thrusters brake you. Fly to the marker and come to a stop inside it."
+  "text": "Your ship keeps its momentum. Bring the cursor back to your ship and the retro thrusters brake you. Fly to the marker and come to a stop inside it."
  },
  {
   "key": "96bc1c04",

@@ -4,7 +4,8 @@ import type { GunId, Loadout, MslId } from '../sim/types';
 
 const CONTROLS: [string, string?][] = [
   ['Keyboard and mouse'],
-  ['W / S', 'Forward / back along the nose'], ['A / D', 'Strafe left / right (no mouse: turn)'], ['Mouse', 'Aim: the ship faces the cursor'],
+  ['Mouse', 'Fly: the ship heads for the cursor, faster the further away it is; bring it close to brake'],
+  ['W / S', 'Hold to fly forward / back along the nose while the mouse only aims'], ['A / D', 'Hold to strafe left / right (no mouse: turn)'],
   ['Left click / Space', 'Guns'], ['Right click / F', 'Missile (keep the cursor on the target to lock)'],
   ['Shift', 'Boost'], ['Q', 'Dodge: a quick burst the way you are moving (uses boost fuel)'], ['X', 'Flares'], ['T / wheel', 'Cycle target (includes capital ship parts)'],
   ['1 2 3', 'Power to shields, weapons, engines'], ['4', 'Balance power'],
@@ -33,7 +34,7 @@ const TOUCH_CONTROLS: [string, string?][] = [
 const controlsHTML = () =>
   `<div class="keys">${(matchMedia('(pointer:coarse)').matches ? [...TOUCH_CONTROLS, ...CONTROLS] : CONTROLS).map(([k, d]) => (d ? `<div><kbd>${k}</kbd><span>${d}</span></div>` : `<h2>${k}</h2>`)).join('')}</div>`;
 
-const FLIGHT_NOTE = `<p class="note">The dotted line ahead of your ship is where you'll be over the next few seconds if you keep doing what you're doing. Moving the way you aim is fastest. Your ship keeps its momentum, but slides settle after a turn, and letting go of the controls brakes you with the retro thrusters.</p>`;
+const FLIGHT_NOTE = `<p class="note">The dotted line ahead of your ship is where you'll be over the next few seconds if you keep doing what you're doing. Moving the way you aim is fastest. Your ship keeps its momentum, but slides settle after a turn, and letting go of the controls (or bringing the cursor back to your ship) brakes you with the retro thrusters.</p>`;
 
 export interface Info {
   mode: 'mission' | 'skirmish' | 'coop';

@@ -391,7 +391,7 @@ function action(code: string): void {
   if (code === 'KeyM') { sound.muted = !sound.muted; say(game, 'System', sound.muted ? 'Sound off.' : 'Sound on.'); return; }
   if (code === 'KeyN') {
     scheme = scheme === 'simple' ? 'classic' : 'simple';
-    say(game, 'System', scheme === 'simple' ? 'Simple controls: mouse aims, W forward, A and D strafe.' : 'Classic controls: W thrust, A and D turn, Q and E strafe.');
+    say(game, 'System', scheme === 'simple' ? 'Simple controls: the ship follows the mouse, W A S D to slide while you aim.' : 'Classic controls: W thrust, A and D turn, Q and E strafe.');
     return;
   }
   const p = player(game);

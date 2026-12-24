@@ -1042,3 +1042,15 @@ Owner: "how do we keep the game from taking too long to load ... only loads what
 - Offline: `scripts/files.mjs` lists the build's files; the page (`app/offline.ts`, 15 s after loading) deletes our cached files that aren't listed, only if the list is this same build's and the start page has been renewed.
 - 1.6 Mbit/s test: menu in 2.2 s; Breakwater launched at once flew after 6.9 s with the bar. A page left open across a deploy can miss a picture that changed (painted stand-in until it's updated).
 - `fx-rift.webp` isn't used by anything (the jump tear is drawn in code); it's no longer downloaded.
+
+## Mouse flying (2026-12-24)
+
+Owner: "on desktop lets make the ship move as the player moves mouse, so its more like on mobile".
+- Before: the mouse only aimed; W A S D moved. Now the cursor is the phone stick with the ship as its centre (`MOUSE_STICK`, `mouseSpeed`): under 18 px the nose
+  holds, up to 60 px it turns but brakes to a stop, then faster up to full at 240 px. Phone handling (`AGILE`: turning 1.8x, speed as a throttle) for mouse players, keys too.
+- W A S D kept: while one is held they fly as before (ship-relative) and the mouse only aims, so strafing and backing off while shooting still work.
+- Boost is always flat out toward the cursor (a phone's boost keeps the stick's share).
+- The mouse is ignored as a stick with a controller or touch in use. The window losing focus counts as no mouse, so the ship brakes.
+- The camera moves the ship on screen as it speeds up, which changes the cursor distance: simulated at 1000x600 to 1920x1080, it settles with no wobble (at most 3.5 m/s drift late on).
+- Venn's keyboard lines for flying and braking re-recorded ("Point the mouse", "Bring the cursor back to your ship"). Classic (N) players hear these too.
+- Checked: tests, and the built page flown with real mouse events in headless Chromium. Owner flew it: "it works well". No balance run: AI and missions unchanged.
