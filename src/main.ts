@@ -607,7 +607,7 @@ function render(now: number, dt: number): void {
   fx.draw(view, running ? dt : 0);
   drawVignette(view);
   const hint = talkLeft() ? { ctl: 'skip' } : tutorialHint(game, started);
-  if (p) { drawMarkers(view, game, p); drawHUD(view, game, p, inputMode(scheme)); drawHint(view, p, hint, device()); }
+  if (p) { drawMarkers(view, game, p, device()); drawHUD(view, game, p, inputMode(scheme)); drawHint(view, p, hint, device()); }
   if (view.touch) {
     if (started && !game.over) drawSticks(view, hint);
     contextButtons(game, hint, helper.armed > 0);

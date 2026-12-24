@@ -128,7 +128,7 @@ function drawNav(v: View, g: Game, p: Ship): void {
 const waveLabel = (g: Game): string => g.wave ? `Wave ${g.wave}` : 'Launch';
 
 /** Markers in space round the fight (under the HUD): the gun reticle, the target's bracket, lead and lock. */
-export function drawMarkers(v: View, g: Game, p: Ship): void {
+export function drawMarkers(v: View, g: Game, p: Ship, dev: Device): void {
   const { ctx, W, H } = v, z = v.cam.z, w = g.world;
   // gun reticle ahead of the nose
   const [rx, ry] = toScreen(v, p.x + Math.cos(p.a) * 260, p.y + Math.sin(p.a) * 260);
@@ -149,8 +149,8 @@ export function drawMarkers(v: View, g: Game, p: Ship): void {
     if (k < 1) { ctx.globalAlpha = 1 - k; bracket(ctx, tx, ty, r * (1 + (NEW_TARGET_GROW - 1) * (1 - k) ** 2), col); ctx.globalAlpha = 1; }
     const hit = t.team !== p.team && onTarget(p, t);
     bracket(ctx, tx, ty, r, hit ? ON_TARGET.col : col, hit ? ON_TARGET.width : 1.5);
-    // lead marker (desktop; on phones the aim help leads for you and the marker was clutter)
-    if (!v.touch && dist(p, t) < 1100) {
+    // lead marker (not with touch controls: their aim help leads for you and the marker was clutter)
+    if (dev !== 'touch' && dist(p, t) < 1100) {
       const L = lead(p, t, gunSpec(p).speed), [lx, ly] = toScreen(v, L.x, L.y);
       ctx.strokeStyle = col;
       ctx.lineWidth = 1.5;
@@ -174,7 +174,7 @@ function drawTargetArrow(v: View, g: Game, p: Ship): void {
   if (!t) return;
   const [tx, ty] = toScreen(v, t.x, t.y), r = markerR(t) * v.cam.z + 4;
   if (tx > -r && tx < W + r && ty > -r && ty < H + r) return;
-  const [px, py] = toScreen(v, p.x, p.y), col = t.team ? C.ho : C.fr, bp = v.touch ? TOUCH_PAD_H : 0;
+  const [px, py] = toScreen(v, p.x, p.y), col = t.team ? C.ho : C.fr, bp = v.touch && H > W ? TOUCH_PAD_H : 0; // (held sideways the buttons only take the corners: coverPad)
   const a = Math.atan2(ty - py, tx - px), m = 40;
   const kx = Math.cos(a) > 0 ? (W - m - px) / Math.cos(a) : (m - px) / Math.cos(a);
   const ky = Math.sin(a) > 0 ? (H - bp - m - py) / Math.sin(a) : (m + 60 - py) / Math.sin(a);
@@ -200,12 +200,25 @@ export function beamThreat(g: Game, p: Ship): 0 | 1 | 2 {
   return worst;
 }
 
+let pad: Box | undefined, padFor = '';
+/** The phone's buttons, bottom right, are a card too: arrows stay clear of them. Measured again when the screen changes. */
+function coverPad(v: View): void {
+  const key = `${v.W}x${v.H}`;
+  if (padFor !== key) {
+    const b = document.querySelector('#pad .acts')?.getBoundingClientRect();
+    if (!b?.width) return; // not showing yet
+    pad = { x: b.x, y: b.y, w: b.width, h: b.height };
+    padFor = key;
+  }
+  if (pad) cards.push(pad);
+}
+
 export function drawHUD(v: View, g: Game, p: Ship, inputMode: string): void {
   const dev = deviceOf(inputMode, v.touch);
   cards = [];
   cardScale = 1;
   drawAlert(v, g);
-  if (v.touch) { drawCompact(v, g, p, dev); drawTargetArrow(v, g, p); drawNav(v, g, p); return; }
+  if (v.touch) { drawCompact(v, g, p, dev); coverPad(v); drawTargetArrow(v, g, p); drawNav(v, g, p); return; }
   // short landscape phones: draw the HUD smaller so it doesn't cover the fight
   const sc = v.H < 520 ? 0.72 : 1;
   cardScale = sc;

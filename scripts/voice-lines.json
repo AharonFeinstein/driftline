@@ -258,6 +258,28 @@
   "text": "Kestrel, you're down. That one would have killed you out there. Shake it off and fly it again."
  },
  {
+  "key": "deb2929a",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
+  "text": "You wanted to fly, Kestrel. Now show me you can shoot."
+ },
+ {
+  "key": "91342ed1",
+  "who": "Kestrel",
+  "voice": "am_fenrir",
+  "speed": 1.05,
+  "feel": 0.6,
+  "text": "How long until that destroyer reaches the ore lane? My family is out there."
+ },
+ {
+  "key": "f75930c0",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
+  "text": "Long enough to teach you this once. Not twice."
+ },
+ {
   "key": "cd578e46",
   "who": "Instructor Venn",
   "voice": "af_heart",
@@ -265,11 +287,11 @@
   "text": "Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. Left click to shoot."
  },
  {
-  "key": "a98180fd",
+  "key": "e656c3e4",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
-  "text": "Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. Hold Guns to shoot."
+  "text": "Three drones ahead. Point the stick at one and your nose lines up the shot. When its bracket turns white, hold Guns."
  },
  {
   "key": "348498e7",
@@ -279,6 +301,22 @@
   "text": "Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. R2 to shoot."
  },
  {
+  "key": "fdb7b104",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "feel": 0.75,
+  "text": "That's one! We're watching from the launch deck. Vane's pretending not to care!"
+ },
+ {
+  "key": "227b7480",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "feel": 0.65,
+  "text": "I'm not pretending."
+ },
+ {
   "key": "b9ad7239",
   "who": "Instructor Venn",
   "voice": "af_heart",
@@ -286,11 +324,11 @@
   "text": "Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then hold right click."
  },
  {
-  "key": "2fddf2f1",
+  "key": "952edea2",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
-  "text": "Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then tap Missile (it fires once locked)."
+  "text": "Heavy drone, further out and tougher. Tap Missile, then keep the drone ahead of you. It launches by itself once it locks."
  },
  {
   "key": "537247b2",
@@ -300,25 +338,72 @@
   "text": "Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then hold R1."
  },
  {
-  "key": "63e99127",
-  "who": "Instructor Venn",
-  "voice": "af_heart",
+  "key": "3a5c7b87",
+  "who": "Vane",
+  "voice": "af_bella",
   "speed": 1.05,
-  "text": "These two shoot back. Keep your guns on them while you slide out of their fire: A and D slide you sideways while the mouse aims. Lark and Vane are with you: C sends them after your target. If a missile comes at you, X."
+  "feel": 0.65,
+  "text": "Give it time to lock. I've flown with people who didn't."
  },
  {
-  "key": "25796597",
+  "key": "df22e9c6",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
-  "text": "These two shoot back. Keep your guns on them while you slide out of their fire: Tap Dodge to jump sideways. Lark and Vane are with you: Wing, then Attack my target sends them after your target. If a missile comes at you, Flare (they also drop by themselves)."
+  "text": "Good kill. Lark and Vane are launching. Join them at the marker."
  },
  {
-  "key": "5f187e83",
+  "key": "97fa9e80",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "feel": 0.65,
+  "text": "Which hauler is your family's?"
+ },
+ {
+  "key": "30eade3e",
+  "who": "Kestrel",
+  "voice": "am_fenrir",
+  "speed": 1.05,
+  "feel": 0.6,
+  "text": "The Oriel. My mother's ship. She has never missed a run."
+ },
+ {
+  "key": "1aaa003d",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "feel": 0.75,
+  "text": "Then she won't miss this one! We'll be right there with you!"
+ },
+ {
+  "key": "3f9b1376",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "feel": 0.65,
+  "text": "I flew escort on the border once. We lost the convoy. I'm not losing another."
+ },
+ {
+  "key": "0717508d",
   "who": "Instructor Venn",
   "voice": "af_heart",
   "speed": 1.05,
-  "text": "These two shoot back. Keep your guns on them while you slide out of their fire: The left stick moves you while the right stick aims. Lark and Vane are with you: L3 sends them after your target. If a missile comes at you, Square."
+  "text": "These two shoot back. Keep your guns on them and slide out of their fire with A and D. Lark and Vane are with you: press C to send them after your target. If a missile comes at you, press X to drop flares."
+ },
+ {
+  "key": "bafb5af7",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
+  "text": "These two shoot back. When they fire at you, tap Dodge to jump clear. Lark and Vane are with you: tap Wing, then Attack my target. If a missile comes at you, your flares drop by themselves."
+ },
+ {
+  "key": "983949e2",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
+  "text": "These two shoot back. Keep your guns on them and slide out of their fire with the left stick. Lark and Vane are with you: press L3 to send them after your target. If a missile comes at you, press Square to drop flares."
  },
  {
   "key": "90a048d9",
@@ -326,6 +411,52 @@
   "voice": "af_heart",
   "speed": 1.05,
   "text": "Both down. Good shooting. That is live fire done."
+ },
+ {
+  "key": "b89dc7ec",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "feel": 0.75,
+  "text": "Did you see that, Vane? I said Kestrel could shoot!"
+ },
+ {
+  "key": "131aa4de",
+  "who": "Vane",
+  "voice": "af_bella",
+  "speed": 1.05,
+  "feel": 0.65,
+  "text": "You said it after the fight."
+ },
+ {
+  "key": "58082b4a",
+  "who": "Halcyon Control",
+  "voice": "bm_george",
+  "speed": 1.05,
+  "text": "All pilots, the destroyer Cinderfall has parked across the ore lane. Her beam cannon can cut a hauler in half."
+ },
+ {
+  "key": "937cec83",
+  "who": "Lark",
+  "voice": "am_michael",
+  "speed": 1.05,
+  "feel": 0.75,
+  "text": "And there are three haulers due through there!"
+ },
+ {
+  "key": "f9d053b5",
+  "who": "Kestrel",
+  "voice": "am_fenrir",
+  "speed": 1.05,
+  "feel": 0.6,
+  "text": "The Oriel is one of them. Can fighters even stop a ship that size?"
+ },
+ {
+  "key": "d28fc707",
+  "who": "Instructor Venn",
+  "voice": "af_heart",
+  "speed": 1.05,
+  "text": "Yes, if you take her apart, piece by piece. We have an old destroyer out here to practise on. That's next."
  },
  {
   "key": "c17ccf5e",

@@ -130,7 +130,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
       const gt = targetOf(w, s.tgt), aimed = gt && gt.team !== s.team && gt.sub ? gt.id : -1;
       for (let i = 0; i < G.n; i++) {
         const a = s.a + (G.n > 1 ? (i / (G.n - 1) - 0.5) * G.spread * 2 + (rnd(w) - 0.5) * G.spread * 0.3 : 0);
-        w.shots.push({ k: 'b', x, y, vx: s.vx + Math.cos(a) * G.speed, vy: s.vy + Math.sin(a) * G.speed, team: s.team, o: s.id, dmg: G.dmg, life: G.life, tg: aimed, ...(s.gun && s.gun !== 'pulse' ? { wp: s.gun } : {}), ...(s.lag ? { lag: s.lag } : {}) });
+        w.shots.push({ k: 'b', x, y, vx: s.vx + Math.cos(a) * G.speed, vy: s.vy + Math.sin(a) * G.speed, team: s.team, o: s.id, dmg: G.dmg * (s.soft ?? 1), life: G.life, tg: aimed, ...(s.gun && s.gun !== 'pulse' ? { wp: s.gun } : {}), ...(s.lag ? { lag: s.lag } : {}) });
       }
       s.wep -= G.cost;
       s.cd = G.cd;
@@ -151,7 +151,7 @@ export function step(w: World, cmds: Record<number, Command>, dt: number): SimEv
     if (c.missile && t && s.mcd <= 0 && s.mis > 0 && s.lock >= lockT) {
       for (let i = 0; i < M.n; i++) {
         const a = s.a + (M.n > 1 ? (i / (M.n - 1) - 0.5) * 1.2 : 0); // a swarm fans out, then curls in
-        w.shots.push({ k: 'm', id: w.nid++, x: s.x + fx * k.r, y: s.y + fy * k.r, vx: s.vx + Math.cos(a) * M.launch, vy: s.vy + Math.sin(a) * M.launch, team: s.team, o: s.id, tg: t.id, dmg: M.dmg, life: M.life, ...(s.msl && s.msl !== 'seeker' ? { wp: s.msl } : {}) });
+        w.shots.push({ k: 'm', id: w.nid++, x: s.x + fx * k.r, y: s.y + fy * k.r, vx: s.vx + Math.cos(a) * M.launch, vy: s.vy + Math.sin(a) * M.launch, team: s.team, o: s.id, tg: t.id, dmg: M.dmg * (s.soft ?? 1), life: M.life, ...(s.msl && s.msl !== 'seeker' ? { wp: s.msl } : {}) });
       }
       s.mis--;
       s.mcd = M.cd;

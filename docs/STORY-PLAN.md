@@ -64,3 +64,50 @@ quiet asteroid belt. Work that into the lines here: the disappointment is Kestre
    excitable, Vane dry); very short lines don't hold their voice, so give them a few words more. Tests: the chat fits its step; the wingmen stay close.
 5. Since the draft: wingmen go round the player (`CLEAR`, 90 m in formation) and the phone stick holds a set speed, so recheck how far they trail.
 6. Afterwards, a few lines each in Live fire and Capital ships to carry it on.
+
+# Live fire (BUILT 2026-12-24)
+
+**Approved by the owner and built.** The wingmen hold formation in the dogfight (owner); how it plays: HISTORY "Live fire story". Still to do: lines for the Oriel in Ore Lane.
+
+Second draft. Owner on the first: "How do we stop a destroyer? (no context?). also right click is only desktop and mobile currently has the aim ahead circle disabled". So Venn's three teaching
+lines are rewritten per device (whole phrases through `ui/prompts.ts`) and re-recorded; only the win line (*) is kept. Idea: the Cinderfall is on her way, so this is taught in a hurry. Lark and Vane watch from the launch deck, then launch to join you.
+
+**Launch** (~12 s)
+- Venn: You wanted to fly, Kestrel. Now show me you can shoot.
+- Kestrel: How long until that destroyer reaches the ore lane? My family is out there.
+- Venn: Long enough to teach you this once. Not twice.
+- Venn, desktop and controller: Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. Left click (R2) to shoot.
+- Venn, phone: Three drones ahead. Point the stick at one and your nose lines up the shot. When its bracket turns white, hold Guns.
+
+**First drone down**
+- Lark: That's one! We're watching from the launch deck. Vane's pretending not to care!
+- Vane: I'm not pretending.
+
+**Heavy drone**
+- Venn, desktop and controller: Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then hold right click (R1).
+- Venn, phone: Heavy drone, further out and tougher. Tap Missile, then keep the drone ahead of you. It launches by itself once it locks.
+- Vane: Give it time to lock. I've flown with people who didn't.
+
+**Forming up** (NEW step: a marker ~4 km off where Lark and Vane join you; ~18 s, the heart of it)
+- Venn: Good kill. Lark and Vane are launching. Join them at the marker.
+- Vane: Which hauler is your family's?
+- Kestrel: The Oriel. My mother's ship. She has never missed a run.
+- Lark: Then she won't miss this one! We'll be right there with you!
+- Vane: I flew escort on the border once. We lost the convoy. I'm not losing another.
+
+**Dogfight** (no chat: Venn's line is long; under half hull the wing comes in: Lark's recorded "We've got your back, Kestrel!")
+- Venn, desktop: These two shoot back. Keep your guns on them and slide out of their fire with A and D. Lark and Vane are with you: press C to send them after your target. If a missile comes at you, press X to drop flares.
+- Venn, phone: These two shoot back. When they fire at you, tap Dodge to jump clear. Lark and Vane are with you: tap Wing, then Attack my target. If a missile comes at you, your flares drop by themselves.
+- Venn, controller: as desktop, with "with the left stick", L3 and Square.
+
+**Won** (~24 s, fire skips it)
+- Venn (*): Both down. Good shooting. That is live fire done.
+- Lark: Did you see that, Vane? I said Kestrel could shoot!
+- Vane: You said it after the fight.
+- Halcyon Control: All pilots, the destroyer Cinderfall has parked across the ore lane. Her beam cannon can cut a hauler in half.
+- Lark: And there are three haulers due through there!
+- Kestrel: The Oriel is one of them. Can fighters even stop a ship that size?
+- Venn: Yes, if you take her apart, piece by piece. We have an old destroyer out here to practise on. That's next.
+
+Notes: Hauler Oriel is already in Ore Lane (last of the three, a woman's voice). If she's Kestrel's mother, Ore Lane needs a line or two of its own: one from her, and one if she is lost.
+Capital ships has the same trouble on phones: "Tapping a part cycles through her parts". Fix it with that script.

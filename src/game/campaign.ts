@@ -514,6 +514,7 @@ function runMission(g: Game, ev: SimEvent[]): void {
         });
       }
       else if (a.t === 'speed') for (const s of w.ships) { if (s.group === a.group) s.routeSpeed = a.speed; }
+      else if (a.t === 'wing') for (const s of w.ships) { if (s.team === 0 && s.ai && s.kind === 'wing' && !s.escort) s.mode = s.rest = a.mode; }
       else if (a.t === 'jumpOut') for (const s of w.ships) { if (s.group === a.group) jumpOut(s, ev); }
       else if (a.t === 'alert') m.alert = a.text ? { text: a.text, group: a.group, from: a.from } : undefined;
       else if (a.t === 'objective') m.objectives[a.id] = a.state;

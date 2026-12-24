@@ -6,6 +6,7 @@ import { turnToward } from '../src/sim/flight';
 import { STEP } from '../src/sim/step';
 import { SHIPS } from '../src/sim/tuning';
 import type { Command } from '../src/sim/types';
+import { prompt } from '../src/ui/prompts';
 
 describe('training missions', () => {
   it('are listed before Ore Lane', () => {
@@ -123,23 +124,94 @@ describe('training missions', () => {
     }
   });
 
-  it('Live fire steps from drones to the heavy drone to the dogfight', () => {
-    const g = newGame('mission', 4, 'tut-guns');
-    const m = g.mission!;
-    const run = (secs: number) => { for (let t = 0; t < secs && !g.over; t += STEP) tickGame(g, {}, STEP); };
+  /**
+   * Live fire with the shooting done for the pilot: each target dies `slow` s after it can be shot at (the first drone sooner),
+   * and the flight back to the wing is flown at `speed` m/s. What was said and when, and how the meeting went.
+   */
+  function liveFire(slow: number, speed: number) {
+    const g = newGame('mission', 4, 'tut-guns'), m = g.mission!, said: { t: number; who: string; text: string; chat?: number }[] = [], seen = new Set<object>();
+    const at = () => g.world.t - (m.log.at(-1)?.t ?? 0), wing = () => g.world.ships.filter((x) => x.kind === 'wing');
+    const kill = (name: string) => { const x = g.world.ships.find((y) => y.name === name); if (x) { x.dead = true; m.dead.push(name); } };
+    let arrived = 0, gap = Infinity; // (m, when the aggressors appear)
+    for (let t = 0, end = Infinity; t < Math.min(200, end); t += STEP) {
+      const p = player(g)!, c: Command = {}, stage = m.log.at(-1)?.name;
+      p.hull = SHIPS.fighter.hull; // the aggressors' rounds aren't what this is about
+      if (stage === 'Guns') { if (at() > slow * 0.6) kill('Drone 1'); if (at() > slow) { kill('Drone 2'); kill('Drone 3'); } }
+      if (stage === 'Missile' && at() > Math.max(6, slow)) { // (a lock and the missile's flight take that long)
+        kill('Heavy drone'); p.x = -1800; p.y = 2050; } // about where a missile is fired from
+      if (stage === 'Dogfight' && at() > Math.max(8, slow)) { // (the quickest a good test pilot managed)
+        kill('Aggressor 1'); kill('Aggressor 2'); }
+      if (m.nav) {
+        const dx = m.nav.x - p.x, dy = m.nav.y - p.y, d = Math.hypot(dx, dy), v = Math.hypot(p.vx, p.vy);
+        c.turn = turnToward(p, Math.atan2(dy, dx));
+        c.thrust = d < 200 ? 0 : v < speed ? 1 : 0.02;
+        if (d < 250 && !arrived) arrived = g.world.t;
+      }
+      tickGame(g, c, STEP);
+      if (m.flags.inbound === undefined || gap < Infinity) { /* not yet, or measured */ } else gap = Math.max(...wing().map((x) => Math.hypot(x.x - p.x, x.y - p.y)));
+      if (g.over && end === Infinity) end = t + 45;
+      for (const l of g.comms) if (!seen.has(l) && l.t <= g.world.t) { seen.add(l); said.push({ t: g.world.t, who: l.who, text: l.text, chat: l.chat }); }
+    }
+    return { m, said, gap, wait: (m.flags.inbound ?? NaN) - arrived };
+  }
+
+  it('Live fire: drones, the heavy drone, meeting the wing, the dogfight; the wing is with you when it starts', () => {
+    for (const [slow, speed] of [[25, 300], [14, 1e9], [2, 1e9]]) {
+      const { m, said, gap, wait } = liveFire(slow, speed);
+      console.log(`LIVE ${slow} ${speed} wing ${Math.round(gap)} m off, waited ${wait.toFixed(1)} s\n` + said.map((b) => `${b.t.toFixed(1)} ${b.who}: ${b.text}`).join('\n'));
+      expect(m.status).toBe('won');
+      expect(m.log.map((x) => x.name)).toEqual(['Guns', 'Missile', 'Form up', 'Dogfight']);
+      expect(gap).toBeLessThan(400);
+      expect(wait).toBeLessThan(10);
+      // talk never starts over a lesson, and what the story needs is always heard
+      const secs: [string, number][] = [['Three drones', 8.4], ['Heavy drone', 8.4], ['Good kill. Lark', 4.4], ['These two', 12]];
+      for (const b of said) {
+        const i = b.chat ? undefined : secs.find(([x]) => b.text.startsWith(x));
+        if (i) expect(said.filter((o) => o.chat && o.t > b.t && o.t < b.t + i[1]).map((o) => o.text), b.text).toEqual([]);
+      }
+      for (const x of ["My mother's ship", 'We lost the convoy', 'parked across the ore lane', 'one of them', 'piece by piece']) expect(said.some((b) => b.text.includes(x)), x).toBe(true);
+    }
+  });
+
+  it('Live fire: the wing holds formation and lets you fight, until you are badly hurt', () => {
+    const g = newGame('mission', 2, 'tut-guns'), m = g.mission!, run = (secs: number, c: Command = {}) => { for (let t = 0; t < secs; t += STEP) tickGame(g, c, STEP); };
+    const wing = () => g.world.ships.filter((x) => x.kind === 'wing');
     run(0.5);
-    for (const s of g.world.ships.filter((x) => x.group === 'drones')) s.dead = true;
+    for (const x of g.world.ships.filter((y) => y.group === 'drones')) x.dead = true;
     run(0.2);
-    expect(m.objectives.drones).toBe('done');
-    expect(g.world.ships.some((s) => s.name === 'Heavy drone')).toBe(true);
+    g.world.ships.find((x) => x.name === 'Heavy drone')!.dead = true;
     m.dead.push('Heavy drone');
+    const p = player(g)!;
     run(0.2);
-    expect(m.objectives.missile).toBe('done');
-    expect(g.world.ships.filter((s) => s.group === 'live')).toHaveLength(2);
-    expect(g.world.ships.some((s) => s.name === 'Lark')).toBe(true);
-    for (const s of g.world.ships.filter((x) => x.group === 'live')) s.dead = true;
-    run(0.2);
-    expect(m.status).toBe('won');
+    p.x = m.nav!.x; p.y = m.nav!.y;
+    let shots = 0;
+    for (let t = 0; t < 32; t += STEP) {
+      p.hull = SHIPS.fighter.hull;
+      for (const e of tickGame(g, {}, STEP)) if (e.t === 'fire' && wing().some((x) => x.id === e.id)) shots++;
+    }
+    expect(m.log.at(-1)?.name).toBe('Dogfight');
+    expect(shots).toBe(0);
+    expect(wing().every((x) => x.mode === 'form')).toBe(true);
+    // sent after one, they come back to formation once it's gone
+    const [one] = g.world.ships.filter((x) => x.group === 'live');
+    p.tgt = one.id;
+    tickGame(g, { order: 'attack' }, STEP);
+    expect(wing().every((x) => x.mode === 'attack')).toBe(true);
+    one.dead = true;
+    p.hull = SHIPS.fighter.hull;
+    run(0.3);
+    expect(wing().every((x) => x.mode === 'form')).toBe(true);
+    p.hull = SHIPS.fighter.hull * 0.45;
+    run(0.1);
+    expect(wing().every((x) => x.mode === 'auto')).toBe(true);
+    expect(g.comms.some((c) => c.who === 'Lark' && c.text.includes("got your back"))).toBe(true);
+  });
+
+  it('no lesson tells a phone about keys, the mouse or the aim circle, and every {control} has a name', () => {
+    for (const m of MISSION_LIST) for (const tr of m.triggers) for (const a of tr.do) for (const text of a.t === 'say' ? [a.text] : a.t === 'chat' ? a.lines.map((l) => l.text) : []) {
+      for (const dev of ['keys', 'touch', 'pad'] as const) expect(prompt(text, dev)).not.toMatch(/[{}]/);
+      expect(prompt(text, 'touch')).not.toMatch(/click|mouse|circle|W A S D|\bpress\b|\b[RL][123]\b/i);
+    }
   });
 
   it('the capital training only ends when the Old Ember is destroyed, not when her parts are', () => {

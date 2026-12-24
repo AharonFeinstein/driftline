@@ -82,6 +82,10 @@ export interface Ship extends Body {
   ace?: boolean;
   /** hull multiplier for a one-off sturdier ship (mission data) */
   hm?: number;
+  /** what an AI wingman goes back to when an ordered target is gone (default 'auto') */
+  rest?: WingOrder;
+  /** its shots do this share of their damage (training rounds) */
+  soft?: number;
   /** flying off the field (an ace breaking away); removed once far enough */
   fleeing?: boolean;
   /** current target id, -1 for none */
