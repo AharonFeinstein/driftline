@@ -24,6 +24,8 @@ export interface SpawnSpec {
   /** wingman slot (-1 left, 1 right) for friendly fighters */
   slot?: number;
   mode?: WingOrder;
+  /** what it goes back to when an ordered target is gone (default 'auto') */
+  rest?: WingOrder;
   /** controlled by AI (default true except the player) */
   ai?: boolean;
   player?: boolean;
@@ -36,6 +38,8 @@ export interface SpawnSpec {
   ace?: boolean;
   /** scale this ship's hull (e.g. a sturdier survey ship) */
   hullMult?: number;
+  /** its shots do this share of their damage (training rounds) */
+  soft?: number;
   /** convoy V formation slot (m behind, m beside the lead): see Ship.vee */
   vee?: [number, number];
   /** escort fighter guarding this group (Ship.escort) */
@@ -105,6 +109,8 @@ export type Action =
   | { t: 'speed'; group: string; speed: number }
   /** replacements: every AI fighter of the start group that's been lost launches again from this carrier's runway */
   | { t: 'relaunch'; from: string }
+  /** the AI wing goes over to this order by itself (the pilot can still order otherwise) */
+  | { t: 'wing'; mode: WingOrder }
   /** every ship of the group jumps out (each counts as arrived) */
   | { t: 'jumpOut'; group: string }
   /** a big HUD warning, with the count and distance of `group`'s ships from `from`'s lead (clear: no text) */
@@ -233,11 +239,13 @@ export function spawnGroup(w: World, specs: SpawnSpec[], o: SpawnOpts = {}): num
     if (p.speed !== undefined) s.routeSpeed = p.speed;
     if (p.slot !== undefined) s.slot = p.slot;
     if (p.mode) s.mode = p.mode;
+    if (p.rest) s.rest = p.rest;
     if (p.trail) { s.trail = p.trail; s.trailDist = p.trailDist ?? 1200; }
     if (p.minHull !== undefined) s.minHull = p.minHull;
     if (p.ace) makeAce(s);
     if (p.hullMult) { s.hm = p.hullMult; s.hull = maxHull(s); }
     if (p.player) { pid = s.id; s.assist = false; } // the player's one flight mode (AI pilots keep assist)
+    if (p.soft !== undefined) s.soft = p.soft;
     if (p.vee) s.vee = [p.vee[0], p.vee[1]];
     if (p.escort) s.escort = p.escort;
     if (p.hunt) s.hunt = p.hunt;

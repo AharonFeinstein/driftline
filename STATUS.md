@@ -3,7 +3,7 @@
 The living "where are we" file, loaded into every session: keep it under ~100 lines. Update it at the end
 of every task: replace stale lines here and put the detail (numbers tried, why) in `docs/HISTORY.md`.
 
-_Last updated: 2026-12-24 (mouse flying on desktop; loading by mission; Flight school story and voices)_
+_Last updated: 2026-12-24 (mouse flying on desktop; loading by mission; Flight school and Live fire stories)_
 
 ## Where the game is
 
@@ -117,7 +117,8 @@ narrated intro played as live engine scenes. Published as an installable web app
    intro's Gemini gate (`sprites/gate.webp`) could replace it.
 0. Working through the training missions with the owner. Flight school legs ~2x longer (4 / 5 / 7 / 6.7 / 4 km, 2026-12-22): owner to
    fly it. Then Live fire and Capital ships; read the debrief times/accuracy and tune.
-0. Flight school story: "ok for now", owner will want to tweak it more later (2026-12-24; script in `docs/STORY-PLAN.md`). Then a few lines each for Live fire and Capital ships.
+0. Flight school story: "ok for now", owner will want to tweak it more later (2026-12-24; script in `docs/STORY-PLAN.md`). Live fire story built 2026-12-24, not pushed; owner to fly and listen (wing holds formation, one aggressor at a time, softer
+   rounds: HISTORY "Live fire story"). Then a line or two for Hauler Oriel (Kestrel's mother) in Ore Lane, and Capital ships' story (its phone line about parts makes no sense): text to the owner first.
 0. Loading, later: fetch the next mission while flying this one; a "download everything" button for offline play.
 1. Owner feel notes on flight (turn rate, braking, cruise, camera) -> `tuning.ts` / `CAMERA`.
 2. Ore Lane fun/winnable? Then campaign missions 3-4 (Vesk's wolfpack, the Cinderfall returns), using

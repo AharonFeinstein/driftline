@@ -180,12 +180,12 @@ function bestThreat(w: World, s: Ship, leader: Ship): Ship | undefined {
 function chooseTarget(w: World, s: Ship, leader: Ship | undefined): Target | undefined {
   let t = targetOf(w, s.tgt);
   const ours = !!leader && s.team === leader.team;
-  if (ours && s.mode === 'attack' && !(t && t.team !== s.team)) s.mode = 'auto'; // ordered target is gone
+  if (ours && s.mode === 'attack' && !(t && t.team !== s.team)) s.mode = s.rest ?? 'auto'; // ordered target is gone
   if (t && t.team !== s.team && !(ours && s.mode === 'auto')) return t;
   if (s.mode === 'disable' || s.mode === 'turrets') {
     const id = partFor(w, s, leader, s.mode);
     if (id >= 0) { s.tgt = id; return targetOf(w, id); }
-    s.mode = 'auto';
+    s.mode = s.rest ?? 'auto';
   }
   if (ours && s.mode === 'auto') {
     // badly hurt: fall back on the leader until shields and hull look better

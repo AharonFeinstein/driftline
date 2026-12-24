@@ -1043,6 +1043,18 @@ Owner: "how do we keep the game from taking too long to load ... only loads what
 - 1.6 Mbit/s test: menu in 2.2 s; Breakwater launched at once flew after 6.9 s with the bar. A page left open across a deploy can miss a picture that changed (painted stand-in until it's updated).
 - `fx-rift.webp` isn't used by anything (the jump tear is drawn in code); it's no longer downloaded.
 
+## Live fire story (2026-12-24)
+
+- Script in `docs/STORY-PLAN.md`, approved by the owner. Hauler Oriel is Kestrel's mother's ship (Ore Lane still needs a line from her, and one if she is lost).
+- Lessons worded per device (owner: "right click is only desktop and mobile currently has the aim ahead circle disabled", "it should adapt based on if on mobile or desktop"): whole
+  sentences in `ui/prompts.ts` (`gunLesson`, `missileLesson`, `fightLesson`). The aim circle now shows with a controller on a phone too, since that lesson mentions it. A test keeps keys, mouse and circle out of phone lines.
+- New step "Form up": ~4 km back to a marker where Lark and Vane join you; the aggressors appear on Vane's last line. Waiting there: ~4 s at 300 m/s, ~8 s flat out.
+- Owner: "the wingmen should mainly stay back and let you do it". Before, they won the dogfight alone in 9-33 s with the player idle. Now they hold formation (mode `form`), go in when ordered (then back to formation, `Ship.rest`), or by themselves when Kestrel is under
+  half hull (action `wing`).
+- With them holding back, two aggressors at once shot down even a good test pilot (10 of 12). So the second starts ~3.5 km further out (arrives ~13 s later) and their rounds do 45% damage (`soft`). Test pilots, 16 seeds:
+  clumsy aim 16/16 wins in 20-39 s, mostly own kills; good aim 16/16 in 13-22 s, both kills; idle loses 15/16.
+- Phone arrow to an off-screen target sat on your own ship when the target was below you: it kept clear of a 150 px strip along the bottom. Sideways it now only avoids the buttons' real box (hud.ts `coverPad`).
+
 ## Mouse flying (2026-12-24)
 
 Owner: "on desktop lets make the ship move as the player moves mouse, so its more like on mobile".

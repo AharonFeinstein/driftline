@@ -2,8 +2,8 @@
 // `stage`, so the debrief can show how long each took: that's what we tune the controls against.
 // Control names in braces ({dodge}, {fire}...) are filled in for the player's device (src/ui/prompts.ts).
 import { BAY as BAY_SPEC, SHIPS } from '../../sim/tuning';
-import { CONTROL } from '../chatter';
-import type { ChatLine, MissionDef, SpawnSpec } from '../mission';
+import { CONTROL, named } from '../chatter';
+import type { ChatLine, Cond, MissionDef, SpawnSpec } from '../mission';
 
 const COACH = 'Instructor Venn';
 /** shot down in training: the coach calls it, then the debrief offers another go */
@@ -118,6 +118,38 @@ export const FLIGHT_SCHOOL: MissionDef = {
 
 // ---------------------------------------------------------------- 2. Live fire
 const drone = (n: number, x: number, y: number): SpawnSpec => ({ kind: 'raider', team: 1, name: `Drone ${n}`, x, y, a: Math.PI, ai: false, group: 'drones' });
+/** back toward the Halcyon: Lark and Vane come from there and meet you here; then the aggressors, from the other side */
+const MEET: [number, number] = [-5800, 2300];
+
+const HURRY = [
+  line(COACH, 4.5, 'You wanted to fly, Kestrel. Now show me you can shoot.'),
+  line('Kestrel', 5.7, 'How long until that destroyer reaches the ore lane? My family is out there.'),
+  line(COACH, 4, 'Long enough to teach you this once. Not twice.'),
+];
+const ONE_DOWN = [
+  line('Lark', 5.2, "That's one! We're watching from the launch deck. Vane's pretending not to care!"),
+  line('Vane', 2, "I'm not pretending."),
+];
+const LOCK = [line('Vane', 3.6, "Give it time to lock. I've flown with people who didn't.")];
+const FAMILY = [
+  line('Vane', 2.5, "Which hauler is your family's?"),
+  line('Kestrel', 4.3, "The Oriel. My mother's ship. She has never missed a run."),
+  line('Lark', 3.6, "Then she won't miss this one! We'll be right there with you!"),
+  line('Vane', 5.6, "I flew escort on the border once. We lost the convoy. I'm not losing another."),
+];
+const BLOCKED = [
+  line('Lark', 3.6, 'Did you see that, Vane? I said Kestrel could shoot!'),
+  line('Vane', 2.3, 'You said it after the fight.'),
+  line(CONTROL, 8.3, 'All pilots, the destroyer Cinderfall has parked across the ore lane. Her beam cannon can cut a hauler in half.'),
+  line('Lark', 3.3, 'And there are three haulers due through there!'),
+  line('Kestrel', 4.8, 'The Oriel is one of them. Can fighters even stop a ship that size?'),
+  line(COACH, 7.4, "Yes, if you take her apart, piece by piece. We have an old destroyer out here to practise on. That's next."),
+];
+/** the aggressors' training rounds: share of the damage real ones do */
+const ROUNDS = 0.45;
+const FIRST_DRONE: Cond = { t: 'any', of: [1, 2, 3].map((n) => ({ t: 'dead', name: `Drone ${n}` })) };
+/** how long the coach's instructions take to say, on the slowest device (s) */
+const SAY = { guns: 8.5, missile: 8.5, meet: 5, won: 4.5 };
 
 export const LIVE_FIRE: MissionDef = {
   id: 'tut-guns',
@@ -131,29 +163,56 @@ export const LIVE_FIRE: MissionDef = {
   objectives: [
     { id: 'drones', text: 'Shoot down 3 drones', kind: 'primary' },
     { id: 'missile', text: 'Kill the heavy drone with a missile', kind: 'primary' },
+    { id: 'meet', text: 'Meet Lark and Vane at the marker', kind: 'primary' },
     { id: 'dogfight', text: 'Win the dogfight', kind: 'primary' },
   ],
   groups: {
     start: [kestrel(-2900, 2450, 0), drone(1, -2150, 2250), drone(2, -2050, 2480), drone(3, -2200, 2700)],
     heavy: [{ kind: 'bomber', team: 1, name: 'Heavy drone', x: -1000, y: 1750, a: Math.PI, ai: false, group: 'heavy' }],
+    // one at a time: the second starts far enough out to arrive ~13 s after the first. Two at once, with the wing holding back,
+    // shot down even a good pilot (HISTORY "Live fire story")
     live: [
-      { kind: 'raider', team: 1, name: 'Aggressor 1', x: 300, y: 900, a: 2.6, group: 'live' },
-      { kind: 'raider', team: 1, name: 'Aggressor 2', x: 450, y: 1150, a: 2.6, group: 'live' },
+      { kind: 'raider', team: 1, name: 'Aggressor 1', x: -3700, y: 1000, a: 2.58, group: 'live', soft: ROUNDS },
+      { kind: 'raider', team: 1, name: 'Aggressor 2', x: -900, y: -600, a: 2.61, group: 'live', soft: ROUNDS },
     ],
-    wing: wing(-1500, 2200, -0.5),
+    // flying in from the Halcyon, past the meeting point
+    // they hold formation: this fight is yours (owner: "the wingmen should mainly stay back and let you do it")
+    wing: wing(MEET[0] - 2500, MEET[1], 0).map((x) => ({ ...x, mode: 'form' as const, rest: 'form' as const })),
   },
+  // the lessons ({gunLesson}...) are worded for the device in hand: ui/prompts.ts
   triggers: [
-    { when: { t: 'time', at: 0 }, do: [{ t: 'stage', name: 'Guns' },
-      { t: 'hint', ctl: 'fire' }, { t: 'say', who: COACH, text: 'Three drones ahead. Bolts take time to arrive, so aim at the small circle ahead of a moving target. {fire} to shoot.' }] },
+    { when: { t: 'time', at: 0 }, do: [{ t: 'stage', name: 'Guns' }, { t: 'hint', ctl: 'fire' }, { t: 'chat', lines: HURRY }] },
+    // (one shot down already: no need to say how)
+    { when: { t: 'all', of: [{ t: 'flag', name: 'Guns', secs: total(HURRY) }, { t: 'not', of: FIRST_DRONE }] }, do: [
+      { t: 'flag', name: 'taught' }, { t: 'say', who: COACH, text: 'Three drones ahead. {gunLesson}' }] },
+    { when: { t: 'all', of: [FIRST_DRONE, { t: 'any', of: [{ t: 'flag', name: 'taught', secs: SAY.guns }, { t: 'not', of: { t: 'flag', name: 'taught' } }] }] }, do: [
+      { t: 'chat', lines: ONE_DOWN }] },
     { when: { t: 'groupGone', group: 'drones' }, do: [
       { t: 'objective', id: 'drones', state: 'done' }, { t: 'spawn', group: 'heavy' }, { t: 'stage', name: 'Missile' },
-      { t: 'hint', ctl: 'missile' }, { t: 'say', who: COACH, text: 'Heavy drone, further out and tougher. Missiles: keep it ahead of you until you see Locked, then {missile}.' }] },
+      { t: 'hint', ctl: 'missile' }, { t: 'say', who: COACH, text: 'Heavy drone, further out and tougher. {missileLesson}' },
+      { t: 'chat', after: SAY.missile, lines: LOCK }] },
+    // a breather: fly back to meet the wing, and talk
     { when: { t: 'all', of: [{ t: 'flag', name: 'Missile' }, { t: 'dead', name: 'Heavy drone' }] }, do: [
-      { t: 'objective', id: 'missile', state: 'done' }, { t: 'spawn', group: 'live' }, { t: 'spawn', group: 'wing' }, { t: 'stage', name: 'Dogfight' },
-      { t: 'hint', ctl: 'strafe' }, { t: 'say', who: COACH, text: 'These two shoot back. Keep your guns on them while you slide out of their fire: {strafe}. Lark and Vane are with you: {attack} sends them after your target. If a missile comes at you, {flare}.' }] },
+      { t: 'objective', id: 'missile', state: 'done' }, { t: 'spawn', group: 'wing' }, { t: 'stage', name: 'Form up' },
+      { t: 'nav', x: MEET[0], y: MEET[1], r: 250, label: 'Lark and Vane' },
+      { t: 'say', who: COACH, text: 'Good kill. Lark and Vane are launching. Join them at the marker.' },
+      { t: 'chat', after: SAY.meet, lines: FAMILY }] },
+    { when: { t: 'all', of: [{ t: 'flag', name: 'Form up' }, { t: 'near', x: MEET[0], y: MEET[1], r: 250 }] }, do: [{ t: 'flag', name: 'met' }] },
+    // the aggressors come in on Vane's last line (they need a few seconds to get here), the lesson after it: whose ship the
+    // Oriel is matters later, so that much is always heard
+    { when: { t: 'all', of: [{ t: 'flag', name: 'met' }, { t: 'flag', name: 'Form up', secs: SAY.meet + total(FAMILY.slice(0, -1)) }] }, do: [
+      { t: 'objective', id: 'meet', state: 'done' }, { t: 'spawn', group: 'live' }, { t: 'flag', name: 'inbound' }, { t: 'nav' }] },
+    { when: { t: 'all', of: [{ t: 'flag', name: 'inbound' }, { t: 'flag', name: 'Form up', secs: SAY.meet + total(FAMILY) }] }, do: [
+      { t: 'stage', name: 'Dogfight' },
+      { t: 'hint', ctl: 'strafe' }, { t: 'say', who: COACH, text: 'These two shoot back. {fightLesson}' }] },
+    // badly hurt: they come in after all (a line that's already recorded: chatter.ts)
+    { when: { t: 'all', of: [{ t: 'flag', name: 'inbound' }, { t: 'hullBelow', name: 'Kestrel', frac: 0.5 }] }, do: [
+      { t: 'wing', mode: 'auto' }, { t: 'say', who: 'Lark', text: named("We've got your back, {you}!", 'Kestrel') }] },
+    // won at once; the end card waits for the talk (main.ts), and the fire button skips it
     { when: { t: 'all', of: [{ t: 'flag', name: 'Dogfight' }, { t: 'groupGone', group: 'live' }] }, do: [
-      { t: 'objective', id: 'dogfight', state: 'done' },
+      { t: 'hush' }, { t: 'objective', id: 'dogfight', state: 'done' },
       { t: 'say', who: COACH, text: 'Both down. Good shooting. That is live fire done.' },
+      { t: 'chat', after: SAY.won, lines: BLOCKED },
       { t: 'win', text: 'Live fire complete. Next: taking apart a capital ship.' }] },
   ],
   losePlayerText: 'Training aborted: you were shot down.',

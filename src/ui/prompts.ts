@@ -4,17 +4,30 @@ export type Device = 'keys' | 'touch' | 'pad';
 const NAMES: Record<string, Record<Device, string>> = {
   move: { keys: 'Point the mouse', touch: 'Drag the left stick', pad: 'Use the left stick' },
   aim: { keys: 'Move the mouse', touch: 'Point the stick that way', pad: 'Use the right stick' },
-  fire: { keys: 'Left click', touch: 'Hold Guns', pad: 'R2' },
-  missile: { keys: 'hold right click', touch: 'tap Missile (it fires once locked)', pad: 'hold R1' },
-  strafe: { keys: 'A and D slide you sideways while the mouse aims', touch: 'tap Dodge to jump sideways', pad: 'the left stick moves you while the right stick aims' },
   brake: { keys: 'Bring the cursor back to your ship', touch: 'Let go of the stick', pad: 'Let go of the left stick' },
   boost: { keys: 'Shift', touch: 'Boost', pad: 'L2' },
   dodge: { keys: 'Q', touch: 'Dodge', pad: 'Circle' },
-  flare: { keys: 'X', touch: 'Flare (they also drop by themselves)', pad: 'Square' },
   target: { keys: 'T', touch: 'Tapping a part', pad: 'Triangle' },
   attack: { keys: 'C', touch: 'Wing, then Attack my target', pad: 'L3' },
   turrets: { keys: 'G', touch: 'Wing, then Hit turrets', pad: 'the touchpad' },
   form: { keys: 'V', touch: 'Wing, then Form on me', pad: 'R3' },
+  // whole lessons, where a phone works differently (its aim help leads the target, so there's no circle; a tapped missile
+  // waits for its lock; flares drop by themselves)
+  gunLesson: {
+    keys: 'Bolts take time to arrive, so aim at the small circle ahead of a moving target. Left click to shoot.',
+    touch: 'Point the stick at one and your nose lines up the shot. When its bracket turns white, hold Guns.',
+    pad: 'Bolts take time to arrive, so aim at the small circle ahead of a moving target. R2 to shoot.',
+  },
+  missileLesson: {
+    keys: 'Missiles: keep it ahead of you until you see Locked, then hold right click.',
+    touch: 'Tap Missile, then keep the drone ahead of you. It launches by itself once it locks.',
+    pad: 'Missiles: keep it ahead of you until you see Locked, then hold R1.',
+  },
+  fightLesson: {
+    keys: 'Keep your guns on them and slide out of their fire with A and D. Lark and Vane are with you: press C to send them after your target. If a missile comes at you, press X to drop flares.',
+    touch: 'When they fire at you, tap Dodge to jump clear. Lark and Vane are with you: tap Wing, then Attack my target. If a missile comes at you, your flares drop by themselves.',
+    pad: 'Keep your guns on them and slide out of their fire with the left stick. Lark and Vane are with you: press L3 to send them after your target. If a missile comes at you, press Square to drop flares.',
+  },
 };
 
 /** The device from the HUD's input-mode label (and whether this is a touch screen). */
