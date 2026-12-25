@@ -17,7 +17,7 @@ Everything must stay original: names, ships, factions, story, art, sound.
 
 ## Commands
 
-- `npm run dev`: Vite dev server with hot reload.
+- `npm run dev`: Vite dev server with hot reload. `scripts/dev.sh` is the same without npm staying open (about half the memory).
 - `npm run verify`: `tsc --noEmit` + Vitest (`tests/`, well under a second).
 - `npm run balance`: headless mission runs over seeds with the player idle and invulnerable
   (`tests/balance.run.ts`; env `BAL_MISSION=lifeline BAL_SEEDS=12 BAL_SECS=300`, `skirmish` reports the

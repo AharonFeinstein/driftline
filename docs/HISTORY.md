@@ -1066,3 +1066,11 @@ Owner: "on desktop lets make the ship move as the player moves mouse, so its mor
 - The camera moves the ship on screen as it speeds up, which changes the cursor distance: simulated at 1000x600 to 1920x1080, it settles with no wobble (at most 3.5 m/s drift late on).
 - Venn's keyboard lines for flying and braking re-recorded ("Point the mouse", "Bring the cursor back to your ship"). Classic (N) players hear these too.
 - Checked: tests, and the built page flown with real mouse events in headless Chromium. Owner flew it: "it works well". No balance run: AI and missions unchanged.
+
+## Dev server memory (2026-12-25)
+
+Owner: any ideas so the local server takes less memory, without removing features or making anything worse.
+- `scripts/dev.sh` starts Vite directly with small-memory Node settings; `npm run dev` runs the same script, but npm itself stays open (~36 MB).
+- Measured on throwaway copies, all 65 source files loaded, then 40 edits, two runs each: Vite 89-99 MB before, 67 MB after. Start 160 / 165 ms, full load 44 / 60 ms, an edit showing 4 / 4-5 ms.
+- The 512 MB heap cap is far off: the highest peak seen was 118 MB.
+- Not worth it: watching fewer folders (no real difference). Serving the build (48 MB) loses hot reload.
